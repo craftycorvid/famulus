@@ -12,7 +12,7 @@
 set -euo pipefail
 
 app=${1:?usage: sign.sh <Famulus.app>}
-bundle_id=io.github.craftycorvid.Famulus
+bundle_id=boo.corvid.famulus
 
 if [ -n "${FAMULUS_SIGN_IDENTITY:-}" ]; then
     flags=(--force --options runtime --timestamp --sign "$FAMULUS_SIGN_IDENTITY")

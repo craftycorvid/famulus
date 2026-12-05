@@ -2,7 +2,7 @@
 //! Famulus.app's Info.plist.
 
 /// The app's bundle identifier (design plan, P8).
-pub const IDENTIFIER: &str = "io.github.craftycorvid.Famulus";
+pub const IDENTIFIER: &str = "boo.corvid.famulus";
 
 pub struct BundleInfo {
     pub identifier: String,
