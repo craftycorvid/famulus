@@ -48,6 +48,14 @@ fn help_prints_usage_and_the_value_forms_to_stdout() {
         assert!(help.contains(command), "{command} in {help}");
     }
     assert!(help.contains("key=value"), "{help}");
+    assert!(
+        help.contains("gradient") && help.contains("1000ms 0%:#ff0000,50%:#0000ff"),
+        "the gradient form, with an example: {help}"
+    );
+    assert!(
+        help.contains("or the default"),
+        "keys left out fall back to the default: {help}"
+    );
 }
 
 #[test]
