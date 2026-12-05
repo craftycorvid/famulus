@@ -172,6 +172,48 @@ prototype/              the current Python/GTK prototype (reference only)
   - macOS: a socket in the per-user `$TMPDIR`.
   - Windows: `\\.\pipe\famulusd-<user SID>`, with an access list limited to that user.
 
+### 5.4 Runtime (settled by the M0 spike)
+
+The runtime spike ([specs/2026-12-05-m0-runtime-spike.md](specs/2026-12-05-m0-runtime-spike.md))
+chose and measured these:
+
+- **Threads, no async runtime.** `famulusd` uses plain threads and `std::sync::mpsc` channels:
+  - The **core thread** owns all state and blocks on one event channel. A hotplug signal starts a
+    250 ms quiet period, then one re-enumeration and diff. With nothing happening it has no timers.
+  - **IPC:** one accept thread, plus a reader and a writer thread per client.
+  - **Hotplug:** one watcher thread per OS, each only signalling "something changed": a udev
+    `hidraw` monitor blocked in `poll(2)` (Linux); IOKit matching notifications for `IOHIDDevice` on
+    their own run loop, which opens nothing and so never prompts for Input Monitoring (macOS);
+    `CM_Register_Notification`, called back on the thread pool (Windows).
+  - The **main thread** runs the tray's loop: a channel (Linux), an accessory `NSApplication` with
+    no Dock icon (macOS), a `GetMessageW` loop (Windows).
+
+  Idle, the daemon doesn't wake up at all: 0 voluntary context switches in 10 s on Linux, with the
+  tray and five interfaces open.
+- **IPC v0:** JSON-RPC 2.0, one object per line, over `interprocess` local sockets. `hello`
+  (protocol version check), `devices.list`, `events.subscribe`, then `device.added` /
+  `device.removed`. `FAMULUS_SOCKET` overrides the endpoint; a second daemon exits with "already
+  running".
+- **Endpoints:** Linux `$XDG_RUNTIME_DIR/famulus/famulusd.sock` and macOS
+  `$TMPDIR/famulus/famulusd.sock`, each in a 0700 directory. Windows
+  `\\.\pipe\famulusd-<user SID>` with the DACL `D:P(A;;GA;;;<user SID>)`.
+- **Interfaces:** one per OS path (Linux and macOS list every top-level collection under the same
+  path), with the id `vvvv:pppp:<interface>` plus a path hash only where needed.
+- **Tray:** `tray-icon` 0.28 on all three OSes, using its `ksni` backend on Linux
+  (StatusNotifierItem over D-Bus; no GTK). Without a tray (none available, or `--no-tray`) the
+  daemon logs one line and carries on.
+- **Priority:** nice 10 on Linux and macOS (plus the utility QoS class on macOS);
+  `BELOW_NORMAL_PRIORITY_CLASS` and EcoQoS on Windows.
+- **UI:** Slint 1.19 with the winit backend and the **software renderer by default**. Idle on
+  Linux it uses 20.0 MiB resident and 3.3 MiB private, against femtovg's 124.4 and 20.6 MiB (the
+  GL driver alone maps about 100 MiB). femtovg stays built in for now (`SLINT_BACKEND=winit-femtovg`).
+- **Release profile:** fat LTO, one codegen unit, `panic = "abort"`, stripped. Against Cargo's
+  default release profile: `famulusd` is 2.7 MB instead of 11.8 MB and idles at 5.9 MiB resident
+  instead of 7.4 MiB.
+- **Pinned for idleness:** `blocking` stays below 1.7.0 (cargo-deny bans 1.7.0 and later). In
+  1.7.0 an idle pool thread never exits and wakes every 500 ms, and zbus, under the Linux tray and
+  Slint's accessibility support, starts one.
+
 ## 6. Memory and game performance
 
 The daemon is the only part that stays resident, so it carries the budget. Rules:
@@ -370,16 +412,25 @@ priority = 10
 | Concern | Linux | macOS | Windows |
 |---|---|---|---|
 | Device access | hidraw; udev rules generated from devicedb (`TAG+="uaccess"`) | IOHIDManager via hidapi. Keyboard-class devices may trigger the Input Monitoring permission prompt | Vendor HID collections (the OS blocks mouse/keyboard input collections, which we don't need) |
-| Hotplug | udev netlink monitor | IOHIDManager callbacks | `CM_Register_Notification` |
-| Tray | StatusNotifierItem over D-Bus. GNOME needs the AppIndicator extension; fallback is notifications plus the UI | `NSStatusItem` | `Shell_NotifyIcon` |
+| Hotplug | udev netlink monitor | IOKit matching notifications for `IOHIDDevice` (opens nothing, so no permission prompt) | `CM_Register_Notification` |
+| Tray | StatusNotifierItem over D-Bus (tray-icon's `ksni` backend). GNOME needs the AppIndicator extension; fallback is notifications plus the UI | `NSStatusItem` (tray-icon) | `Shell_NotifyIcon` (tray-icon) |
 | Notifications | `org.freedesktop.Notifications` | `UNUserNotificationCenter` | Windows toast notifications |
 | Start at login | systemd user unit or XDG autostart | `SMAppService` (login item) | `HKCU\…\Run` |
 | Packaging | AUR first; then .deb/.rpm, AppImage, Flatpak (users install the udev rules separately) | Signed and notarized universal DMG; Homebrew cask | Unsigned zip / installer at first |
 | Updates | Package manager | In-app updater (signed) | Later |
 
-Candidate crates, to confirm in M0: `hidapi`, `udev`, `zbus`, `ksni` (Linux tray),
-`tray-icon` (macOS/Windows tray), `objc2` with AppKit bindings, `windows`, `interprocess`,
-`notify-rust`, `serde`/`toml`, `slint`.
+Crates chosen in M0:
+
+- **HID:** `hidapi` 2.6 with `macos-shared-device`, so vendor apps keep working alongside us.
+- **Hotplug:** `udev` 0.9 (Linux), `objc2-io-kit` and `objc2-core-foundation` (macOS), and
+  `windows-sys` 0.61 (Windows; also used for the pipe's security descriptor and the priority calls).
+- **IPC:** `interprocess` 2.4, with `serde` / `serde_json`.
+- **Tray:** `tray-icon` 0.28 everywhere, using its `ksni` backend on Linux, which brings `zbus`.
+  `objc2-app-kit` and `dispatch2` run the macOS main loop.
+- **UI:** `slint` 1.19.
+- **Tools:** `toml` (budget files only).
+
+Still to choose when needed: `notify-rust` or an equivalent for notifications (M2).
 
 Vendor software (G Hub, Synapse, iCUE, SteelSeries GG) can overwrite our settings. The daemon
 detects these programs and warns instead of fighting them.
@@ -406,7 +457,9 @@ Effort assumes one experienced developer working full time. Ranges are rough.
 M0 is delivered as three specs:
 1. Repository, Rust workspace and CI on three OSes:
    [specs/2026-12-05-m0-repo-workspace-ci.md](specs/2026-12-05-m0-repo-workspace-ci.md).
-2. Runtime spike: daemon, hotplug, tray, IPC v0, a Slint window, and budgets from measurements.
+2. Runtime spike: daemon, hotplug, tray, IPC v0, a Slint window, and budgets from measurements:
+   [specs/2026-12-05-m0-runtime-spike.md](specs/2026-12-05-m0-runtime-spike.md). Its results are
+   in section 5.4 and P4.
 3. macOS release pipeline: app ID, app bundle, Developer ID signing and notarization.
 
 - Move the prototype to `prototype/`. Add `LICENSE` (GPL-3.0) and SPDX headers. Create the Cargo workspace.
