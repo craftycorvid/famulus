@@ -1,5 +1,7 @@
 # Famulus
 
+[![CI](https://github.com/craftycorvid/famulus/actions/workflows/ci.yml/badge.svg)](https://github.com/craftycorvid/famulus/actions/workflows/ci.yml)
+
 Famulus configures gaming peripherals across brands: DPI, polling rate, sidetone, EQ, battery
 and sleep timers, with profiles that switch automatically per game. Think OpenRGB, but for
 everything that isn't RGB.
