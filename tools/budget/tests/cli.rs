@@ -29,6 +29,12 @@ fn scratch(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("famulus-budget-test-{}-{name}", std::process::id()))
 }
 
+/// Budgets so large that no measurement can break them.
+fn roomy_budgets() -> String {
+    let limits = "resident_kib = 100000000\nprivate_kib = 100000000\nidle_cpu_ms = 100000000\n";
+    format!("[linux]\n{limits}idle_wakeups = 100000000\n[macos]\n{limits}[windows]\n{limits}")
+}
+
 #[test]
 fn bad_arguments_are_a_usage_error() {
     for args in [
@@ -57,6 +63,11 @@ fn a_daemon_that_cannot_start_is_an_error() {
 fn it_measures_the_daemon_and_writes_the_step_summary() {
     let summary = scratch("summary.md");
     let _ = std::fs::remove_file(&summary);
+    // Limits nothing can reach: this test is about the table and the summary.
+    // A debug daemon measured from its first second isn't what budgets.toml is
+    // for (that's the release daemon, settled; CI's `budget` job checks it).
+    let budgets = scratch("roomy.toml");
+    std::fs::write(&budgets, roomy_budgets()).unwrap();
     let out = budget(
         &[
             &famulusd(),
@@ -67,9 +78,12 @@ fn it_measures_the_daemon_and_writes_the_step_summary() {
             "0",
             "--window",
             "1",
+            "--budgets",
+            budgets.to_str().unwrap(),
         ],
         &[("GITHUB_STEP_SUMMARY", summary.to_str().unwrap())],
     );
+    let _ = std::fs::remove_file(&budgets);
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert_eq!(out.status.code(), Some(0), "{out:?}");
     assert!(stdout.contains("| Process | Resident |"), "{stdout}");
