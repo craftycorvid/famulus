@@ -10,18 +10,20 @@ mod measure;
 mod report;
 
 use famulus_ipc::{Client, Endpoint};
-use report::{Row, breaches, markdown, parse_budgets};
+use report::{Budgets, Limits, Row, breaches, markdown, parse_budgets};
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Child, Command, ExitCode, Stdio};
 use std::time::{Duration, Instant};
 
-const USAGE: &str = "usage: famulus-budget <famulusd> [--no-tray] [--label <text>] [--ui <famulus>] \
-                     [--budgets <file>] [--settle <seconds>] [--window <seconds>]";
+const USAGE: &str = "usage: famulus-budget <famulusd> [--no-tray] [--demo] [--label <text>] \
+                     [--ui <famulus>] [--budgets <file>] [--settle <seconds>] [--window <seconds>]";
 
 struct Options {
     daemon: PathBuf,
     no_tray: bool,
+    /// `famulusd --demo`, whose idle workers may not wake at all.
+    demo: bool,
     label: String,
     ui: Option<PathBuf>,
     budgets: PathBuf,
@@ -37,6 +39,7 @@ fn parse(args: Vec<String>) -> Option<Options> {
     let mut options = Options {
         daemon: daemon.into(),
         no_tray: false,
+        demo: false,
         label: "famulusd".into(),
         ui: None,
         budgets: concat!(env!("CARGO_MANIFEST_DIR"), "/budgets.toml").into(),
@@ -157,6 +160,19 @@ fn run(options: &Options) -> Result<bool, String> {
         eprintln!("famulus-budget: {}: {problem}", rows[0].label);
     }
     Ok(problems.is_empty())
+}
+
+/// The limits for `os`. The demo's are the same, except that it may make no
+/// wake-ups where they're counted: its workers sit idle.
+fn limits(budgets: &Budgets, os: &str, demo: bool) -> Option<Limits> {
+    let _ = (budgets, os, demo);
+    todo!("limits")
+}
+
+/// famulusd as the options say, on `endpoint`.
+fn daemon_command(options: &Options, endpoint: &Endpoint) -> Command {
+    let _ = (options, endpoint);
+    todo!("daemon_command")
 }
 
 fn title(os: &str, settle: Duration, window: Duration) -> String {
