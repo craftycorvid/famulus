@@ -74,7 +74,10 @@ fn it_measures_the_daemon_and_writes_the_step_summary() {
     assert_eq!(out.status.code(), Some(0), "{out:?}");
     assert!(stdout.contains("| Process | Resident |"), "{stdout}");
     assert!(stdout.contains("| famulusd (test) | "), "{stdout}");
-    assert!(stdout.contains("1 s window"), "{stdout}");
+    assert!(
+        stdout.contains("0 s to settle, then a 1 s window"),
+        "{stdout}"
+    );
     assert_eq!(
         std::fs::read_to_string(&summary).unwrap(),
         stdout,

@@ -204,3 +204,7 @@ fn measure(label: &str, child: &mut Child, options: &Options) -> Result<Row, Str
     let second = sample(child)?;
     Ok(Row::between(label, &first, &second))
 }
+
+#[cfg(test)]
+#[path = "main_tests.rs"]
+mod tests;
