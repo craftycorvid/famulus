@@ -64,6 +64,9 @@ synthetic input such as software macros (anti-cheat risk).
 
 **D3. Scope: RGB lighting and game controllers are deferred.**
 - Lighting may later come through OpenRGB's SDK server rather than our own drivers.
+- Clarified at the M1 brainstorm: fixed lighting settings that come with a device's definition,
+  such as the zone colours and effects rivalcfg sets on SteelSeries mice, are in from M1. Lighting
+  effect engines, per-key lighting and OpenRGB-style control stay deferred.
 
 **D4. Platform order: Linux, then macOS, then Windows.**
 - Linux is the development platform, and the reference hardware is on it.
@@ -102,9 +105,13 @@ synthetic input such as software macros (anti-cheat risk).
   - Back up onboard profiles before editing them.
   - No firmware updates.
 - **P6. No telemetry.** Device probe reports are generated locally and shared only if the user chooses to.
-- **P7. Own configuration:** TOML files in each OS's standard config directory. Settings from Solaar
+- **P7. Own configuration:** files in each OS's standard config directory. Settings from Solaar
   and rivalcfg can be imported once. Famulus never writes to their files; the prototype did, through
   Solaar's config.
+  - TOML for files people edit: preferences, and M3's profiles.
+  - JSON for state the daemon writes (`devices.json`: last-written and re-applied values), because
+    setting values can be null and TOML has no null. Decided in
+    [specs/2026-12-05-m1-device-core.md](specs/2026-12-05-m1-device-core.md).
 - **P8. Identifiers:** the app ID and macOS bundle ID is `boo.corvid.famulus`, under the
   maintainer's domain (chosen at the M0 review, in place of spec 3's first choice,
   `io.github.craftycorvid.Famulus`, before any build shipped). Signed helpers append `.famulusd`
@@ -179,7 +186,8 @@ prototype/              the current Python/GTK prototype (reference only)
   `rules.*`, `events.subscribe`.
 - **Events:** `device.added`, `device.removed`, `device.online`, `battery.changed`,
   `setting.changed`, `profile.activated`.
-- **Versioning:** the first message is a version handshake.
+- **Versioning:** the first message is a version handshake. Protocol 1, the first to carry
+  settings, is specified in [specs/2026-12-05-m1-device-core.md](specs/2026-12-05-m1-device-core.md).
 - **Endpoints:**
   - Linux: `$XDG_RUNTIME_DIR/famulus/famulusd.sock`, in a directory only the user can access (mode 0700).
   - macOS: a socket in the per-user `$TMPDIR`.
@@ -492,16 +500,27 @@ M0 is delivered as three specs:
   - A signed, notarized macOS test build.
 
 ### M1: Core daemon, Logitech and SteelSeries (6–10 weeks)
+M1 is delivered as three specs:
+1. Device core: the driver API, device manager, state store, IPC protocol 1, `famulusctl`
+   commands, and `famulusd --demo`:
+   [specs/2026-12-05-m1-device-core.md](specs/2026-12-05-m1-device-core.md).
+2. SteelSeries: the devicedb engine and the rivalcfg import (`m1-steelseries`).
+3. Logitech: everything HID++ (`m1-logitech`).
+
 - **Device manager:** hotplug, the online check, state cache, re-applying `host` settings, event push.
 - **Logitech HID++:**
-  - Unifying, Bolt and Lightspeed receivers.
+  - Unifying, Bolt and Lightspeed receivers. The dev machine has only Lightspeed, so Unifying and
+    Bolt are ported from Solaar, tested against its recorded traffic, and marked `untested`.
+  - Not in M1: Logitech's newer "Centurion" headset protocol (headset wave 1), and HID++ over
+    Bluetooth (no Bluetooth reference device).
   - Feature discovery.
   - Battery.
   - DPI and report rate, including the extended variants.
   - Onboard-profile mode and slot switching.
   - Headset sidetone, EQ and auto-off.
   - Connection and battery notifications.
-- **SteelSeries:** the devicedb engine, the rivalcfg import (all 76 USB IDs), battery, and the last-written cache.
+- **SteelSeries:** the devicedb engine, the rivalcfg import (all 76 USB IDs, lighting settings
+  included; see D3), battery, and the last-written cache.
 - **famulusctl:** `list`, `show`, `get`, `set`, `watch`, `probe`.
 - Golden tests against rivalcfg and Solaar.
 - **Exit criteria:**
@@ -564,12 +583,12 @@ Contributors can add simple devices as data (section 7.3), which should speed up
 - **Unsigned Windows builds** get SmartScreen warnings, and possibly antivirus false positives, for
   a background program that watches the foreground window.
 - **Bluetooth:** access to vendor HID interfaces over Bluetooth on macOS and Windows is unverified.
-  Test in M1 if a Bluetooth-capable reference device is available.
+  M1 doesn't cover it: there is no Bluetooth reference device.
 - **Hardware we don't own** depends on community probe reports and support levels.
 - **Licensing details:** check each file's header before porting. OpenRGB was checked only through
   GitLab metadata; vial-gui and dualsensectl only through GitHub metadata.
-- **Logitech's newer headset protocol ("Centurion",** present in Solaar 1.1.20): decide whether it
-  belongs in M1 or in headset wave 1.
+- **Logitech's newer headset protocol ("Centurion",** present in Solaar 1.1.20): decided at the M1
+  brainstorm, it belongs in headset wave 1, not M1.
 
 ## Appendix A: Reference hardware on the dev machine
 
