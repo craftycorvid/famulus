@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Famulus drivers, and the API they implement.
+//!
+//! A [`Driver`] claims HID interfaces. For each claimed interface it starts a
+//! [`Session`], which runs on that interface's worker thread and owns the
+//! devices behind it: one for a wired mouse, up to six behind a receiver.
+//! The device manager (in famulusd) does everything common to all drivers:
+//! ids, validation, locks, storing and re-applying values, and events.
+
+pub mod demo;
+
+use famulus_hid::{Transport, TransportError, exchange};
+use famulus_model::{Battery, DeviceKind, HidInterface, SettingSpec, SupportLevel};
+use serde_json::{Map, Value};
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+
+/// Every driver for real hardware, in the order they're asked to claim an
+/// interface. The first that claims it gets it. (SteelSeries and Logitech
+/// arrive with M1's next two specs.)
+pub fn all() -> Vec<&'static dyn Driver> {
+    Vec::new()
+}
+
+pub trait Driver: Send + Sync {
+    /// The first part of its devices' ids: `demo`, `steelseries`, `logitech`.
+    fn name(&self) -> &'static str;
+    /// Whether this driver handles the interface.
+    fn claims(&self, interface: &HidInterface) -> bool;
+    /// A session for an interface this driver claimed.
+    fn start(&self, interface: &HidInterface) -> Box<dyn Session>;
+}
+
+/// One claimed interface and the devices behind it. Every method runs on the
+/// interface's worker thread and gets a [`Cx`] for the interface and for
+/// reporting [`SessionEvent`]s. Devices are named by the key their driver
+/// gave them in [`DeviceDesc`].
+pub trait Session: Send {
+    /// Finds the devices behind the interface: reports each one as appeared,
+    /// then as online once a real request to it succeeds.
+    fn start(&mut self, cx: &mut Cx);
+
+    /// A fresh read of a readable setting.
+    fn read(&mut self, cx: &mut Cx, key: &str, setting: &str) -> Result<Value, DriverError>;
+
+    /// Writes a value the device manager has already checked. Returns the
+    /// value the device accepted, read back where the device can report it.
+    fn write(
+        &mut self,
+        cx: &mut Cx,
+        key: &str,
+        setting: &str,
+        value: &Value,
+    ) -> Result<Value, DriverError>;
+
+    /// What the driver knows about a device, as JSON for bug reports.
+    fn probe(&mut self, cx: &mut Cx, key: &str) -> Value;
+
+    /// An input report nobody was waiting for: a notification.
+    fn report(&mut self, cx: &mut Cx, report: &[u8]) {
+        let _ = (cx, report);
+    }
+
+    /// When the session next wants [`Session::timer`] called, if ever. Only
+    /// for devices that can't report a change themselves (DESIGN section 6).
+    fn next_timer(&self) -> Option<Instant> {
+        None
+    }
+
+    fn timer(&mut self, cx: &mut Cx) {
+        let _ = cx;
+    }
+}
+
+/// A device, as its driver describes it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DeviceDesc {
+    /// Stable and unique within the driver: a serial number where the device
+    /// has one, otherwise its USB vendor and product.
+    pub key: String,
+    pub name: String,
+    pub kind: DeviceKind,
+    pub support: SupportLevel,
+    /// The key of the receiver it's connected through, in the same session.
+    pub via: Option<String>,
+    /// Label/value pairs such as serial number and firmware, in display order.
+    pub details: Vec<(String, String)>,
+    /// In the order to re-apply them: a lock's owner before what it locks.
+    pub settings: Vec<SettingSpec>,
+}
+
+/// What a session reports about its devices.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SessionEvent {
+    Appeared(DeviceDesc),
+    Gone {
+        key: String,
+    },
+    /// A real request succeeded. `values` holds every readable setting, just
+    /// read from the device.
+    Online {
+        key: String,
+        values: Map<String, Value>,
+    },
+    Offline {
+        key: String,
+    },
+    Battery {
+        key: String,
+        battery: Option<Battery>,
+    },
+    /// The device changed a setting itself (a DPI button, for example).
+    SettingChanged {
+        key: String,
+        setting: String,
+        value: Value,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DriverError {
+    /// The device is asleep, switched off or out of range.
+    Offline,
+    /// The device refused the request or didn't answer; the reason says which.
+    Rejected(String),
+}
+
+impl From<TransportError> for DriverError {
+    fn from(e: TransportError) -> Self {
+        let _ = e;
+        todo!("DriverError from TransportError")
+    }
+}
+
+/// What a session's methods get: the interface, lent for this call, and
+/// somewhere to put events and the reports nobody was waiting for.
+pub struct Cx<'a> {
+    pub io: &'a mut dyn Transport,
+    events: &'a mut Vec<SessionEvent>,
+    unmatched: &'a mut VecDeque<Vec<u8>>,
+}
+
+impl<'a> Cx<'a> {
+    pub fn new(
+        io: &'a mut dyn Transport,
+        events: &'a mut Vec<SessionEvent>,
+        unmatched: &'a mut VecDeque<Vec<u8>>,
+    ) -> Self {
+        Self {
+            io,
+            events,
+            unmatched,
+        }
+    }
+
+    pub fn emit(&mut self, event: SessionEvent) {
+        let _ = (event, &self.events);
+        todo!("Cx::emit")
+    }
+
+    /// Writes `request` and waits up to `timeout` for a report that `matches`.
+    /// Other reports come back to the session through [`Session::report`]
+    /// once the current call returns.
+    pub fn exchange(
+        &mut self,
+        request: &[u8],
+        timeout: Duration,
+        matches: &dyn Fn(&[u8]) -> bool,
+    ) -> Result<Vec<u8>, TransportError> {
+        let _ = (request, timeout, matches, &self.unmatched, exchange);
+        todo!("Cx::exchange")
+    }
+}

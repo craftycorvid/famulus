@@ -1,0 +1,17 @@
+[package]
+name = "famulus-drivers"
+description = "Famulus device drivers and the API they implement"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+famulus-hid.workspace = true
+famulus-model.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
