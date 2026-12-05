@@ -157,8 +157,8 @@ fn a_setting_id_twice_is_refused() {
 #[test]
 fn connections_that_disagree_on_a_report_type_are_refused() {
     let error = refusal(&broken(
-        r#"report = "feature""#,
-        r#"report = { wired = "output", "2.4 GHz" = "feature" }"#,
+        "report = \"feature\"\ncommand",
+        "report = { wired = \"output\", \"2.4 GHz\" = \"feature\" }\ncommand",
     ));
     assert_mentions(&error, &["default_lighting", "report", "only"]);
 }
@@ -175,8 +175,8 @@ fn connections_that_disagree_on_a_packet_length_are_refused() {
 #[test]
 fn connections_that_agree_may_say_so_separately() {
     let text = broken(
-        r#"report = "feature""#,
-        r#"report = { wired = "feature", "2.4 GHz" = "feature" }"#,
+        "report = \"feature\"\ncommand",
+        "report = { wired = \"feature\", \"2.4 GHz\" = \"feature\" }\ncommand",
     );
     compile_files(&[("agree.toml", &text)]).unwrap();
 }

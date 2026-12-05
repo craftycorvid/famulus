@@ -11,8 +11,9 @@
 // code serves the crate and its tests.
 extern crate self as famulus_devicedb;
 
-use famulus_model::SettingSpec;
+use famulus_model::{Choice, Persistence, SettingSpec};
 pub use famulus_model::{Connection, Group, Kind, SupportLevel};
+use serde_json::Value;
 use std::fmt;
 
 include!(concat!(env!("OUT_DIR"), "/tables.rs"));
@@ -265,14 +266,27 @@ pub fn find_in(
     product: u16,
     interface: i32,
 ) -> Option<Match> {
-    let _ = (families, vendor, product, interface);
-    todo!("finding a model")
+    let usb = UsbId { vendor, product };
+    families.iter().find_map(|family| {
+        let (model, over) = family.models.iter().find_map(|model| {
+            let (over, _) = model.usb.iter().find(|(_, id)| *id == usb)?;
+            Some((model, *over))
+        })?;
+        let connection = family
+            .connection(over)
+            .filter(|c| c.interface == interface)?;
+        Some(Match {
+            family,
+            model,
+            connection,
+            usb,
+        })
+    })
 }
 
 impl Family {
     pub fn connection(&self, connection: Connection) -> Option<&'static ConnectionDef> {
-        let _ = connection;
-        todo!("a family's connection")
+        self.connections.iter().find(|c| c.connection == connection)
     }
 }
 
@@ -280,20 +294,74 @@ impl SettingDef {
     /// The setting as the device core and clients see it: write-only, kept
     /// in flash, with its default.
     pub fn spec(&self) -> SettingSpec {
-        todo!("a setting's spec")
+        // build/compile.rs builds the same spec to check the default against.
+        let persistence = if self.kind == Kind::Action {
+            Persistence::Volatile
+        } else {
+            Persistence::Flash
+        };
+        let mut spec = SettingSpec::new(self.id, self.label, self.kind, self.group)
+            .description(self.description)
+            .unit(self.unit)
+            .write_only()
+            .persistence(persistence);
+        if let Some(role) = self.role {
+            spec = spec.role(role);
+        }
+        if let Some((minimum, maximum, step)) = self.range {
+            spec = spec.range(minimum, maximum, step);
+        }
+        if self.max_items > 0 {
+            spec = spec.max_items(self.max_items);
+        }
+        if self.allow_off {
+            spec = spec.allow_off();
+        }
+        let choices: Vec<Choice> = self
+            .choices
+            .iter()
+            .map(|c| Choice(json(c.value), c.label.into()))
+            .collect();
+        if self.kind == Kind::ChoiceMap {
+            spec = spec
+                .keys(
+                    self.keys
+                        .iter()
+                        .map(|k| (json(k.value), k.label.into()))
+                        .collect(),
+                )
+                .key_choices(
+                    self.keys
+                        .iter()
+                        .map(|k| (json(k.value), choices.clone()))
+                        .collect(),
+                );
+        } else if !choices.is_empty() {
+            spec = spec.choices(choices);
+        }
+        if let Some(default) = self.default {
+            spec = spec.default_value(json(default));
+        }
+        spec
     }
 
     /// The command bytes over `connection`; empty for one it doesn't have.
     pub fn command(&self, connection: Connection) -> &'static [u8] {
-        let _ = connection;
-        todo!("a setting's command")
+        self.commands
+            .iter()
+            .find(|(c, _)| *c == connection)
+            .map_or(&[], |(_, command)| command)
     }
 }
 
 impl fmt::Display for UsbId {
     /// `1038:185a`, as `lsusb` and udev write it.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let _ = f;
-        todo!("printing a USB ID")
+        write!(f, "{:04x}:{:04x}", self.vendor, self.product)
     }
+}
+
+/// JSON the build script wrote and checked.
+fn json(text: &str) -> Value {
+    serde_json::from_str(text).expect("the build checked this JSON")
 }
