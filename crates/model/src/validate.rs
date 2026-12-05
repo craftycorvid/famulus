@@ -66,12 +66,73 @@ impl SettingSpec {
                 Value::Null => Ok(Value::Null),
                 _ => Err(format!("an action takes no value, not {value}")),
             },
-            Kind::Gradient => todo!("gradient values"),
+            Kind::Gradient => self.gradient(value),
             Kind::Text => match value {
                 Value::String(_) => Ok(value.clone()),
                 _ => Err(format!("expected text, not {value}")),
             },
         }
+    }
+
+    /// A steady colour, or a duration and its stops (see [`Kind::Gradient`]).
+    fn gradient(&self, value: &Value) -> Result<Value, String> {
+        let object = match value {
+            Value::String(colour) => return rrggbb(colour).map(Value::String),
+            Value::Object(object) => object,
+            _ => {
+                return Err(format!(
+                    "expected #rrggbb or {{\"duration\", \"stops\"}}, not {value}"
+                ));
+            }
+        };
+        if let Some(extra) = object.keys().find(|k| *k != "duration" && *k != "stops") {
+            return Err(format!(
+                "a gradient has a duration and stops, not {extra:?}"
+            ));
+        }
+        let duration = object
+            .get("duration")
+            .ok_or("a gradient needs a duration")?;
+        let duration = self
+            .in_range(duration)
+            .map_err(|e| format!("duration: {e}"))?;
+        let Some(Value::Array(stops)) = object.get("stops") else {
+            return Err("a gradient needs a list of [position, #rrggbb] stops".into());
+        };
+        let most = self.max_items.max(1);
+        if stops.is_empty() || stops.len() as i64 > most {
+            return Err(format!("expected 1 to {most} stops, not {}", stops.len()));
+        }
+        let mut last = None;
+        let mut normalized = Vec::with_capacity(stops.len());
+        for stop in stops {
+            let [position, colour] = stop.as_array().map(Vec::as_slice).unwrap_or_default() else {
+                return Err(format!("expected a [position, #rrggbb] stop, not {stop}"));
+            };
+            let position = position
+                .as_i64()
+                .filter(|p| (0..=100).contains(p))
+                .ok_or_else(|| format!("a stop's position is 0 to 100, not {position}"))?;
+            if last.is_some_and(|last| position <= last) {
+                return Err(format!(
+                    "stop positions must increase: {position} comes after {}",
+                    last.unwrap_or_default()
+                ));
+            }
+            last = Some(position);
+            let colour = match colour {
+                Value::String(colour) => rrggbb(colour)?,
+                _ => return Err(format!("expected a colour as #rrggbb, not {colour}")),
+            };
+            normalized.push(Value::Array(vec![
+                Value::from(position),
+                Value::String(colour),
+            ]));
+        }
+        let mut out = serde_json::Map::new();
+        out.insert("duration".into(), Value::from(duration));
+        out.insert("stops".into(), Value::Array(normalized));
+        Ok(Value::Object(out))
     }
 
     /// An integer within `minimum..=maximum`, on a `step` counted from `minimum`.
@@ -153,6 +214,15 @@ fn list_choices(choices: &[Choice]) -> String {
         list.push(format!("… ({} in all)", choices.len()));
     }
     list.join(", ")
+}
+
+/// `s` in lowercase, if it's `#rrggbb`.
+fn rrggbb(s: &str) -> Result<String, String> {
+    if is_rrggbb(s) {
+        Ok(s.to_ascii_lowercase())
+    } else {
+        Err(format!("expected a colour as #rrggbb, not {s:?}"))
+    }
 }
 
 fn is_rrggbb(s: &str) -> bool {
