@@ -161,7 +161,7 @@ choices = [
   { value = "button5", label = "Button 5", bytes = [0x05] },
   { value = "button6", label = "Button 6", bytes = [0x06] },
   { value = "scrollup", label = "Scroll up", bytes = [0x31] },
-  { value = "scrolldown", label = "Scroll down", bytes = [0x32] },
+  { value = "scrolldown", label = "Scroll down", bytes = [0x32], aliases = ["scrolldwn", "scrolldn"] },
   { value = "disabled", label = "Disabled", bytes = [0x00], aliases = ["disable"] },
   { value = "dpi", label = "DPI switch", bytes = [0x30] },
   { value = "a", label = "A", bytes = [0x33, 0x04] },

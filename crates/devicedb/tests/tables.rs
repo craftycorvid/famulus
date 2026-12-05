@@ -465,5 +465,6 @@ fn a_button_named_like_a_special_of_the_same_bytes_keeps_the_specials_aliases() 
         .find(|c| c.value == "\"scrolldown\"")
         .unwrap();
     assert_eq!(scrolldown.bytes, [0x32]);
-    assert_eq!(scrolldown.aliases, ["scrolldn", "scrolldwn"]);
+    // In the order every other scroll-down action lists them.
+    assert_eq!(scrolldown.aliases, ["scrolldwn", "scrolldn"]);
 }

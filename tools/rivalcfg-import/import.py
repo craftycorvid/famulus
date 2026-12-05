@@ -247,11 +247,18 @@ class Buttons:
         listed = {"base": [], "keys": [], "media": []}
 
         def add(part, value, label, data, aliases=()):
-            if value in self.names:
+            entry = self.names.get(value)
+            if entry is None:
+                entry = {"value": value, "label": label, "bytes": data, "aliases": []}
+                self.names[value] = entry
+                listed[part].append(entry)
+            elif entry["bytes"] != data:
+                # Shadowed, as in rivalcfg. Its aliases would still reach
+                # these other bytes there, and Famulus has no choice for them.
+                if aliases:
+                    fail(self.where, f"{value!r} is {entry['bytes']}, but its aliases {data}")
                 return
-            entry = {"value": value, "label": label, "bytes": data, "aliases": []}
-            self.names[value] = entry
-            listed[part].append(entry)
+            # A name already taken by the same bytes keeps these aliases too.
             for alias in aliases:
                 if alias not in self.names:
                     self.names[alias] = entry
