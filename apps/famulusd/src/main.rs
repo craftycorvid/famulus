@@ -152,7 +152,14 @@ fn run(with_tray: bool, demo: bool, record: Option<PathBuf>) -> ExitCode {
     let store = open_store(demo);
     let started = if demo {
         let drivers: Vec<&'static dyn Driver> = vec![&famulus_drivers::demo::DEMO];
-        let core = Core::new(DemoBackend, drivers, store, core_tx.clone(), on_count);
+        let core = Core::new(
+            DemoBackend,
+            drivers,
+            store,
+            core_tx.clone(),
+            on_count,
+            Box::new(|_, _| Default::default()),
+        );
         spawn_core(core, core_rx)
     } else {
         let backend = HidBackend::new(record);
@@ -162,6 +169,7 @@ fn run(with_tray: bool, demo: bool, record: Option<PathBuf>) -> ExitCode {
             store,
             core_tx.clone(),
             on_count,
+            Box::new(|_, _| Default::default()),
         );
         spawn_core(core, core_rx)
     };

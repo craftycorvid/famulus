@@ -17,8 +17,8 @@ use famulus_ipc::{
     Call, ClaimStatus, Event, HelloResult, InterfaceStatus, Message, PROTOCOL, RpcError, codes,
     negotiate, parse_line,
 };
-use famulus_model::{DeviceInfo, DeviceStatus, HidInterface};
-use serde_json::{Value, json};
+use famulus_model::{Battery, Connection, DeviceInfo, DeviceStatus, HidInterface};
+use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
@@ -30,7 +30,15 @@ pub const DEBOUNCE: Duration = Duration::from_millis(250);
 /// How long a device's worker gets to answer before the core answers -32016.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// How long Quit waits for workers to stop, so each session can send what
+/// it still owes its device (a SteelSeries flash save).
+pub const QUIT_WAIT: Duration = Duration::from_secs(1);
+
 pub type ClientId = u64;
+
+/// Values for a device seen for the first time, from another program's
+/// settings (rivalcfg's): given the driver's name and the device.
+pub type Importer = Box<dyn Fn(&'static str, &DeviceDesc) -> Map<String, Value> + Send>;
 
 pub enum CoreEvent {
     /// Some HID device may have arrived or left.
@@ -89,6 +97,18 @@ struct DeviceEntry {
     worker: u64,
     interface: String,
     key: String,
+    /// Its connections: one, or a wired and a 2.4 GHz one.
+    routes: Vec<Route>,
+}
+
+/// One of a device's connections, and its worker.
+struct Route {
+    worker: u64,
+    interface: String,
+    key: String,
+    connection: Option<Connection>,
+    online: bool,
+    battery: Option<Battery>,
 }
 
 /// A running worker.
@@ -122,6 +142,7 @@ pub struct Core<B: Backend> {
     /// Told the device count whenever it changes (the tray).
     on_count: Box<dyn Fn(usize) + Send>,
     last_count: Option<usize>,
+    importer: Importer,
 }
 
 impl<B: Backend> Core<B> {
@@ -131,6 +152,7 @@ impl<B: Backend> Core<B> {
         store: Store,
         me: Sender<CoreEvent>,
         on_count: Box<dyn Fn(usize) + Send>,
+        importer: Importer,
     ) -> Self {
         Self {
             backend,
@@ -147,6 +169,7 @@ impl<B: Backend> Core<B> {
             clients: HashMap::new(),
             on_count,
             last_count: None,
+            importer,
         }
     }
 
@@ -377,8 +400,16 @@ impl<B: Backend> Core<B> {
             DeviceEntry {
                 status: status.clone(),
                 worker,
-                interface,
-                key: desc.key,
+                interface: interface.clone(),
+                key: desc.key.clone(),
+                routes: vec![Route {
+                    worker,
+                    interface,
+                    key: desc.key,
+                    connection: desc.connection,
+                    online: false,
+                    battery: None,
+                }],
             },
         );
         self.broadcast(&Event::DeviceAdded(status));

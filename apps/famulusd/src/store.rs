@@ -130,6 +130,18 @@ impl Store {
             .unwrap_or_default()
     }
 
+    /// Whether the device has an entry, even one with no values.
+    pub fn has(&self, id: &str) -> bool {
+        let _ = id;
+        todo!("seen devices")
+    }
+
+    /// Records a device as seen, with no values, if it isn't already.
+    pub fn touch(&mut self, id: &str, name: &str, now: Instant) {
+        let _ = (id, name, now);
+        todo!("seen devices")
+    }
+
     /// Stores a value. The write waits until changes have been quiet for [`QUIET`].
     pub fn set(&mut self, id: &str, name: &str, setting: &str, value: Value, now: Instant) {
         let entry = self.devices.entry(id.to_string()).or_default();
