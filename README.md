@@ -20,7 +20,8 @@ and roadmap are in the [design plan](docs/DESIGN.md).
 | [`docs/specs/`](docs/specs/) | One spec per piece of work |
 | [`prototype/`](prototype/) | The Python/GTK prototype, kept as a reference ([README](prototype/README.md)) |
 | [`scripts/verify.sh`](scripts/verify.sh) | The checks CI runs: licence headers, formatting, lints, tests |
-| [`tools/`](tools/) | `budget` (idle memory and CPU against per-OS budgets) and `fixtures` (prototype reference data) |
+| [`scripts/macos/`](scripts/macos/) | Build, sign, notarize and package `Famulus.app` ([guide](docs/release/macos.md)) |
+| [`tools/`](tools/) | `budget` (idle memory and CPU against per-OS budgets), `bundle` (lays out `Famulus.app`) and `fixtures` (prototype reference data) |
 
 ## Building
 

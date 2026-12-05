@@ -105,8 +105,11 @@ synthetic input such as software macros (anti-cheat risk).
 - **P7. Own configuration:** TOML files in each OS's standard config directory. Settings from Solaar
   and rivalcfg can be imported once. Famulus never writes to their files; the prototype did, through
   Solaar's config.
-- **P8. Identifiers:** a reverse-DNS app ID and macOS bundle ID are needed before the first signed
-  macOS build in M0. Still to be chosen.
+- **P8. Identifiers:** the app ID and macOS bundle ID is `boo.corvid.famulus`, under the
+  maintainer's domain (chosen at the M0 review, in place of spec 3's first choice,
+  `io.github.craftycorvid.Famulus`, before any build shipped). Signed helpers append `.famulusd`
+  and `.famulusctl`. It must not change after the first public release: a changed bundle ID loses
+  users' permission grants and preferences.
 
 ## 4. Baseline (measured 2026-12-04, CachyOS, Linux 7.3)
 
@@ -471,7 +474,9 @@ M0 is delivered as three specs:
 2. Runtime spike: daemon, hotplug, tray, IPC v0, a Slint window, and budgets from measurements:
    [specs/2026-12-05-m0-runtime-spike.md](specs/2026-12-05-m0-runtime-spike.md). Its results are
    in section 5.4 and P4.
-3. macOS release pipeline: app ID, app bundle, Developer ID signing and notarization.
+3. macOS release pipeline: app ID, app bundle, Developer ID signing and notarization:
+   [specs/2026-12-05-m0-macos-release.md](specs/2026-12-05-m0-macos-release.md), with the
+   maintainer's steps in [release/macos.md](release/macos.md).
 
 - Move the prototype to `prototype/`. Add `LICENSE` (GPL-3.0) and SPDX headers. Create the Cargo workspace.
 - CI on all three OSes.
@@ -565,7 +570,6 @@ Contributors can add simple devices as data (section 7.3), which should speed up
   GitLab metadata; vial-gui and dualsensectl only through GitHub metadata.
 - **Logitech's newer headset protocol ("Centurion",** present in Solaar 1.1.20): decide whether it
   belongs in M1 or in headset wave 1.
-- **Identifiers (P8)** must be decided before the first signed macOS build.
 
 ## Appendix A: Reference hardware on the dev machine
 

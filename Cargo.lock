@@ -1141,6 +1141,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "famulus-bundle"
+version = "0.1.0-dev"
+
+[[package]]
 name = "famulus-hid"
 version = "0.1.0-dev"
 dependencies = [
