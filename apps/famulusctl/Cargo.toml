@@ -13,5 +13,10 @@ famulus-ipc.workspace = true
 famulus-model.workspace = true
 serde_json.workspace = true
 
+[dev-dependencies]
+# Only to keep the real-mode tests away from hardware a driver would claim.
+famulus-drivers.workspace = true
+famulus-hid.workspace = true
+
 [lints]
 workspace = true

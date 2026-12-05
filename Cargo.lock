@@ -1204,6 +1204,8 @@ dependencies = [
 name = "famulusctl"
 version = "0.1.0-dev"
 dependencies = [
+ "famulus-drivers",
+ "famulus-hid",
  "famulus-ipc",
  "famulus-model",
  "serde_json",
