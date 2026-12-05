@@ -175,15 +175,28 @@ device, and how SteelSeries device ids are formed.
 - **Spacing.** Two commands to one interface are at least 50 ms apart, which is rivalcfg's default
   delay. Some mice, such as the Kinzu v2, hang when commands come faster. Only that interface's
   worker waits.
-- **Readback.**
-  - Where the definition asks for one (the 2.4 GHz connections), a write waits up to 200 ms for
-    the readback.
-  - With no readback, the write fails with -32015, and the connection's online state is checked
-    again.
+- **Readback.** Where the definition asks for one (the 2.4 GHz connections of the Aerox 3, 5 and 9
+  Wireless and the Prime Wireless):
+  - Every command on that connection (a write, the save, the battery read) waits up to 200 ms for
+    its answer: the first report that starts with the command's first byte. Any other report is a
+    late answer to an earlier command, and is skipped.
+  - An answer `40 ff …` means the dongle is busy. On the Aerox 9 it answers every command that
+    way for about 1.3 s after a polling-rate change (measured at step 13). The command is sent
+    again every 100 ms until it's answered, for up to 2 s.
+  - A write still busy after 2 s fails with -32015 ("the mouse is busy"), and nothing is stored.
+  - With no answer at all, the write fails with -32015, and the connection's online state is
+    checked again.
+  - rivalcfg never looks at its readbacks, so it loses such writes without a word. Famulus looks,
+    because it shows a value as last written only once the mouse has taken it.
 - **Battery.**
   - The battery read sends its command, then waits up to 200 ms for the response, which goes
     through its codec.
   - No answer, or a level outside 0–100, means unknown (`null`), not 0%.
+  - A battery read still busy after 2 s changes nothing: the online state and battery stay as
+    they were, and the next poll is the usual 60 s later.
+  - The Aerox 9's dongle answers battery reads while the mouse is idle (step 13, with a 1-minute
+    sleep timer and 3½ minutes idle), so `null` means the mouse doesn't answer at all: switched
+    off, or out of range.
   - Charging is reported as charging, or as full at 100%.
 - **Online state.**
   - **A connection with a battery read** (every connection of a wireless mouse) is online while
@@ -207,6 +220,8 @@ device, and how SteelSeries device ids are formed.
   - After an accepted write (of a setting or an action), the save command goes out once, 2 s after
     the last accepted write on that connection.
   - If the daemon quits while a save is pending, the save goes out before the worker stops.
+  - Where the connection has a readback, the save waits for its answer and is resent while the
+    dongle is busy, like a write. A save that still fails is dropped, as before.
   - Nothing else sends it. Profile switches (M3) will need writes that don't schedule a save; P5
     forbids flash writes there.
 - **Probe.** Like every request, a probe goes to the active connection. The report holds:
@@ -419,6 +434,9 @@ This spec doesn't:
    - only claimed interfaces;
    - commands at least 50 ms apart;
    - a write waiting for its readback on 2.4 GHz, and -32015 without one;
+   - other reports skipped while waiting; a busy answer resent every 100 ms until answered, and
+     -32015 with nothing stored after 2 s; a busy battery read changing nothing; a busy save
+     resent;
    - feature reports;
    - both battery codecs, with no answer or an out-of-range level giving `null`;
    - online state by battery read, the 60 s poll, and the check before an offline refusal;
@@ -475,11 +493,14 @@ This spec doesn't:
       last written. (The Aerox 9 has no button setting in rivalcfg 4.17.0, so buttons are covered
       by the golden tests and criterion 8, not by hardware.)
     - the save follows 2 s later;
-    - battery is shown, and `null` while the mouse sleeps;
+    - battery is shown, and `null` while the mouse is switched off (the dongle answers for a
+      sleeping mouse);
+    - a write straight after a polling-rate change is resent until the dongle takes it;
     - switching between cable and dongle keeps the id and the last-written values;
     - the earlier values are restored afterwards.
 
-    Recordings of both connections, including a sleeping mouse, are checked in as replay tests.
+    Recordings of both connections, including a switched-off mouse and the busy window after a
+    polling-rate change, are checked in as replay tests.
     `famulusd` idles within P4 with the mouse connected, measured locally.
 
 **Docs and hygiene**
@@ -501,10 +522,13 @@ This spec doesn't:
 
 ## Open questions
 
-- **A sleeping mouse's readback.** Does the 2.4 GHz dongle answer a write's readback while the
-  mouse sleeps? If it does, a write to a mouse that fell asleep since the last poll looks
-  accepted. The recordings in criterion 11 answer this. A different rule for online state would
-  be a spec edit.
+- **Answered at step 13: a sleeping mouse's readback.** The Aerox 9's dongle answers both writes
+  and battery reads for a mouse left idle past its sleep timer, so a sleeping mouse stays online,
+  and a write to it is taken. What the dongle does refuse, with `40 ff`, is every command for
+  about 1.3 s after a polling-rate change; the engine now resends (see "Readback").
+- **Other busy answers.** Only the Aerox 9 was measured. The rule covers every connection with a
+  readback, because they share its protocol; a different busy answer elsewhere would show as a
+  write with no answer (-32015), not as a wrong value.
 - **Two mice of one model, one wired and one over 2.4 GHz**, merge into one device, and the wired
   one wins. This is acceptable until someone owns two of the same wireless mouse.
 - **rivalcfg's files hold defaults rivalcfg assumed but never sent.** They're imported as
