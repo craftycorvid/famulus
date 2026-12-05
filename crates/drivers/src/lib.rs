@@ -10,7 +10,7 @@
 pub mod demo;
 
 use famulus_hid::{Transport, TransportError, exchange};
-use famulus_model::{Battery, DeviceKind, HidInterface, SettingSpec, SupportLevel};
+use famulus_model::{Battery, Connection, DeviceKind, HidInterface, SettingSpec, SupportLevel};
 use serde_json::{Map, Value};
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -70,6 +70,19 @@ pub trait Session: Send {
     fn timer(&mut self, cx: &mut Cx) {
         let _ = cx;
     }
+
+    /// A request is about to be refused because the device is offline: one
+    /// last look, for devices that can't say when they wake (a sleeping
+    /// 2.4 GHz mouse). Reporting it online lets the request through.
+    fn check(&mut self, cx: &mut Cx, key: &str) {
+        let _ = (cx, key);
+    }
+
+    /// The worker is stopping, because the interface is gone or the daemon is
+    /// quitting: anything owed to the device goes now, if it still can.
+    fn stop(&mut self, cx: &mut Cx) {
+        let _ = cx;
+    }
 }
 
 /// A device, as its driver describes it.
@@ -83,6 +96,9 @@ pub struct DeviceDesc {
     pub support: SupportLevel,
     /// The key of the receiver it's connected through, in the same session.
     pub via: Option<String>,
+    /// Which of a device's connections this is, for a device that can have
+    /// more than one: the core makes one device of the same key over two.
+    pub connection: Option<Connection>,
     /// Label/value pairs such as serial number and firmware, in display order.
     pub details: Vec<(String, String)>,
     /// In the order to re-apply them: a lock's owner before what it locks.
@@ -123,6 +139,9 @@ pub enum DriverError {
     Offline,
     /// The device refused the request or didn't answer; the reason says which.
     Rejected(String),
+    /// The value fits its setting's spec, but not a rule the spec can't
+    /// express; nothing was sent.
+    Invalid(String),
 }
 
 impl From<TransportError> for DriverError {

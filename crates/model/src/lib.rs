@@ -257,6 +257,26 @@ impl Battery {
     }
 }
 
+/// How a device with more than one connects: by cable, or through its 2.4 GHz
+/// dongle. One device can have both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Connection {
+    #[serde(rename = "wired")]
+    Wired,
+    #[serde(rename = "2.4 GHz")]
+    Wireless,
+}
+
+impl Connection {
+    /// `wired` or `2.4 GHz`, as people say it and as JSON spells it.
+    pub fn label(self) -> &'static str {
+        match self {
+            Connection::Wired => "wired",
+            Connection::Wireless => "2.4 GHz",
+        }
+    }
+}
+
 /// One HID interface of a supported device, as the daemon reports it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct HidInterface {

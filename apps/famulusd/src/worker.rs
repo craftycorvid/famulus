@@ -8,19 +8,27 @@ use crate::runtime::{Assigned, Link, Op, Report, Runtime};
 use famulus_drivers::{DeviceDesc, Session};
 use famulus_hid::{Inbound, Next, Port};
 use famulus_model::DeviceInfo;
+use serde_json::Value;
 use std::io;
 use std::sync::mpsc::{self, Sender};
 
 /// What the core sends a worker.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub enum WorkerMsg {
     Request {
         request: u64,
         device: String,
         op: Op,
     },
-    /// The interface is gone.
-    Stop,
+    /// A value accepted through another of the device's connections.
+    Stored {
+        device: String,
+        setting: String,
+        value: Value,
+    },
+    /// The interface is gone, or the daemon is quitting. `done` is dropped
+    /// once the session has stopped, for a core that waits for that.
+    Stop { done: Option<Sender<()>> },
 }
 
 /// A worker's channel: input reports from its reader, requests from the core.
@@ -85,10 +93,11 @@ pub fn run(mut port: Port<WorkerMsg>, session: Box<dyn Session>, mut link: CoreL
             }) => runtime.request(&mut port, &mut link, request, &device, op),
             Next::Report(report) => runtime.report(&mut port, &mut link, &report),
             Next::Timeout => runtime.timer(&mut port, &mut link),
-            Next::Request(WorkerMsg::Stop) | Next::Closed => break,
+            Next::Request(WorkerMsg::Stored { .. }) => todo!("values stored elsewhere"),
+            Next::Request(WorkerMsg::Stop { .. }) | Next::Closed => break,
         }
     }
-    runtime.stop(&mut link);
+    runtime.stop(&mut port, &mut link);
 }
 
 /// Starts a worker thread for `interface`.

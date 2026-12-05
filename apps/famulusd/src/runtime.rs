@@ -120,8 +120,16 @@ impl Runtime {
         self.process(io, link, events);
     }
 
+    /// A value accepted through another of a device's connections: what the
+    /// device's last-written and stored values now hold.
+    pub fn stored(&mut self, device: &str, setting: &str, value: Value) {
+        let _ = (device, setting, value);
+        todo!("values stored elsewhere")
+    }
+
     /// The interface is going away: every device behind it is gone.
-    pub fn stop(&mut self, link: &mut dyn Link) {
+    pub fn stop(&mut self, io: &mut dyn Transport, link: &mut dyn Link) {
+        let _ = io;
         for device in self.devices.drain(..) {
             link.send(Report::Event(Event::DeviceRemoved {
                 device: device.info.id,
@@ -464,6 +472,7 @@ fn reason(e: &DriverError) -> String {
     match e {
         DriverError::Offline => "the device is offline".into(),
         DriverError::Rejected(reason) => reason.clone(),
+        DriverError::Invalid(_) => todo!("invalid values"),
     }
 }
 
@@ -474,6 +483,7 @@ fn device_error(device: &Device, e: &DriverError) -> RpcError {
             RpcError::new(codes::DEVICE_ERROR, format!("{}: {why}", device.info.name))
                 .with_data(json!(why))
         }
+        DriverError::Invalid(_) => todo!("invalid values"),
     }
 }
 

@@ -161,6 +161,7 @@ impl Session for FakeSession {
             kind: DeviceKind::Mouse,
             support: SupportLevel::Untested,
             via: None,
+            connection: None,
             details: Vec::new(),
             settings: settings(),
         }));

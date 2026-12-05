@@ -239,7 +239,9 @@ impl<B: Backend> Core<B> {
         // The worker reports its devices gone too, but it may be stuck in a
         // request to a device that has just left, and the device list can't
         // wait for that. What it says later is ignored: it names a stopped worker.
-        let _ = worker.inbox.send(Inbound::Request(WorkerMsg::Stop));
+        let _ = worker
+            .inbox
+            .send(Inbound::Request(WorkerMsg::Stop { done: None }));
         let gone: Vec<String> = self
             .devices
             .iter()

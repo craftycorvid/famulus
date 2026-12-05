@@ -23,6 +23,15 @@ struct Device {
     reads: Vec<String>,
     /// Settings whose writes the device refuses, with the reason.
     reject: HashMap<String, String>,
+    /// Settings whose values the driver finds invalid, with the reason.
+    invalid: HashMap<String, String>,
+    /// Whether a check finds the device awake.
+    wakes: bool,
+    /// The keys the session was asked to check, in order.
+    checks: Vec<String>,
+    /// Whether stopping has something to send ("save").
+    pending_save: bool,
+    stops: usize,
 }
 
 type Shared = Arc<Mutex<Device>>;
@@ -73,12 +82,35 @@ impl Session for FakeSession {
         if let Some(reason) = device.reject.get(setting) {
             return Err(DriverError::Rejected(reason.clone()));
         }
+        if let Some(reason) = device.invalid.get(setting) {
+            return Err(DriverError::Invalid(reason.clone()));
+        }
         device.values.insert(setting.into(), value.clone());
         Ok(value.clone())
     }
 
     fn probe(&mut self, _cx: &mut Cx, key: &str) -> Value {
         json!({"probed": key})
+    }
+
+    fn check(&mut self, cx: &mut Cx, key: &str) {
+        let mut device = self.device.lock().unwrap();
+        device.checks.push(key.into());
+        if device.wakes {
+            let values = readable_values(&self.desc, &device);
+            cx.emit(SessionEvent::Online {
+                key: key.into(),
+                values,
+            });
+        }
+    }
+
+    fn stop(&mut self, cx: &mut Cx) {
+        let mut device = self.device.lock().unwrap();
+        device.stops += 1;
+        if device.pending_save {
+            cx.io.write(b"save").unwrap();
+        }
     }
 
     /// Reports script what the "device" does by itself.
@@ -184,6 +216,7 @@ fn mouse() -> DeviceDesc {
         kind: DeviceKind::Mouse,
         support: SupportLevel::Untested,
         via: None,
+        connection: None,
         details: vec![("Serial".into(), "1234".into())],
         settings: vec![
             host(
@@ -792,7 +825,7 @@ fn a_device_the_session_reports_gone_is_removed() {
 #[test]
 fn stopping_reports_every_device_gone() {
     let mut rig = Rig::online(usual_device(), json!({}));
-    rig.runtime.stop(&mut rig.core);
+    rig.runtime.stop(&mut NullTransport, &mut rig.core);
     assert_eq!(
         rig.core.events(),
         [Event::DeviceRemoved { device: ID.into() }]
@@ -803,4 +836,122 @@ fn stopping_reports_every_device_gone() {
 fn a_session_without_timers_asks_for_none() {
     let rig = Rig::online(usual_device(), json!({}));
     assert_eq!(rig.runtime.next_timer(), None);
+}
+
+// Before an offline refusal
+
+#[test]
+fn a_request_to_an_offline_device_lets_its_session_check_first() {
+    let device = usual_device();
+    device.lock().unwrap().wakes = true;
+    let mut rig = Rig::new(device, json!({}));
+    assert_eq!(rig.write("rate", json!(500)), Ok(json!(500)));
+    assert_eq!(rig.device.lock().unwrap().checks, [KEY]);
+    let events = rig.core.events();
+    assert_eq!(
+        events,
+        [online_event(true), changed("rate", json!(500))],
+        "online first, then the write"
+    );
+}
+
+#[test]
+fn an_offline_device_that_stays_offline_is_still_refused() {
+    let mut rig = Rig::new(usual_device(), json!({}));
+    let err = rig.write("rate", json!(500)).unwrap_err();
+    assert_eq!(err.code, codes::OFFLINE);
+    let err = rig
+        .ask(Op::Read {
+            setting: "sidetone".into(),
+        })
+        .unwrap_err();
+    assert_eq!(err.code, codes::OFFLINE);
+    assert_eq!(
+        rig.device.lock().unwrap().checks,
+        [KEY, KEY],
+        "checked each time"
+    );
+    assert!(rig.writes().is_empty());
+    assert!(rig.core.events().is_empty());
+}
+
+#[test]
+fn an_online_device_is_not_checked() {
+    let mut rig = Rig::online(usual_device(), json!({}));
+    rig.write("rate", json!(500)).unwrap();
+    assert!(rig.device.lock().unwrap().checks.is_empty());
+}
+
+#[test]
+fn a_value_the_driver_finds_invalid_is_refused_with_32012_and_not_stored() {
+    let device = usual_device();
+    device
+        .lock()
+        .unwrap()
+        .invalid
+        .insert("color".into(), "too short for 3 stops".into());
+    let mut rig = Rig::online(device, json!({}));
+    let err = rig.write("color", json!("#ff0000")).unwrap_err();
+    assert_eq!(err.code, codes::INVALID_VALUE, "{err:?}");
+    assert_eq!(err.data, Some(json!("too short for 3 stops")));
+    assert!(rig.core.take().is_empty(), "no store, no setting.changed");
+    assert_eq!(rig.snapshot().values["color"], Value::Null);
+}
+
+// Stopping
+
+#[test]
+fn stopping_lets_the_session_finish_with_its_transport() {
+    let device = usual_device();
+    device.lock().unwrap().pending_save = true;
+    let mut rig = Rig::online(device, json!({}));
+    let mut io = FakeTransport::new().expect(b"save", &[]);
+    rig.runtime.stop(&mut io, &mut rig.core);
+    io.assert_done();
+    assert_eq!(rig.device.lock().unwrap().stops, 1);
+    assert_eq!(
+        rig.core.events(),
+        [Event::DeviceRemoved { device: ID.into() }]
+    );
+}
+
+// Values stored through another connection
+
+#[test]
+fn a_value_stored_elsewhere_shows_as_last_written() {
+    let mut rig = Rig::online(usual_device(), json!({}));
+    rig.runtime.stored(ID, "color", json!("#123456"));
+    assert_eq!(rig.snapshot().values["color"], json!("#123456"));
+    assert_eq!(
+        rig.ask(Op::Read {
+            setting: "color".into()
+        }),
+        Ok(json!("#123456"))
+    );
+    assert!(
+        rig.core.take().is_empty(),
+        "nothing to tell the core: it told us"
+    );
+    assert!(rig.writes().is_empty(), "nothing sent to the device");
+}
+
+#[test]
+fn a_host_value_stored_elsewhere_is_reapplied_next_time() {
+    let mut rig = Rig::online(usual_device(), json!({}));
+    rig.runtime.stored(ID, "rate", json!(250));
+    assert_eq!(
+        rig.snapshot().values["rate"],
+        json!(1000),
+        "a readable value is what the device says"
+    );
+    rig.say(b"offline");
+    rig.say(b"online");
+    assert_eq!(rig.writes(), [("rate".to_string(), json!(250))]);
+}
+
+#[test]
+fn a_value_stored_for_an_unknown_device_is_ignored() {
+    let mut rig = Rig::online(usual_device(), json!({}));
+    rig.runtime.stored("fake:other", "color", json!("#123456"));
+    assert_eq!(rig.snapshot().values["color"], Value::Null);
 }

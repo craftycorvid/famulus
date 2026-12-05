@@ -138,6 +138,7 @@ fn desc(key: &str, name: &str, kind: DeviceKind, brand: &str, connection: &str) 
         kind,
         support: SupportLevel::Verified,
         via: None,
+        connection: None,
         details: vec![
             ("Made like".into(), brand.into()),
             ("Connection".into(), connection.into()),
