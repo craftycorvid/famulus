@@ -200,6 +200,7 @@ pub fn accepts(spec: &SettingSpec) -> String {
         Kind::Color => "#rrggbb".into(),
         Kind::Action => "no value: setting it runs it".into(),
         Kind::Text => "any text".into(),
+        Kind::Gradient => todo!("what a gradient accepts (step 10)"),
     }
 }
 

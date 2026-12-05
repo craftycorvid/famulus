@@ -105,6 +105,7 @@ fn short(spec: &SettingSpec, text: &str, current: Option<&Value>) -> Result<Valu
         Kind::Color if text.eq_ignore_ascii_case("off") => Ok(Value::Null),
         Kind::Color | Kind::Text => Ok(Value::String(text.into())),
         Kind::Action => unreachable!("an action has no short form"),
+        Kind::Gradient => todo!("the gradient short form (step 10)"),
     }
 }
 

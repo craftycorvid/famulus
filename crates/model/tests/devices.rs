@@ -116,6 +116,32 @@ fn persistence_and_role_are_left_out_when_volatile_and_absent() {
 }
 
 #[test]
+fn a_default_is_left_out_when_absent_and_round_trips_when_set() {
+    let plain = SettingSpec::new(
+        "polling_rate",
+        "Polling rate",
+        Kind::Choice,
+        Group::Performance,
+    );
+    let value = serde_json::to_value(&plain).unwrap();
+    assert!(value.get("default").is_none(), "{value}");
+    assert_eq!(plain.default, None);
+
+    let with = plain.default_value(json!(1000));
+    let value = serde_json::to_value(&with).unwrap();
+    assert_eq!(value["default"], json!(1000));
+    assert_eq!(serde_json::from_value::<SettingSpec>(value).unwrap(), with);
+}
+
+#[test]
+fn a_gradient_is_named_gradient() {
+    assert_eq!(
+        serde_json::to_value(Kind::Gradient).unwrap(),
+        json!("gradient")
+    );
+}
+
+#[test]
 fn a_spec_without_persistence_reads_as_volatile() {
     let mut value =
         serde_json::to_value(SettingSpec::new("x", "X", Kind::Toggle, Group::Other)).unwrap();

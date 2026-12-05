@@ -33,6 +33,9 @@ pub enum Kind {
     Action,
     /// Free-form text, the escape hatch for exotic settings.
     Text,
+    /// A steady `"#rrggbb"`, or `{"duration": ms, "stops": [[position, "#rrggbb"], …]}`:
+    /// the duration within `minimum..=maximum`, 1..=`max_items` stops at positions 0–100.
+    Gradient,
 }
 
 /// UI sections, in display order. Serialized by name (`"PERFORMANCE"`), as the prototype does.
@@ -108,6 +111,10 @@ pub struct SettingSpec {
     /// `onboard_profiles`, `sidetone`, `equalizer`, `sleep_timer` or `lighting`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
+    /// What the device starts with, where its definition says. Never shown as the
+    /// current value; famulusctl merges a map's missing keys from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<Value>,
 }
 
 impl SettingSpec {
@@ -134,6 +141,7 @@ impl SettingSpec {
             unlocked_values: Vec::new(),
             persistence: Persistence::Volatile,
             role: None,
+            default: None,
         }
     }
 
@@ -195,6 +203,11 @@ impl SettingSpec {
 
     pub fn role(mut self, role: &str) -> Self {
         self.role = Some(role.into());
+        self
+    }
+
+    pub fn default_value(mut self, value: Value) -> Self {
+        self.default = Some(value);
         self
     }
 
