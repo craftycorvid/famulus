@@ -22,14 +22,13 @@ tried the way users will meet them.
 
 ### App ID
 
-- **`io.github.craftycorvid.Famulus`**, the convention for projects hosted on GitHub without a
-  domain of their own (Flathub uses the same rule, so the Linux Flatpak can share it later).
+- **`boo.corvid.famulus`**, under the maintainer's domain `corvid.boo`. It replaced the first
+  choice, `io.github.craftycorvid.Famulus`, at the M0 review, before any signed build existed.
 - The app bundle uses it as `CFBundleIdentifier`. The two helper executables are signed with
-  `io.github.craftycorvid.Famulus.famulusd` and `io.github.craftycorvid.Famulus.famulusctl`.
+  `boo.corvid.famulus.famulusd` and `boo.corvid.famulus.famulusctl`.
 - Recorded in `docs/DESIGN.md` as decision P8.
-- Changing a bundle ID later loses users' permission grants (TCC) and preferences, so a move to a
-  domain of the project's own has to happen before the first public release. That's an open
-  question, not a blocker.
+- Changing a bundle ID later loses users' permission grants (TCC) and preferences, so it stays
+  fixed from the first public release on.
 
 ### `Famulus.app`
 
@@ -139,7 +138,7 @@ to start a signed build, and how to package locally.
 
 | Alternative | Why not |
 |---|---|
-| `com.<maintainer's domain>.famulus` | Ties the project's identity to one person's domain; `io.github.craftycorvid` is already public. |
+| `io.github.craftycorvid.Famulus` | The first choice in this spec: the convention for projects without a domain of their own. The maintainer chose their own domain at the M0 review; no build had shipped, so no one's permission grants were lost. |
 | `cargo-bundle` or `cargo-packager` | Another tool and its dependencies for what is a short `Info.plist` and three copies. Neither handles our helper-signing order. |
 | `codesign --deep` | Apple advises against it: it signs nested code with the outer code's options and identifier. |
 | One notarization (the DMG only) | The app, once copied out of the DMG, has no stapled ticket and needs Apple's servers on first launch. |
@@ -161,8 +160,8 @@ This spec doesn't:
 
 **App ID**
 
-1. `io.github.craftycorvid.Famulus` is recorded as P8 in `docs/DESIGN.md` and used as the bundle
-   ID; the helpers use `.famulusd` and `.famulusctl` suffixes.
+1. `boo.corvid.famulus` is recorded as P8 in `docs/DESIGN.md` and used as the bundle ID; the
+   helpers use `.famulusd` and `.famulusctl` suffixes.
 
 **Bundle tool**
 
@@ -204,8 +203,6 @@ This spec doesn't:
 
 ## Open questions
 
-- **App ID.** Keep `io.github.craftycorvid.Famulus`, or register a domain for the project before
-  the first public release? It must be settled before then.
 - **Notarization on every `main` push?** For now signing runs only on demand and for tags, to
   keep secrets and Apple's notary service out of routine CI.
 - **Minimum macOS.** 11.0 follows Rust's `aarch64-apple-darwin` floor. Nothing yet needs newer,
