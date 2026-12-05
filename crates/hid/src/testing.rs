@@ -35,6 +35,11 @@ impl FakeTransport {
         self
     }
 
+    /// Expects the feature report `out` next, and answers it with `replies`.
+    pub fn expect_feature(self, _out: &[u8], _replies: &[&[u8]]) -> Self {
+        todo!("feature reports")
+    }
+
     /// Delivers `report` unasked, once the steps before it have run.
     pub fn input(mut self, report: &[u8]) -> Self {
         self.steps.push_back(Step::Input(report.to_vec()));
@@ -85,6 +90,10 @@ impl Transport for FakeTransport {
             ),
             _ => panic!("unexpected report {}: the script has ended", to_hex(report)),
         }
+    }
+
+    fn write_feature(&mut self, _report: &[u8]) -> Result<(), TransportError> {
+        todo!("feature reports")
     }
 
     fn read(&mut self, _deadline: Instant) -> Result<Vec<u8>, TransportError> {
@@ -171,6 +180,10 @@ impl Transport for ReplayTransport {
                 to_hex(report)
             ))),
         }
+    }
+
+    fn write_feature(&mut self, _report: &[u8]) -> Result<(), TransportError> {
+        todo!("feature reports")
     }
 
     fn read(&mut self, _deadline: Instant) -> Result<Vec<u8>, TransportError> {

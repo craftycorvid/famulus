@@ -18,7 +18,9 @@ pub use hidapi::{HidDevice, HidError};
 pub use hotplug::{Notify, watch_hotplug};
 pub use port::{Inbound, Next, Port, Writer, forward_reports, hidapi_writer};
 pub use record::{Direction, RECORDING_WARNING, Recorder, recording_file_name};
-pub use transport::{NullTransport, Transport, TransportError, exchange, from_hex, to_hex};
+pub use transport::{
+    NullTransport, ReportType, Transport, TransportError, exchange, from_hex, to_hex,
+};
 
 /// Logitech and SteelSeries.
 pub const SUPPORTED_VENDORS: [u16; 2] = [0x046D, 0x1038];

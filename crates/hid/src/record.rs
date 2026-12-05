@@ -24,6 +24,8 @@ pub enum Direction {
     Out,
     /// From the device to the host.
     In,
+    /// A feature report from the host to the device.
+    Feature,
 }
 
 /// `<interface id>.jsonl`, with each `:` written as `-`, which Windows allows.

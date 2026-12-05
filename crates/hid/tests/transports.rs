@@ -5,8 +5,8 @@
 
 use famulus_hid::testing::{FakeTransport, ReplayTransport};
 use famulus_hid::{
-    Direction, Inbound, Next, Port, RECORDING_WARNING, Recorder, Transport, TransportError,
-    exchange, from_hex, recording_file_name, to_hex,
+    Direction, Inbound, Next, Port, RECORDING_WARNING, Recorder, ReportType, Transport,
+    TransportError, exchange, from_hex, recording_file_name, to_hex,
 };
 use famulus_model::HidInterface;
 use serde_json::{Value, json};
@@ -101,6 +101,31 @@ fn a_script_left_unfinished_fails_the_test() {
 // exchange
 
 #[test]
+fn a_script_expects_feature_reports_apart_from_output_reports() {
+    let mut fake = FakeTransport::new()
+        .expect_feature(&[0x00, 0x90], &[&[0x01, 0x22]])
+        .expect(&[0x00, 0x90], &[]);
+    fake.write_feature(&[0x00, 0x90]).unwrap();
+    assert_eq!(fake.read(soon()).unwrap(), [0x01, 0x22]);
+    fake.write(&[0x00, 0x90]).unwrap();
+    fake.assert_done();
+}
+
+#[test]
+#[should_panic(expected = "unexpected output report 0090, expected a feature report 0090")]
+fn an_output_report_where_a_feature_report_is_expected_fails_the_test() {
+    let mut fake = FakeTransport::new().expect_feature(&[0x00, 0x90], &[]);
+    let _ = fake.write(&[0x00, 0x90]);
+}
+
+#[test]
+#[should_panic(expected = "unexpected feature report 0090, expected an output report 0090")]
+fn a_feature_report_where_an_output_report_is_expected_fails_the_test() {
+    let mut fake = FakeTransport::new().expect(&[0x00, 0x90], &[]);
+    let _ = fake.write_feature(&[0x00, 0x90]);
+}
+
+#[test]
 fn exchange_returns_the_matching_report_and_keeps_the_rest() {
     let mut fake = FakeTransport::new().expect(
         &[0x10, 0x01],
@@ -187,6 +212,36 @@ fn replay_rejects_a_write_that_does_not_match() {
     }
     // The recorded report is still the one expected.
     replay.write(&from_hex("10ff0001").unwrap()).unwrap();
+}
+
+#[test]
+fn replay_tells_feature_reports_from_output_reports() {
+    let recording = r#"{"t_ms": 0, "dir": "feature", "data": "0090"}
+{"t_ms": 1, "dir": "in", "data": "0122"}
+{"t_ms": 2, "dir": "out", "data": "0091"}"#;
+    let mut replay = ReplayTransport::parse(recording).unwrap();
+    let err = replay.write(&[0x00, 0x90]).unwrap_err();
+    assert!(
+        matches!(&err, TransportError::Io(e) if e.contains("feature report 0090")),
+        "{err:?}"
+    );
+    replay.write_feature(&[0x00, 0x90]).unwrap();
+    assert_eq!(replay.read(soon()).unwrap(), [0x01, 0x22]);
+    let err = replay.write_feature(&[0x00, 0x91]).unwrap_err();
+    assert!(
+        matches!(&err, TransportError::Io(e) if e.contains("output report 0091")),
+        "{err:?}"
+    );
+    replay.write(&[0x00, 0x91]).unwrap();
+    replay.finish().unwrap();
+}
+
+#[test]
+fn replay_finish_names_an_unsent_feature_report() {
+    let replay =
+        ReplayTransport::parse(r#"{"t_ms": 0, "dir": "feature", "data": "0090"}"#).unwrap();
+    let err = replay.finish().unwrap_err();
+    assert!(err.contains("0090"), "{err}");
 }
 
 #[test]
@@ -310,7 +365,8 @@ fn port() -> (
     let (tx, rx) = mpsc::channel();
     let written: Written = Arc::default();
     let sink = written.clone();
-    let writer = Box::new(move |report: &[u8]| {
+    let writer = Box::new(move |kind: ReportType, report: &[u8]| {
+        assert_eq!(kind, ReportType::Output, "these tests write output reports");
         sink.lock().unwrap().push(report.to_vec());
         Ok(())
     });
@@ -362,10 +418,52 @@ fn a_port_records_what_it_writes() {
     let (tx, rx) = mpsc::channel::<Inbound<()>>();
     let buf = SharedBuf::default();
     let recorder = Recorder::new(Box::new(buf.clone()), &iface()).unwrap();
-    let mut port = Port::new(rx, Some(Box::new(|_: &[u8]| Ok(()))), Some(recorder));
+    let mut port = Port::new(
+        rx,
+        Some(Box::new(|_: ReportType, _: &[u8]| Ok(()))),
+        Some(recorder),
+    );
     port.write(&[0x10, 0x01]).unwrap();
     drop(tx);
     let lines = buf.lines();
     assert_eq!(lines[1]["dir"], json!("out"));
     assert_eq!(lines[1]["data"], json!("1001"));
+}
+
+#[test]
+fn a_port_writes_and_records_feature_reports_as_such() {
+    let (tx, rx) = mpsc::channel::<Inbound<()>>();
+    let buf = SharedBuf::default();
+    let recorder = Recorder::new(Box::new(buf.clone()), &iface()).unwrap();
+    let kinds: Arc<Mutex<Vec<ReportType>>> = Arc::default();
+    let sink = kinds.clone();
+    let writer = Box::new(move |kind: ReportType, _: &[u8]| {
+        sink.lock().unwrap().push(kind);
+        Ok(())
+    });
+    let mut port = Port::new(rx, Some(writer), Some(recorder));
+    port.write_feature(&[0x00, 0x90]).unwrap();
+    port.write(&[0x00, 0x91]).unwrap();
+    drop(tx);
+    assert_eq!(
+        *kinds.lock().unwrap(),
+        [ReportType::Feature, ReportType::Output]
+    );
+    let lines = buf.lines();
+    assert_eq!(lines[1]["dir"], json!("feature"));
+    assert_eq!(lines[1]["data"], json!("0090"));
+    assert_eq!(lines[2]["dir"], json!("out"));
+
+    let text: Vec<String> = lines.iter().map(Value::to_string).collect();
+    let mut replay = ReplayTransport::parse(&text.join("\n")).unwrap();
+    replay.write_feature(&[0x00, 0x90]).unwrap();
+    replay.write(&[0x00, 0x91]).unwrap();
+    replay.finish().unwrap();
+}
+
+#[test]
+fn a_port_without_a_writer_has_no_feature_reports_either() {
+    let (_tx, rx) = mpsc::channel::<Inbound<()>>();
+    let mut port = Port::new(rx, None, None);
+    assert_eq!(port.write_feature(&[0x00]), Err(TransportError::Gone));
 }

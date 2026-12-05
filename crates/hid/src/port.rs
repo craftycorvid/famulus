@@ -9,7 +9,7 @@
 //! while a session waits for a report is set aside until the session is done.
 
 use crate::record::{Direction, Recorder};
-use crate::transport::{Transport, TransportError};
+use crate::transport::{ReportType, Transport, TransportError};
 use hidapi::HidDevice;
 use std::collections::VecDeque;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -34,8 +34,8 @@ pub enum Next<R> {
     Closed,
 }
 
-/// Sends one output report to the device.
-pub type Writer = Box<dyn FnMut(&[u8]) -> Result<(), TransportError> + Send>;
+/// Sends one report of either type to the device.
+pub type Writer = Box<dyn FnMut(ReportType, &[u8]) -> Result<(), TransportError> + Send>;
 
 pub struct Port<R> {
     inbox: Receiver<Inbound<R>>,
@@ -89,7 +89,11 @@ impl<R> Transport for Port<R> {
         if let Some(recorder) = &self.recorder {
             recorder.record(Direction::Out, report);
         }
-        writer(report)
+        writer(ReportType::Output, report)
+    }
+
+    fn write_feature(&mut self, _report: &[u8]) -> Result<(), TransportError> {
+        todo!("feature reports")
     }
 
     fn read(&mut self, deadline: Instant) -> Result<Vec<u8>, TransportError> {
@@ -107,11 +111,12 @@ impl<R> Transport for Port<R> {
 
 /// Writes through a hidapi handle.
 pub fn hidapi_writer(device: HidDevice) -> Writer {
-    Box::new(move |report| {
-        device
+    Box::new(move |kind, report| match kind {
+        ReportType::Output => device
             .write(report)
             .map(drop)
-            .map_err(|e| TransportError::Io(e.to_string()))
+            .map_err(|e| TransportError::Io(e.to_string())),
+        ReportType::Feature => todo!("feature reports"),
     })
 }
 
