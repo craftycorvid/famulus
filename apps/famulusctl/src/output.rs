@@ -2,7 +2,7 @@
 //! How famulusctl prints things.
 
 use famulus_ipc::Event;
-use famulus_model::{Battery, DeviceKind, DeviceStatus};
+use famulus_model::{Battery, DeviceKind, DeviceStatus, Snapshot};
 
 /// The `list` table: id, kind, online state, battery and name.
 pub fn table(devices: &[DeviceStatus]) -> String {
@@ -80,6 +80,13 @@ pub fn kind(kind: DeviceKind) -> &'static str {
 /// A battery, or `-` when it's unknown.
 pub fn battery(battery: Option<&Battery>) -> String {
     battery.map_or_else(|| "-".into(), Battery::summary)
+}
+
+/// `show`: the device, then its settings by group, each with its value,
+/// what it accepts and any notes.
+pub fn show(snapshot: &Snapshot) -> String {
+    let _ = snapshot;
+    todo!("output::show")
 }
 
 #[cfg(test)]

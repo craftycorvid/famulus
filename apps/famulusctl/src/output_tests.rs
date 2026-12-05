@@ -2,8 +2,11 @@
 
 use super::*;
 use famulus_ipc::Event;
-use famulus_model::{Battery, BatteryState, DeviceInfo, DeviceKind, DeviceStatus, SupportLevel};
-use serde_json::json;
+use famulus_model::{
+    Battery, BatteryState, Choice, DeviceInfo, DeviceKind, DeviceStatus, Group, Kind, SettingSpec,
+    Snapshot, SupportLevel,
+};
+use serde_json::{Value, json};
 
 fn device(id: &str, kind: DeviceKind, name: &str) -> DeviceStatus {
     DeviceStatus {
@@ -108,4 +111,175 @@ fn events_are_one_line_each() {
     for (event, line) in cases {
         assert_eq!(event_line(&event), line);
     }
+}
+
+fn snapshot(profile: i64) -> Snapshot {
+    let mut status = device("demo:mouse", DeviceKind::Mouse, "Demo mouse");
+    status.battery = charge(73, BatteryState::Discharging);
+    let hz = |v: i64| Choice(json!(v), format!("{v} Hz"));
+    Snapshot {
+        status,
+        details: vec![("Connection".into(), "Lightspeed receiver".into())],
+        settings: vec![
+            SettingSpec::new("sidetone", "Sidetone", Kind::Range, Group::Audio).range(0, 128, 1),
+            SettingSpec::new(
+                "onboard_profiles",
+                "Onboard profiles",
+                Kind::Choice,
+                Group::Performance,
+            )
+            .description("While a profile is on, the mouse uses its own settings.")
+            .choices(vec![
+                Choice(json!(0), "Disabled".into()),
+                Choice(json!(1), "Profile 1".into()),
+            ]),
+            SettingSpec::new(
+                "report_rate",
+                "Report rate",
+                Kind::Choice,
+                Group::Performance,
+            )
+            .choices(vec![hz(125), hz(500), hz(1000)])
+            .locked_by("onboard_profiles", vec![json!(0)]),
+            SettingSpec::new("auto_off", "Inactive time", Kind::Range, Group::Power)
+                .range(0, 90, 5)
+                .unit(" min"),
+            SettingSpec::new("color", "Logo color", Kind::Color, Group::Lighting)
+                .allow_off()
+                .write_only(),
+            SettingSpec::new(
+                "sensitivity",
+                "Presets",
+                Kind::DpiPresets,
+                Group::Performance,
+            )
+            .range(100, 18000, 100)
+            .max_items(5)
+            .write_only(),
+        ],
+        values: serde_json::Map::from_iter([
+            ("sidetone".to_string(), json!(40)),
+            ("onboard_profiles".into(), json!(profile)),
+            ("report_rate".into(), json!(1000)),
+            ("auto_off".into(), json!(30)),
+            ("color".into(), json!("#ff8000")),
+            ("sensitivity".into(), Value::Null),
+        ]),
+    }
+}
+
+/// The lines of `show`'s output for one setting: its own line and the
+/// indented ones under it.
+fn setting<'a>(shown: &'a str, label: &str) -> Vec<&'a str> {
+    let mut lines = shown
+        .lines()
+        .skip_while(|l| !l.trim_start().starts_with(label));
+    let first = lines
+        .next()
+        .unwrap_or_else(|| panic!("{label} not in:\n{shown}"));
+    let indent = first.len() - first.trim_start().len();
+    std::iter::once(first)
+        .chain(lines.take_while(|l| l.len() - l.trim_start().len() > indent))
+        .collect()
+}
+
+#[test]
+fn show_starts_with_the_device() {
+    let shown = show(&snapshot(0));
+    let head: Vec<&str> = shown.lines().take(3).collect();
+    assert!(
+        head[0].contains("Demo mouse") && head[0].contains("demo:mouse"),
+        "{shown}"
+    );
+    assert!(
+        head[1].contains("online") && head[1].contains("73%"),
+        "{shown}"
+    );
+    assert!(shown.contains("Connection: Lightspeed receiver"), "{shown}");
+}
+
+#[test]
+fn show_groups_settings_in_a_fixed_order() {
+    let shown = show(&snapshot(0));
+    let at = |text: &str| {
+        shown
+            .find(text)
+            .unwrap_or_else(|| panic!("{text:?} not in:\n{shown}"))
+    };
+    assert!(at("Performance\n") < at("Onboard profiles"));
+    assert!(
+        at("Onboard profiles") < at("Report rate"),
+        "the driver's order"
+    );
+    assert!(at("Report rate") < at("Presets"));
+    assert!(at("Presets") < at("Audio\n"));
+    assert!(at("Audio\n") < at("Sidetone"));
+    assert!(at("Sidetone") < at("Lighting\n"));
+    assert!(at("Lighting\n") < at("Power\n"));
+    assert!(!shown.contains("Other\n"), "no empty groups");
+}
+
+#[test]
+fn each_setting_shows_its_id_value_and_what_it_accepts() {
+    let shown = show(&snapshot(0));
+    let rate = setting(&shown, "Report rate");
+    assert!(
+        rate[0].contains("report_rate") && rate[0].contains("1000 Hz"),
+        "{rate:?}"
+    );
+    assert!(
+        rate.iter()
+            .any(|l| l.contains("125 Hz") && l.contains("500 Hz")),
+        "{rate:?}"
+    );
+    let timer = setting(&shown, "Inactive time");
+    assert!(timer[0].contains("30 min"), "{timer:?}");
+    assert!(
+        timer
+            .iter()
+            .any(|l| l.contains("0 to 90 min") && l.contains("steps of 5")),
+        "{timer:?}"
+    );
+    let presets = setting(&shown, "Presets");
+    assert!(
+        presets.iter().any(|l| l.contains("5")),
+        "at most five: {presets:?}"
+    );
+    let color = setting(&shown, "Logo color");
+    assert!(
+        color
+            .iter()
+            .any(|l| l.contains("#rrggbb") && l.contains("off")),
+        "{color:?}"
+    );
+    let profiles = setting(&shown, "Onboard profiles");
+    assert!(
+        profiles.iter().any(|l| l.contains("uses its own settings")),
+        "the description: {profiles:?}"
+    );
+}
+
+#[test]
+fn notes_say_what_is_write_only_and_what_is_locked() {
+    let unlocked = show(&snapshot(0));
+    assert!(
+        !setting(&unlocked, "Report rate")
+            .iter()
+            .any(|l| l.contains("locked"))
+    );
+    let locked = show(&snapshot(1));
+    assert!(
+        setting(&locked, "Report rate")
+            .iter()
+            .any(|l| l.contains("locked by onboard_profiles")),
+        "{locked}"
+    );
+    let color = setting(&locked, "Logo color");
+    assert!(color[0].contains("#ff8000"), "{color:?}");
+    assert!(
+        color.iter().any(|l| l.contains("write-only: last written")),
+        "{color:?}"
+    );
+    let presets = setting(&locked, "Presets");
+    assert!(presets[0].contains("never written"), "{presets:?}");
 }
