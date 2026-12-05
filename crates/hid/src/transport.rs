@@ -45,8 +45,15 @@ pub fn exchange(
     matches: &dyn Fn(&[u8]) -> bool,
     unmatched: &mut VecDeque<Vec<u8>>,
 ) -> Result<Vec<u8>, TransportError> {
-    let _ = (io, request, timeout, matches, unmatched);
-    todo!("exchange")
+    io.write(request)?;
+    let deadline = Instant::now() + timeout;
+    loop {
+        let report = io.read(deadline)?;
+        if matches(&report) {
+            return Ok(report);
+        }
+        unmatched.push_back(report);
+    }
 }
 
 /// No interface at all, for drivers that need none (`demo`).
@@ -63,13 +70,21 @@ impl Transport for NullTransport {
 
 /// Lowercase hex, two digits a byte.
 pub fn to_hex(bytes: &[u8]) -> String {
-    let _ = bytes;
-    todo!("to_hex")
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 pub fn from_hex(text: &str) -> Result<Vec<u8>, String> {
-    let _ = text;
-    todo!("from_hex")
+    if !text.len().is_multiple_of(2) {
+        return Err(format!("odd number of hex digits in {text:?}"));
+    }
+    (0..text.len())
+        .step_by(2)
+        .map(|i| {
+            text.get(i..i + 2)
+                .and_then(|pair| u8::from_str_radix(pair, 16).ok())
+                .ok_or_else(|| format!("not hex: {text:?}"))
+        })
+        .collect()
 }
 
 impl dyn Transport + '_ {

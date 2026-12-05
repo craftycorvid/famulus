@@ -12,7 +12,7 @@ use crate::record::{Direction, Recorder};
 use crate::transport::{Transport, TransportError};
 use hidapi::HidDevice;
 use std::collections::VecDeque;
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::Instant;
 
 /// What arrives on a worker's channel.
@@ -62,20 +62,46 @@ impl<R> Port<R> {
     /// A set-aside request first; otherwise whatever arrives before
     /// `deadline`, or before anything arrives at all when there's none.
     pub fn next(&mut self, deadline: Option<Instant>) -> Next<R> {
-        let _ = (deadline, &self.inbox, &self.deferred);
-        todo!("Port::next")
+        if let Some(request) = self.deferred.pop_front() {
+            return Next::Request(request);
+        }
+        let received = match deadline {
+            None => self
+                .inbox
+                .recv()
+                .map_err(|_| RecvTimeoutError::Disconnected),
+            Some(deadline) => self
+                .inbox
+                .recv_timeout(deadline.saturating_duration_since(Instant::now())),
+        };
+        match received {
+            Ok(Inbound::Report(report)) => Next::Report(report),
+            Ok(Inbound::Request(request)) => Next::Request(request),
+            Err(RecvTimeoutError::Timeout) => Next::Timeout,
+            Err(RecvTimeoutError::Disconnected) => Next::Closed,
+        }
     }
 }
 
 impl<R> Transport for Port<R> {
     fn write(&mut self, report: &[u8]) -> Result<(), TransportError> {
-        let _ = (report, &self.writer, &self.recorder);
-        todo!("Port::write")
+        let writer = self.writer.as_mut().ok_or(TransportError::Gone)?;
+        if let Some(recorder) = &self.recorder {
+            recorder.record(Direction::Out, report);
+        }
+        writer(report)
     }
 
     fn read(&mut self, deadline: Instant) -> Result<Vec<u8>, TransportError> {
-        let _ = deadline;
-        todo!("Port::read")
+        loop {
+            let timeout = deadline.saturating_duration_since(Instant::now());
+            match self.inbox.recv_timeout(timeout) {
+                Ok(Inbound::Report(report)) => return Ok(report),
+                Ok(Inbound::Request(request)) => self.deferred.push_back(request),
+                Err(RecvTimeoutError::Timeout) => return Err(TransportError::Timeout),
+                Err(RecvTimeoutError::Disconnected) => return Err(TransportError::Gone),
+            }
+        }
     }
 }
 
