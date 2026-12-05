@@ -259,9 +259,8 @@ mod imp {
                 )
             };
             // SAFETY: no preconditions.
-            Waker {
-                thread: unsafe { GetCurrentThreadId() },
-            }
+            let thread = unsafe { GetCurrentThreadId() };
+            Waker { thread }
         }
 
         pub fn wake(&self) {
