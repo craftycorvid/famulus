@@ -453,3 +453,17 @@ fn every_file_names_its_sources_version_author_and_licence() {
         }
     }
 }
+
+#[test]
+fn a_button_named_like_a_special_of_the_same_bytes_keeps_the_specials_aliases() {
+    // The Rival 3's scroll buttons send what its scroll actions send, so
+    // rivalcfg's "scrolldn" and "scrolldwn" mean the scrolldown button there.
+    let def = setting("rival-3", "buttons_mapping");
+    let scrolldown = def
+        .choices
+        .iter()
+        .find(|c| c.value == "\"scrolldown\"")
+        .unwrap();
+    assert_eq!(scrolldown.bytes, [0x32]);
+    assert_eq!(scrolldown.aliases, ["scrolldn", "scrolldwn"]);
+}
