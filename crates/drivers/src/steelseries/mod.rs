@@ -36,8 +36,8 @@ pub const SAVE_AFTER: Duration = Duration::from_secs(2);
 /// How often a command the dongle answered busy (`40 ff`) is sent again.
 pub const BUSY_RETRY: Duration = Duration::from_millis(100);
 /// How long a command is resent to a busy dongle. The Aerox 9's is busy for
-/// about 1.3 s after a polling-rate change.
-pub const BUSY_FOR: Duration = Duration::from_secs(2);
+/// 1.2 to 1.8 s after a polling-rate change.
+pub const BUSY_FOR: Duration = Duration::from_secs(3);
 
 /// How a busy dongle answers every command.
 const BUSY: [u8; 2] = [0x40, 0xFF];
