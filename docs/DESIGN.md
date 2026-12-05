@@ -235,6 +235,15 @@ chose and measured these:
   1.7.0 an idle pool thread never exits and wakes every 500 ms, and zbus, under the Linux tray and
   Slint's accessibility support, starts one.
 
+The M1 device core ([specs/2026-12-05-m1-device-core.md](specs/2026-12-05-m1-device-core.md))
+adds a **worker thread per claimed interface**. It runs the driver's session beside the device
+manager's half that has to talk to the device: current values, write checks, and re-applying
+stored values when a device comes online. A reader thread per interface forwards input reports
+from a second handle. The core thread stays the only owner of shared state: it gives devices their
+ids, routes requests to workers (answering -32016 after 10 s), and writes `devices.json` a quiet
+second after the last accepted value. `famulusd --demo` runs three demo devices through the same
+path; idle it still doesn't wake up (0 wake-ups in 10 s on Linux, 6.0 MiB resident).
+
 ## 6. Memory and game performance
 
 The daemon is the only part that stays resident, so it carries the budget. Rules:
