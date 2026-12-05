@@ -8,6 +8,7 @@
 //! ids, validation, locks, storing and re-applying values, and events.
 
 pub mod demo;
+pub mod steelseries;
 
 use famulus_hid::{Transport, TransportError, exchange};
 use famulus_model::{Battery, Connection, DeviceKind, HidInterface, SettingSpec, SupportLevel};
