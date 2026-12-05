@@ -7,6 +7,7 @@
 //! The device manager (in famulusd) does everything common to all drivers:
 //! ids, validation, locks, storing and re-applying values, and events.
 
+pub mod clock;
 pub mod demo;
 pub mod steelseries;
 

@@ -37,8 +37,3 @@ fn transport_errors_become_driver_errors() {
         DriverError::Rejected("broken pipe".into())
     );
 }
-
-#[test]
-fn real_hardware_has_no_drivers_until_m1s_next_specs() {
-    assert!(famulus_drivers::all().is_empty());
-}
