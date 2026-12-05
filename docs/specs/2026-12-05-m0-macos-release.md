@@ -112,7 +112,11 @@ Two jobs, so signing credentials never meet code they didn't build:
   - It compiles nothing: it downloads the unsigned app from `bundle`, imports the certificate
     into a temporary keychain with a random password, signs, notarizes and staples the app and
     the DMG.
-  - It checks the result with `spctl --assess` and uploads the notarized DMG.
+  - It checks the result with `scripts/macos/assess.sh` (Gatekeeper, through `spctl --assess`)
+    and uploads the notarized DMG.
+  - Its log never names the certificate holder: `sign.sh` doesn't print the `Authority=` lines
+    and `assess.sh` drops `spctl`'s `origin=` line, because a public repository's CI logs are
+    public.
   - The keychain and the key file are deleted at the end, even when a step fails.
 - Actions are pinned by commit SHA, as in spec 1: `actions/upload-artifact` v7.0.2
   (`cf430e030ddbb5b0abf93d22962f4752f3646cd9`) and `actions/download-artifact` v8.0.2
@@ -179,8 +183,9 @@ This spec doesn't:
 4. The `sign` job doesn't run for pull requests. It is gated by the `macos-signing` environment
    and is the only job that reads secrets.
 5. With the secrets in place, a `workflow_dispatch` run on `main` produces a DMG for which
-   `spctl --assess --type install` reports "Notarized Developer ID", and the stapled app inside
-   passes `spctl --assess --type execute`. **Pending until the maintainer adds the secrets**; the
+   `spctl --assess --type open --context context:primary-signature` reports "Notarized Developer
+   ID", and so does `spctl --assess --type execute` for the stapled app inside (`--type install`
+   is for installer packages, not disk images). **Pending until the maintainer adds the secrets**; the
    PR says so.
 
 **Local**
