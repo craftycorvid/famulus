@@ -47,8 +47,10 @@ FAMULUS_SIGN_IDENTITY="Developer ID Application" FAMULUS_NOTARY_PROFILE=famulus 
 
 (`codesign` accepts the start of the identity's name if only one matches. `security find-identity
 -v -p codesigning` lists them.) The script notarizes and staples the app, builds the disk image
-from it, then notarizes and staples the image. At the end `spctl` must say "Notarized Developer
-ID" for both.
+from it, then notarizes and staples the image. At the end `scripts/macos/assess.sh` asks
+Gatekeeper about both, and both must be accepted as "Notarized Developer ID". It leaves out
+`spctl`'s `origin=` line, as `sign.sh` leaves out the `Authority=` lines, because they name the
+certificate holder and CI logs of a public repository are public.
 
 ## In CI
 

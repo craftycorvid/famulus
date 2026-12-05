@@ -28,8 +28,7 @@ fi
 "$here/dmg.sh" dist/Famulus.app "$dmg"
 if [ "$notarize" = yes ]; then
     "$here/notarize.sh" "$dmg"
-    spctl --assess --type install --verbose=2 "$dmg"
-    spctl --assess --type execute --verbose=2 dist/Famulus.app
+    "$here/assess.sh" "$dmg" dist/Famulus.app
 else
     echo "package.sh: not notarized (needs FAMULUS_SIGN_IDENTITY and FAMULUS_NOTARY_PROFILE)" >&2
 fi

@@ -32,4 +32,7 @@ codesign "${flags[@]}" "$app"
 for code in "$app/Contents/MacOS/famulusd" "$app/Contents/MacOS/famulusctl" "$app"; do
     codesign --verify --strict --verbose=2 "$code"
 done
-codesign --display --verbose=2 "$app" 2>&1 | grep -E '^(Identifier|Format|CodeDirectory|Runtime|Authority|TeamIdentifier)=' || true
+# Not the Authority or TeamIdentifier lines: they name the certificate holder,
+# and CI logs of a public repository are public. CodeDirectory's flags show
+# the hardened runtime ("runtime").
+codesign --display --verbose=2 "$app" 2>&1 | grep -E '^(Identifier|Format|CodeDirectory|Signature)=' || true

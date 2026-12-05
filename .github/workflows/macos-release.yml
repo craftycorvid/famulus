@@ -108,8 +108,7 @@ jobs:
           scripts/macos/notarize.sh dist/Famulus.app
           scripts/macos/dmg.sh dist/Famulus.app "$dmg"
           scripts/macos/notarize.sh "$dmg"
-          spctl --assess --type install --verbose=2 "$dmg"
-          spctl --assess --type execute --verbose=2 dist/Famulus.app
+          scripts/macos/assess.sh "$dmg" dist/Famulus.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: famulus-notarized-dmg
