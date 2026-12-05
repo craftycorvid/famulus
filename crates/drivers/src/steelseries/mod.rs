@@ -12,6 +12,7 @@
 //! `Mouse.firmware_version` in `rivalcfg/mouse.py` does.
 
 pub mod codec;
+pub mod import;
 
 use crate::clock::{Clock, SystemClock};
 use crate::{Cx, DeviceDesc, Driver, DriverError, Session, SessionEvent};

@@ -15,7 +15,7 @@ mod tray;
 mod worker;
 
 use crate::backend::{DemoBackend, HidBackend};
-use crate::core::{Backend, Core, CoreEvent};
+use crate::core::{Backend, Core, CoreEvent, Importer};
 use crate::store::{Os, Store};
 use famulus_drivers::Driver;
 use famulus_hid::RECORDING_WARNING;
@@ -178,6 +178,15 @@ fn run(with_tray: bool, demo: bool, record: Option<PathBuf>) -> ExitCode {
         return ExitCode::FAILURE;
     }
     tray::run(mailbox, inbox, with_tray, core_tx)
+}
+
+/// What the core imports for a device it sees for the first time: rivalcfg's
+/// last-written values for a SteelSeries mouse, from `rivalcfg` (its settings
+/// directory), with a log line for each value dropped. Nothing in the demo.
+#[cfg_attr(not(test), allow(dead_code))] // run() uses it from the next commit
+fn importer(demo: bool, rivalcfg: Option<PathBuf>) -> Importer {
+    let _ = (demo, rivalcfg);
+    todo!("the importer")
 }
 
 /// The device state file's store. The demo keeps its state in memory unless
