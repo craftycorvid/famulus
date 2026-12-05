@@ -1153,6 +1153,8 @@ dependencies = [
  "libc",
  "objc2-core-foundation",
  "objc2-io-kit",
+ "serde",
+ "serde_json",
  "udev",
  "windows-sys 0.61.2",
 ]

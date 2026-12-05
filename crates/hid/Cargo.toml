@@ -10,6 +10,8 @@ publish.workspace = true
 
 [dependencies]
 famulus-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 # Shared (non-exclusive) opens on macOS, so vendor tools keep working alongside us.
 hidapi = { version = "2.6", features = ["macos-shared-device"] }
 
