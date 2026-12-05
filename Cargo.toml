@@ -15,6 +15,7 @@ famulus-model = { path = "crates/model" }
 famulus-ipc = { path = "crates/ipc" }
 famulus-hid = { path = "crates/hid" }
 famulus-drivers = { path = "crates/drivers" }
+famulus-devicedb = { path = "crates/devicedb" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
