@@ -5,6 +5,7 @@
 //! thread. Nothing polls; when the daemon is down, "Try again" retries.
 //! `SLINT_BACKEND` picks the renderer (winit-femtovg or winit-software).
 
+mod renderer;
 mod session;
 mod view;
 
