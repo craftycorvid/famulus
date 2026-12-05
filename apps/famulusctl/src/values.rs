@@ -53,6 +53,22 @@ pub fn text(spec: &SettingSpec, value: &Value) -> String {
         (Kind::DpiPresets, Value::Array(items)) => {
             items.iter().map(plain).collect::<Vec<_>>().join(",")
         }
+        (Kind::Gradient, Value::Object(gradient)) => {
+            let stops: Vec<String> = gradient
+                .get("stops")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|stop| match stop.as_array().map(Vec::as_slice) {
+                    Some([position, color]) => {
+                        Some(format!("{}%:{}", plain(position), plain(color)))
+                    }
+                    _ => None,
+                })
+                .collect();
+            let duration = gradient.get("duration").map(plain).unwrap_or_default();
+            format!("{duration}ms {}", stops.join(","))
+        }
         (_, value) => plain(value),
     }
 }
@@ -105,7 +121,7 @@ fn short(spec: &SettingSpec, text: &str, current: Option<&Value>) -> Result<Valu
         Kind::Color if text.eq_ignore_ascii_case("off") => Ok(Value::Null),
         Kind::Color | Kind::Text => Ok(Value::String(text.into())),
         Kind::Action => unreachable!("an action has no short form"),
-        Kind::Gradient => todo!("the gradient short form (step 10)"),
+        Kind::Gradient => gradient(text),
     }
 }
 
@@ -115,11 +131,44 @@ fn integer(text: &str) -> Result<Value, String> {
         .map_err(|_| format!("{text:?} isn't a whole number"))
 }
 
-/// `key=value,...`, merged into the current value.
+/// A steady `#rrggbb`, or `<ms>ms <position>%:<colour>,…`; the `%` may be
+/// left out, as rivalcfg allows.
+fn gradient(text: &str) -> Result<Value, String> {
+    if text.starts_with('#') {
+        return Ok(Value::String(text.into()));
+    }
+    let form = || format!("expected #rrggbb, or <ms>ms <position>%:<colour>,…, not {text:?}");
+    let (duration, stops) = text.split_once(char::is_whitespace).ok_or_else(form)?;
+    let duration: i64 = duration
+        .strip_suffix("ms")
+        .and_then(|ms| ms.parse().ok())
+        .ok_or_else(form)?;
+    let stops = stops
+        .split(',')
+        .map(|stop| {
+            let (position, color) = stop.trim().split_once(':').ok_or_else(form)?;
+            let position = position.trim();
+            let position: i64 = position
+                .strip_suffix('%')
+                .unwrap_or(position)
+                .parse()
+                .map_err(|_| format!("{position:?} isn't a position from 0% to 100%"))?;
+            Ok(json!([position, color.trim()]))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok(json!({"duration": duration, "stops": stops}))
+}
+
+/// `key=value,...`, merged into the current value, or into the default when
+/// nothing has been written. A value may hold a comma or an equals sign (a
+/// `,` key): a new item starts only where a key and `=` do.
 fn map(spec: &SettingSpec, text: &str, current: Option<&Value>) -> Result<Value, String> {
     let mut items: Vec<(&Value, Option<Value>)> =
         spec.keys.iter().map(|(key, _)| (key, None)).collect();
-    if let Some(Value::Array(pairs)) = current {
+    let base = current
+        .filter(|value| !value.is_null())
+        .or(spec.default.as_ref());
+    if let Some(Value::Array(pairs)) = base {
         for pair in pairs {
             if let Some([key, item]) = pair.as_array().map(Vec::as_slice)
                 && let Some(slot) = items.iter_mut().find(|(k, _)| *k == key)
@@ -128,8 +177,21 @@ fn map(spec: &SettingSpec, text: &str, current: Option<&Value>) -> Result<Value,
             }
         }
     }
+    let mut parts: Vec<String> = Vec::new();
+    for fragment in text.split(',') {
+        let starts_item = fragment
+            .split_once('=')
+            .is_some_and(|(key, _)| find_key(spec, key.trim()).is_some());
+        match parts.last_mut() {
+            Some(last) if !starts_item => {
+                last.push(',');
+                last.push_str(fragment);
+            }
+            _ => parts.push(fragment.into()),
+        }
+    }
     let mut given = Vec::new();
-    for part in text.split(',') {
+    for part in &parts {
         let (key, item) = part
             .split_once('=')
             .ok_or_else(|| format!("expected key=value, not {part:?}"))?;
