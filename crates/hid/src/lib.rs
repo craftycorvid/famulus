@@ -47,10 +47,17 @@ pub struct Found {
 /// Keeps the supported interfaces and gives each a stable id:
 /// `vvvv:pppp:<interface>`, plus `:<path hash>` for entries that would
 /// otherwise share an id.
+///
+/// One path is one thing to open, so it is reported once. Linux (hidraw) and
+/// macOS list each top-level collection of an interface under the same path;
+/// such an interface is reported as its first supported collection. Windows
+/// gives each collection a path of its own, so there each one is reported.
 pub fn describe(raw: Vec<RawInterface>) -> Vec<Found> {
+    let mut paths = HashSet::new();
     let supported: Vec<RawInterface> = raw
         .into_iter()
         .filter(|r| is_supported(r.vendor_id, r.usage_page))
+        .filter(|r| paths.insert(r.path.clone()))
         .collect();
     let base = |r: &RawInterface| {
         format!(
