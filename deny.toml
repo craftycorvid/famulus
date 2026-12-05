@@ -29,6 +29,7 @@ allow = [
     "LGPL-3.0-or-later",
     "GPL-3.0-only",      # e.g. Slint, used under its GPL-3.0 option
     "GPL-3.0-or-later",  # our own crates
+    "Unlicense",         # ksni (tray-icon's Linux backend); a public-domain dedication
 ]
 confidence-threshold = 0.8
 # The list is policy, not inventory: an allowed licence nobody uses yet is fine.
@@ -36,6 +37,9 @@ unused-allowed-license = "allow"
 
 [bans]
 multiple-versions = "warn"
+# blocking 1.7.0 keeps an idle pool thread forever, waking every 500 ms; zbus (under
+# ksni, the Linux tray) starts one while connecting. 1.6.x lets idle threads exit.
+deny = [{ crate = "blocking:>=1.7.0", reason = "1.7.0 keeps idle pool threads alive, waking every 500 ms" }]
 
 [sources]
 unknown-registry = "deny"

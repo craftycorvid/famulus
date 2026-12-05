@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/*"]
+members = ["apps/*", "crates/*", "tools/budget"]
 
 [workspace.package]
 version = "0.1.0-dev"
@@ -10,9 +10,26 @@ license = "GPL-3.0-or-later"
 repository = "https://github.com/craftycorvid/famulus"
 publish = false
 
+[workspace.dependencies]
+famulus-model = { path = "crates/model" }
+famulus-ipc = { path = "crates/ipc" }
+famulus-hid = { path = "crates/hid" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 
 [workspace.lints.clippy]
 # Every `unsafe { }` needs a `// SAFETY:` comment explaining why it is sound.
 undocumented_unsafe_blocks = "deny"
+
+# Small, fast binaries for an always-on daemon. panic = "abort" also means a
+# panic in any thread ends the process instead of leaving it half-working.
+# Kept because it measures no worse than the default (see docs/DESIGN.md P4).
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

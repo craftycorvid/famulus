@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The stub's command line: `--version` / `-V` succeed, anything else is a usage error.
+//! The daemon's command line: `--version` / `-V`, `--no-tray`, `--help`;
+//! anything else is a usage error. (With no arguments it runs the daemon,
+//! which tests/daemon.rs covers.)
 
 use std::process::{Command, Output};
 
@@ -25,8 +27,19 @@ fn version_flags_print_name_and_version() {
 }
 
 #[test]
-fn anything_else_is_a_usage_error() {
-    for args in [&[][..], &["--bogus"], &["--version", "extra"]] {
+fn help_prints_usage_to_stdout() {
+    let out = run(&["--help"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&out.stdout).starts_with("usage: famulusd"));
+}
+
+#[test]
+fn unknown_arguments_are_a_usage_error() {
+    for args in [
+        &["--bogus"][..],
+        &["--version", "extra"],
+        &["--no-tray", "x"],
+    ] {
         let out = run(args);
         assert_eq!(out.status.code(), Some(2), "{args:?}: exit code");
         assert!(

@@ -1,0 +1,25 @@
+# Budgets for an idle famulusd, checked by famulus-budget (CI's `budget` job).
+# Memory is in KiB at the end of the window; CPU and wake-ups are totals over
+# the 10 s idle window, after 15 s to settle. Set from the M0 measurements with
+# headroom; docs/DESIGN.md (P4) has the measured numbers behind each.
+
+[linux]
+# Measured 5.9 MiB resident / 1.2 MiB private with the tray and five interfaces
+# open (5.1 / 0.5 on CI, no devices); 0 ms CPU, 0 wake-ups.
+resident_kib = 10240
+private_kib = 4096
+idle_cpu_ms = 20
+idle_wakeups = 10
+
+[macos]
+# Measured on CI: 41.7 MiB resident (mostly shared AppKit pages) / 9.4 MiB
+# phys_footprint with the menu-bar item; 0 ms CPU once settled.
+resident_kib = 65536
+private_kib = 16384
+idle_cpu_ms = 20
+
+[windows]
+# Measured on CI: 11.1 MiB working set / 1.9 MiB private; 0 ms CPU.
+resident_kib = 20480
+private_kib = 4096
+idle_cpu_ms = 20
