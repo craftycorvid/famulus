@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+members = ["apps/*"]
+
+[workspace.package]
+version = "0.1.0-dev"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/craftycorvid/famulus"
+publish = false
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+# Every `unsafe { }` needs a `// SAFETY:` comment explaining why it is sound.
+undocumented_unsafe_blocks = "deny"

@@ -1,0 +1,5 @@
+# Bump deliberately: new clippy lints arrive with new toolchains.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
