@@ -13,6 +13,7 @@ famulus-drivers.workspace = true
 famulus-hid.workspace = true
 famulus-ipc.workspace = true
 famulus-model.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 interprocess = "2.4"
 # The ksni backend speaks StatusNotifierItem over D-Bus on Linux: no GTK.

@@ -8,6 +8,7 @@
 mod core;
 mod priority;
 mod server;
+mod store;
 mod tray;
 
 use crate::core::{Core, CoreEvent, Scanner};
