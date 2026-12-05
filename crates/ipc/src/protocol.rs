@@ -3,6 +3,7 @@
 
 use crate::message::{Message, RpcError, codes};
 use famulus_model::{Battery, DeviceStatus, HidInterface};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -101,14 +102,42 @@ pub enum Call {
 
 impl Call {
     pub fn parse(method: &str, params: Value) -> Result<Call, RpcError> {
-        let _ = (method, params);
-        todo!("Call::parse for protocol 1")
+        Ok(match method {
+            methods::HELLO => Call::Hello(typed(method, params)?),
+            methods::DEVICES_LIST => Call::DevicesList,
+            methods::DEVICE_SNAPSHOT => Call::DeviceSnapshot(typed(method, params)?),
+            methods::SETTING_READ => Call::SettingRead(typed(method, params)?),
+            methods::SETTING_WRITE => Call::SettingWrite(typed(method, params)?),
+            methods::DEVICE_PROBE => Call::DeviceProbe(typed(method, params)?),
+            methods::INTERFACES_LIST => Call::InterfacesList,
+            methods::EVENTS_SUBSCRIBE => Call::EventsSubscribe,
+            other => {
+                return Err(RpcError::new(
+                    codes::METHOD_NOT_FOUND,
+                    format!("unknown method {other:?}"),
+                ));
+            }
+        })
     }
 
     /// The method name and params, as a client sends them.
     pub fn to_request(&self) -> (&'static str, Value) {
-        todo!("Call::to_request")
+        match self {
+            Call::Hello(p) => (methods::HELLO, json!(p)),
+            Call::DevicesList => (methods::DEVICES_LIST, Value::Null),
+            Call::DeviceSnapshot(p) => (methods::DEVICE_SNAPSHOT, json!(p)),
+            Call::SettingRead(p) => (methods::SETTING_READ, json!(p)),
+            Call::SettingWrite(p) => (methods::SETTING_WRITE, json!(p)),
+            Call::DeviceProbe(p) => (methods::DEVICE_PROBE, json!(p)),
+            Call::InterfacesList => (methods::INTERFACES_LIST, Value::Null),
+            Call::EventsSubscribe => (methods::EVENTS_SUBSCRIBE, Value::Null),
+        }
     }
+}
+
+fn typed<T: DeserializeOwned>(method: &str, params: Value) -> Result<T, RpcError> {
+    serde_json::from_value(params)
+        .map_err(|e| RpcError::new(codes::INVALID_PARAMS, format!("{method}: {e}")))
 }
 
 /// Checks that the client speaks our protocol version.
@@ -162,14 +191,81 @@ impl Event {
     }
 
     pub fn to_message(&self) -> Message {
-        let _ = json!(null);
-        todo!("Event::to_message for protocol 1")
+        let (method, params) = match self {
+            Event::DeviceAdded(status) => (methods::DEVICE_ADDED, json!(status)),
+            Event::DeviceRemoved { device } => (methods::DEVICE_REMOVED, json!({"device": device})),
+            Event::DeviceOnline { device, online } => (
+                methods::DEVICE_ONLINE,
+                json!({"device": device, "online": online}),
+            ),
+            Event::BatteryChanged { device, battery } => (
+                methods::BATTERY_CHANGED,
+                json!({"device": device, "battery": battery}),
+            ),
+            Event::SettingChanged {
+                device,
+                setting,
+                value,
+            } => (
+                methods::SETTING_CHANGED,
+                json!({"device": device, "setting": setting, "value": value}),
+            ),
+        };
+        Message::Notification {
+            method: method.into(),
+            params,
+        }
     }
 
     /// The event a notification carries; `None` for anything else, including
     /// notifications from a newer daemon that this client doesn't know.
     pub fn from_message(message: &Message) -> Option<Event> {
-        let _ = message;
-        todo!("Event::from_message for protocol 1")
+        let Message::Notification { method, params } = message else {
+            return None;
+        };
+        let params = params.clone();
+        let event = match method.as_str() {
+            methods::DEVICE_ADDED => Event::DeviceAdded(serde_json::from_value(params).ok()?),
+            methods::DEVICE_REMOVED => {
+                let p: DeviceParams = serde_json::from_value(params).ok()?;
+                Event::DeviceRemoved { device: p.device }
+            }
+            methods::DEVICE_ONLINE => {
+                let p: OnlineParams = serde_json::from_value(params).ok()?;
+                Event::DeviceOnline {
+                    device: p.device,
+                    online: p.online,
+                }
+            }
+            methods::BATTERY_CHANGED => {
+                let p: BatteryParams = serde_json::from_value(params).ok()?;
+                Event::BatteryChanged {
+                    device: p.device,
+                    battery: p.battery,
+                }
+            }
+            methods::SETTING_CHANGED => {
+                let p: WriteParams = serde_json::from_value(params).ok()?;
+                Event::SettingChanged {
+                    device: p.device,
+                    setting: p.setting,
+                    value: p.value,
+                }
+            }
+            _ => return None,
+        };
+        Some(event)
     }
+}
+
+#[derive(Deserialize)]
+struct OnlineParams {
+    device: String,
+    online: bool,
+}
+
+#[derive(Deserialize)]
+struct BatteryParams {
+    device: String,
+    battery: Option<Battery>,
 }

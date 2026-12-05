@@ -59,10 +59,14 @@ fn follow(endpoint: &Endpoint, sink: &mut dyn FnMut(Update)) -> String {
     }
     loop {
         match client.next_event() {
-            Ok(event) => {
-                let _ = event;
-                todo!("session: follow protocol 1 events")
+            Ok(Event::DeviceAdded(device)) => sink(Update::Added(device)),
+            Ok(Event::DeviceRemoved { device }) => sink(Update::Removed(device)),
+            Ok(Event::DeviceOnline { device, online }) => sink(Update::Online { device, online }),
+            Ok(Event::BatteryChanged { device, battery }) => {
+                sink(Update::Battery { device, battery })
             }
+            // Settings have no place in the window until M2's device pages.
+            Ok(Event::SettingChanged { .. }) => {}
             Err(e) => return lost(e),
         }
     }

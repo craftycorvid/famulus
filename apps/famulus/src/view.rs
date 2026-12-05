@@ -2,7 +2,7 @@
 //! What the window shows, as plain data: tested without a display.
 
 use crate::session::Update;
-use famulus_model::DeviceStatus;
+use famulus_model::{DeviceKind, DeviceStatus};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct View {
@@ -44,8 +44,18 @@ impl View {
                 }
             }
             Update::Removed(id) => self.devices.retain(|d| d.info.id != id),
-            Update::Online { .. } | Update::Battery { .. } => {
-                todo!("view: online state and battery")
+            Update::Online { device, online } => {
+                if let Some(d) = self.find(&device) {
+                    d.online = online;
+                    if !online {
+                        d.battery = None;
+                    }
+                }
+            }
+            Update::Battery { device, battery } => {
+                if let Some(d) = self.find(&device) {
+                    d.battery = battery;
+                }
             }
             Update::Disconnected(reason) => {
                 *self = View {
@@ -58,6 +68,10 @@ impl View {
         }
     }
 
+    fn find(&mut self, id: &str) -> Option<&mut DeviceStatus> {
+        self.devices.iter_mut().find(|d| d.info.id == id)
+    }
+
     /// A new attempt is starting.
     pub fn retrying(&mut self) {
         *self = View::default();
@@ -67,8 +81,19 @@ impl View {
 /// A device's two lines in the list: its name, then whether it's online and
 /// its battery.
 pub fn row_text(d: &DeviceStatus) -> (String, String) {
-    let _ = d;
-    todo!("view::row_text")
+    let kind = match d.info.kind {
+        DeviceKind::Mouse => "Mouse",
+        DeviceKind::Keyboard => "Keyboard",
+        DeviceKind::Headset => "Headset",
+        DeviceKind::Receiver => "Receiver",
+        DeviceKind::Other => "Device",
+    };
+    let detail = match (&d.battery, d.online) {
+        (_, false) => format!("{kind} · offline"),
+        (Some(battery), true) => format!("{kind} · online · battery {}", battery.summary()),
+        (None, true) => format!("{kind} · online"),
+    };
+    (d.info.name.clone(), detail)
 }
 
 #[cfg(test)]

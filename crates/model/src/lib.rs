@@ -229,7 +229,18 @@ impl Battery {
     /// A short description for lists: `73%`, `73% charging`, `100% full`,
     /// or the state or voltage when there's no percentage.
     pub fn summary(&self) -> String {
-        todo!("Battery::summary")
+        let state = match self.state {
+            BatteryState::Charging => "charging",
+            BatteryState::Full => "full",
+            BatteryState::Discharging | BatteryState::Unknown => "",
+        };
+        match (self.level, self.voltage_mv) {
+            (Some(level), _) if state.is_empty() => format!("{level}%"),
+            (Some(level), _) => format!("{level}% {state}"),
+            (None, _) if !state.is_empty() => state.into(),
+            (None, Some(mv)) => format!("{mv} mV"),
+            (None, None) => "unknown".into(),
+        }
     }
 }
 
