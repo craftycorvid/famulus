@@ -601,8 +601,8 @@ fn a_write_still_busy_after_3_seconds_is_refused_and_not_saved() {
         rig.expect(DONGLE_RATE, &[BUSY]);
     }
     match rig.write("polling_rate", json!(1000)) {
-        Err(DriverError::Rejected(why)) => assert!(why.contains("busy"), "{why}"),
-        other => panic!("refused as busy, not {other:?}"),
+        Err(DriverError::Rejected(why)) => assert!(why.contains("didn't answer"), "{why}"),
+        other => panic!("refused, not {other:?}"),
     }
     let sent = &rig.io.sent;
     assert_eq!(sent.last().unwrap().0 - sent[0].0, BUSY_FOR);
@@ -612,23 +612,46 @@ fn a_write_still_busy_after_3_seconds_is_refused_and_not_saved() {
         "the Aerox 9's dongle was busy for up to 1.8 s"
     );
     assert_eq!(rig.session.next_timer(), Some(poll), "no save");
-    assert_eq!(rig.done(), [], "still online: the dongle answered");
+    assert_eq!(rig.done(), [offline(AEROX9)], "switched off, most likely");
 }
 
 #[test]
-fn a_busy_battery_read_changes_nothing() {
+fn a_battery_read_answered_40_ff_briefly_is_resent() {
+    let mut rig = Rig::started(AEROX9_DONGLE, &[(DONGLE_BATTERY, &[SEVENTY])]);
+    busy_then(&mut rig, DONGLE_BATTERY, 5, &[SEVENTY]);
+    assert_eq!(rig.run_timer(), [], "still online, at 70%");
+}
+
+#[test]
+fn forty_ff_for_3_seconds_means_the_mouse_is_off_and_then_one_is_enough() {
     let mut rig = Rig::started(AEROX9_DONGLE, &[(DONGLE_BATTERY, &[SEVENTY])]);
     for _ in 0..tries() {
         rig.expect(DONGLE_BATTERY, &[BUSY]);
     }
-    assert_eq!(rig.run_timer(), [], "still online, at 70%");
-    assert_eq!(
-        rig.session.next_timer(),
-        Some(rig.clock.now() + POLL),
-        "the usual poll"
-    );
+    assert_eq!(rig.run_timer(), [offline(AEROX9)]);
+    // Offline, a single 40 ff answer says it's still off.
+    rig.io.sent.clear();
+    rig.expect(DONGLE_BATTERY, &[BUSY]);
+    assert_eq!(rig.check(), []);
+    assert_eq!(rig.io.sent.len(), 1);
+    // Switched on again.
     rig.expect(DONGLE_BATTERY, &[SEVENTY]);
-    assert_eq!(rig.run_timer(), [], "nothing new to show");
+    assert_eq!(
+        rig.check(),
+        [
+            online(AEROX9),
+            battery(AEROX9, Some(70), BatteryState::Discharging)
+        ]
+    );
+}
+
+#[test]
+fn a_mouse_switched_off_at_start_up_is_read_once() {
+    let mut rig = Rig::new(AEROX9_DONGLE);
+    rig.expect(DONGLE_BATTERY, &[BUSY]);
+    let events = rig.start();
+    assert_eq!(events[1..], [], "offline");
+    assert_eq!(rig.io.sent.len(), 1);
 }
 
 #[test]
