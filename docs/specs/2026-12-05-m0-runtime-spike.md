@@ -182,7 +182,9 @@ The daemon lowers its own priority at start-up:
 
 1. builds nothing itself; it runs the release `famulusd` named on its command line;
 2. sets `FAMULUS_SOCKET` to a private temporary endpoint;
-3. waits for `hello`, subscribes, waits 3 s to settle, then samples twice, 10 s apart.
+3. waits for `hello`, subscribes, waits 15 s to settle, then samples twice, 10 s apart. (3 s was
+   too short: on the macOS CI runner, start-up work still showed as 32 ms of CPU in the window;
+   after 20 s it was 0 ms, with or without the tray.)
 
 **Per OS it reports:**
 
@@ -197,7 +199,7 @@ It also reports the thread count.
 - **Output:** a Markdown table on stdout (and in `$GITHUB_STEP_SUMMARY` when set).
 - **Options:** `--no-tray`, `--label <text>`, `--ui <famulus>` (also measures the UI with each
   renderer, for the PR's tables), `--budgets <file>`, and `--settle` / `--window <seconds>`
-  (defaults 3 and 10; the tool's own tests use shorter ones).
+  (defaults 15 and 10; the tool's own tests use shorter ones).
 - **Check:** compares against `tools/budget/budgets.toml` and exits 1 on any breach.
 - **Budgets:** set from this spec's measurements, with headroom, and copied into the design
   plan's P4.
