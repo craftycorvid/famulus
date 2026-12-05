@@ -181,9 +181,9 @@ device, and how SteelSeries device ids are formed.
     its answer: the first report that starts with the command's first byte. Any other report is a
     late answer to an earlier command, and is skipped.
   - An answer `40 ff …` means the dongle is busy. On the Aerox 9 it answers every command that
-    way for about 1.3 s after a polling-rate change (measured at step 13). The command is sent
-    again every 100 ms until it's answered, for up to 2 s.
-  - A write still busy after 2 s fails with -32015 ("the mouse is busy"), and nothing is stored.
+    way for 1.2 to 1.8 s after a polling-rate change (measured at step 13). The command is sent
+    again every 100 ms until it's answered, for up to 3 s.
+  - A write still busy after 3 s fails with -32015 ("the mouse is busy"), and nothing is stored.
   - With no answer at all, the write fails with -32015, and the connection's online state is
     checked again.
   - rivalcfg never looks at its readbacks, so it loses such writes without a word. Famulus looks,
@@ -192,7 +192,7 @@ device, and how SteelSeries device ids are formed.
   - The battery read sends its command, then waits up to 200 ms for the response, which goes
     through its codec.
   - No answer, or a level outside 0–100, means unknown (`null`), not 0%.
-  - A battery read still busy after 2 s changes nothing: the online state and battery stay as
+  - A battery read still busy after 3 s changes nothing: the online state and battery stay as
     they were, and the next poll is the usual 60 s later.
   - The Aerox 9's dongle answers battery reads while the mouse is idle (step 13, with a 1-minute
     sleep timer and 3½ minutes idle), so `null` means the mouse doesn't answer at all: switched
@@ -435,7 +435,7 @@ This spec doesn't:
    - commands at least 50 ms apart;
    - a write waiting for its readback on 2.4 GHz, and -32015 without one;
    - other reports skipped while waiting; a busy answer resent every 100 ms until answered, and
-     -32015 with nothing stored after 2 s; a busy battery read changing nothing; a busy save
+     -32015 with nothing stored after 3 s; a busy battery read changing nothing; a busy save
      resent;
    - feature reports;
    - both battery codecs, with no answer or an out-of-range level giving `null`;
@@ -525,7 +525,7 @@ This spec doesn't:
 - **Answered at step 13: a sleeping mouse's readback.** The Aerox 9's dongle answers both writes
   and battery reads for a mouse left idle past its sleep timer, so a sleeping mouse stays online,
   and a write to it is taken. What the dongle does refuse, with `40 ff`, is every command for
-  about 1.3 s after a polling-rate change; the engine now resends (see "Readback").
+  1.2 to 1.8 s after a polling-rate change; the engine now resends (see "Readback").
 - **Other busy answers.** Only the Aerox 9 was measured. The rule covers every connection with a
   readback, because they share its protocol; a different busy answer elsewhere would show as a
   write with no answer (-32015), not as a wrong value.
