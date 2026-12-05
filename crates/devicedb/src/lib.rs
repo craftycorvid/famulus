@@ -254,8 +254,39 @@ pub struct Match {
 /// every mouse in the definitions, and no other: one rule per USB ID, in
 /// order, each named after its model. dist/linux/70-famulus.rules holds them.
 pub fn udev_rules() -> String {
-    todo!("the udev rules")
+    let mut rules: Vec<(UsbId, String)> = families()
+        .iter()
+        .flat_map(|family| family.models)
+        .flat_map(|model| {
+            model
+                .usb
+                .iter()
+                .map(|(over, usb)| (*usb, format!("{}, {}", model.name, over.label())))
+        })
+        .collect();
+    rules.sort_by_key(|(usb, _)| (usb.vendor, usb.product));
+    let mut out = String::from(UDEV_HEADER);
+    for (usb, name) in rules {
+        out += &format!(
+            "\n# {name}\nSUBSYSTEM==\"hidraw\", ATTRS{{idVendor}}==\"{:04x}\", \
+             ATTRS{{idProduct}}==\"{:04x}\", TAG+=\"uaccess\"\n",
+            usb.vendor, usb.product
+        );
+    }
+    out
 }
+
+const UDEV_HEADER: &str = "\
+# Famulus: lets the logged-in user open the hidraw nodes of the mice Famulus
+# supports, and of no other device: one rule per USB ID.
+#
+# Generated from crates/devicedb's definitions; don't edit by hand. Regenerate with
+#   cargo run -q -p famulus-devicedb --example udev-rules > dist/linux/70-famulus.rules
+#
+# To install by hand, until packages do it:
+#   sudo cp dist/linux/70-famulus.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload && sudo udevadm trigger
+";
 
 pub fn families() -> &'static [Family] {
     FAMILIES
