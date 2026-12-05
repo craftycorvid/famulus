@@ -250,6 +250,13 @@ pub struct Match {
 }
 
 /// Every family this build knows.
+/// The udev rules that let the logged-in user open the hidraw nodes of
+/// every mouse in the definitions, and no other: one rule per USB ID, in
+/// order, each named after its model. dist/linux/70-famulus.rules holds them.
+pub fn udev_rules() -> String {
+    todo!("the udev rules")
+}
+
 pub fn families() -> &'static [Family] {
     FAMILIES
 }
