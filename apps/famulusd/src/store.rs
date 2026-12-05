@@ -45,8 +45,10 @@ pub fn config_dir(os: Os, var: &dyn Fn(&str) -> Option<OsString>) -> Option<Path
         return Some(dir);
     }
     match os {
+        // Absolute by Linux's rules, not the host's: on Windows "/home/a"
+        // isn't absolute, and the tests compute every OS's directory.
         Os::Linux => set("XDG_CONFIG_HOME")
-            .filter(|dir| dir.is_absolute())
+            .filter(|dir| dir.as_os_str().as_encoded_bytes().starts_with(b"/"))
             .or_else(|| set("HOME").map(|home| home.join(".config")))
             .map(|dir| dir.join("famulus")),
         Os::Mac => set("HOME").map(|home| {
