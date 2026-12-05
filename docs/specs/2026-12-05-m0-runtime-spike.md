@@ -74,8 +74,9 @@ callback- or loop-based anyway. Nothing here needs cancellation beyond process e
     - macOS: `$TMPDIR/famulus/famulusd.sock`.
 
     The `famulus/` directory is created with mode 0700.
-  - Windows: `\\.\pipe\famulusd-<user SID>`, with the DACL `D:P(A;;GA;;;OW)` so only the owner
-    can open it.
+  - Windows: `\\.\pipe\famulusd-<user SID>`, with the DACL `D:P(A;;GA;;;<user SID>)` so only that
+    user can open it. (Not `OW`, owner rights: an elevated process's objects are owned by the
+    Administrators group, so `OW` would mean something else exactly when it matters.)
   - The `FAMULUS_SOCKET` environment variable overrides the endpoint (a path, or a pipe name on
     Windows). Tests and the budget tool use it.
 - **Single instance.** If the endpoint answers, `famulusd` exits with status 1 and the message
@@ -92,6 +93,11 @@ callback- or loop-based anyway. Nothing here needs cancellation beyond process e
   manufacturer, product}`.
   - `id` is `vvvv:pppp:<n>`, where `<n>` is the interface number. If two interfaces share it, a
     short hash of the OS path is appended. Serial numbers are not exposed in v0.
+  - One OS path is one interface. Linux (hidraw) and macOS list each top-level collection of an
+    interface separately, all under that interface's path; it is reported once, as its first
+    supported collection. Windows gives each collection a path of its own, so there each
+    collection is an interface. (Found with the reference hardware: the receiver was listed three
+    times with one id.)
 
 ### Setting model types
 
@@ -123,7 +129,8 @@ Setting values are `serde_json::Value`.
 - **Hotplug watchers.** They only signal "something changed"; the core re-enumerates.
   - **Linux:** a `udev` monitor on subsystem `hidraw`, blocking in `poll(2)` on its own thread.
   - **macOS:** IOKit `IOServiceAddMatchingNotification` for `IOHIDDevice`, first-match and
-    terminated, with the notification port's run-loop source on the main run loop. Unlike
+    terminated, with the notification port's run-loop source on a dedicated thread's own run
+    loop, so `famulus-hid` doesn't depend on the daemon's main loop (or its tray). Unlike
     `IOHIDManagerOpen`, this opens no devices, so it can't trigger the Input Monitoring prompt.
   - **Windows:** `CM_Register_Notification` for `GUID_DEVINTERFACE_HID` interface arrival and
     removal. The callback runs on a thread-pool thread and sends to the core channel.
@@ -188,6 +195,9 @@ The daemon lowers its own priority at start-up:
 It also reports the thread count.
 
 - **Output:** a Markdown table on stdout (and in `$GITHUB_STEP_SUMMARY` when set).
+- **Options:** `--no-tray`, `--label <text>`, `--ui <famulus>` (also measures the UI with each
+  renderer, for the PR's tables), `--budgets <file>`, and `--settle` / `--window <seconds>`
+  (defaults 3 and 10; the tool's own tests use shorter ones).
 - **Check:** compares against `tools/budget/budgets.toml` and exits 1 on any breach.
 - **Budgets:** set from this spec's measurements, with headroom, and copied into the design
   plan's P4.
@@ -204,6 +214,9 @@ It also reports the thread count.
 
 - **`deny.toml`:** allow `Unlicense` (ksni), and any other licence the new dependencies need, if
   it is GPL-3.0-compatible. Each addition carries a comment naming the crate.
+  - Also bans `blocking >= 1.7.0`. In 1.7.0 an idle pool thread never exits and wakes every
+    500 ms; zbus starts one (under ksni and Slint's accessibility). The lock file keeps 1.6.2,
+    and measured idle wake-ups went from 20 to 0 per 10 s.
 - **`ci.yml`:**
   - Ubuntu gets an apt step for the build dependencies (`libudev-dev`, plus whatever Slint
     needs).
