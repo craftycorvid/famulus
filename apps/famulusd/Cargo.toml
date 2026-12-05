@@ -9,6 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+famulus-drivers.workspace = true
 famulus-hid.workspace = true
 famulus-ipc.workspace = true
 famulus-model.workspace = true

@@ -127,8 +127,11 @@ pub enum DriverError {
 
 impl From<TransportError> for DriverError {
     fn from(e: TransportError) -> Self {
-        let _ = e;
-        todo!("DriverError from TransportError")
+        match e {
+            TransportError::Gone => DriverError::Offline,
+            TransportError::Timeout => DriverError::Rejected("the device didn't answer".into()),
+            TransportError::Io(e) => DriverError::Rejected(e),
+        }
     }
 }
 
@@ -154,8 +157,7 @@ impl<'a> Cx<'a> {
     }
 
     pub fn emit(&mut self, event: SessionEvent) {
-        let _ = (event, &self.events);
-        todo!("Cx::emit")
+        self.events.push(event);
     }
 
     /// Writes `request` and waits up to `timeout` for a report that `matches`.
@@ -167,7 +169,6 @@ impl<'a> Cx<'a> {
         timeout: Duration,
         matches: &dyn Fn(&[u8]) -> bool,
     ) -> Result<Vec<u8>, TransportError> {
-        let _ = (request, timeout, matches, &self.unmatched, exchange);
-        todo!("Cx::exchange")
+        exchange(self.io, request, timeout, matches, self.unmatched)
     }
 }
