@@ -12,7 +12,7 @@ use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 pub enum ToUi {
-    /// The number of supported interfaces changed.
+    /// The number of devices changed.
     Count(usize),
     /// A tray menu item was chosen.
     Menu(MenuId),

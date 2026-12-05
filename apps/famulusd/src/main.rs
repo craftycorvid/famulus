@@ -5,15 +5,18 @@
 //! client, the hotplug watcher, and the main thread running the tray. See
 //! docs/specs/2026-12-05-m0-runtime-spike.md.
 
+mod backend;
 mod core;
 mod priority;
 mod runtime;
 mod server;
 mod store;
 mod tray;
+mod worker;
 
-use crate::core::{Core, CoreEvent, Scanner};
-use famulus_hid::{Enumerator, Found, HidDevice};
+use crate::backend::HidBackend;
+use crate::core::{Core, CoreEvent};
+use crate::store::Store;
 use famulus_ipc::Endpoint;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -25,7 +28,13 @@ const USAGE: &str = "usage: famulusd [--no-tray] | --version | --help";
 
 #[derive(Debug, PartialEq)]
 enum Args {
-    Run { tray: bool },
+    Run {
+        tray: bool,
+        /// `--demo`: the demo driver's devices instead of HID.
+        demo: bool,
+        /// `--record <dir>`: record each claimed interface's traffic there.
+        record: Option<PathBuf>,
+    },
     Version,
     Help,
 }
@@ -33,8 +42,16 @@ enum Args {
 fn parse(args: &[OsString]) -> Option<Args> {
     let args: Vec<&str> = args.iter().map(|a| a.to_str()).collect::<Option<_>>()?;
     match args.as_slice() {
-        [] => Some(Args::Run { tray: true }),
-        ["--no-tray"] => Some(Args::Run { tray: false }),
+        [] => Some(Args::Run {
+            tray: true,
+            demo: false,
+            record: None,
+        }),
+        ["--no-tray"] => Some(Args::Run {
+            tray: false,
+            demo: false,
+            record: None,
+        }),
         ["--version" | "-V"] => Some(Args::Version),
         ["--help" | "-h"] => Some(Args::Help),
         _ => None,
@@ -52,7 +69,7 @@ fn main() -> ExitCode {
             println!("{USAGE}");
             ExitCode::SUCCESS
         }
-        Some(Args::Run { tray }) => run(tray),
+        Some(Args::Run { tray, .. }) => run(tray),
         None => {
             eprintln!("{USAGE}");
             ExitCode::from(2)
@@ -101,12 +118,16 @@ fn run(with_tray: bool) -> ExitCode {
 
     let (mailbox, inbox) = tray::mailbox();
     let to_tray = mailbox.clone();
+    let me = core_tx.clone();
     let started = std::thread::Builder::new()
         .name("core".into())
         .spawn(move || {
             priority::for_this_thread();
             let core = Core::new(
-                HidScanner::default(),
+                HidBackend::default(),
+                famulus_drivers::all(),
+                Store::memory(),
+                me,
                 Box::new(move |n| to_tray.post(tray::ToUi::Count(n))),
             );
             crate::core::run(core, core_rx);
@@ -127,26 +148,6 @@ fn exit() -> ! {
     std::process::exit(0)
 }
 
-/// hidapi, created lazily so a failure to initialise is retried on the next scan.
-#[derive(Default)]
-struct HidScanner {
-    hid: Option<Enumerator>,
-}
-
-impl Scanner for HidScanner {
-    type Handle = HidDevice;
-
-    fn scan(&mut self) -> Result<Vec<Found>, String> {
-        let hid = match &mut self.hid {
-            Some(hid) => hid,
-            empty => empty.insert(Enumerator::new().map_err(|e| e.to_string())?),
-        };
-        hid.scan().map_err(|e| e.to_string())
-    }
-
-    /// Opened and held, never written to (M0 only proves we can).
-    fn open(&mut self, found: &Found) -> Result<HidDevice, String> {
-        let hid = self.hid.as_ref().ok_or("hidapi isn't initialised")?;
-        hid.open(&found.path).map_err(|e| e.to_string())
-    }
-}
+#[cfg(test)]
+#[path = "main_tests.rs"]
+mod tests;
