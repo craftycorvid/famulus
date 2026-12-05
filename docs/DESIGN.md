@@ -84,8 +84,18 @@ synthetic input such as software macros (anti-cheat risk).
   definitions (TOML, compiled into the binary) for simple ones (section 7.3).
 - **P3. Prototype:** lives in `prototype/` (moved there in M0). It is frozen except for generating golden test
   vectors and serving as a reference while porting.
-- **P4. Resource budget:** the Linux daemon stays at or under 10 MB resident memory with 0% CPU when
-  idle. The macOS and Windows budgets are set from M0 measurements. CI enforces all of them.
+- **P4. Resource budget:** an idle `famulusd` stays within these, measured by `tools/budget` after
+  15 s to settle, over a 10 s window. CI enforces them on every pull request
+  (`tools/budget/budgets.toml`). Measured in M0 with the release profile and the tray:
+
+  | OS | Resident | Private | Idle CPU per 10 s | Idle wake-ups per 10 s | Measured |
+  |---|---:|---:|---:|---:|---|
+  | Linux | ≤ 10 MiB | ≤ 4 MiB | ≤ 20 ms | ≤ 10 | 5.9 MiB / 1.2 MiB / 0 ms / 0 with five interfaces open (5.1 / 0.5 on CI) |
+  | macOS | ≤ 64 MiB | ≤ 16 MiB | ≤ 20 ms | not counted | 41.7 MiB / 9.4 MiB / 0 ms on CI; resident is mostly shared AppKit pages, private is `phys_footprint` |
+  | Windows | ≤ 20 MiB | ≤ 4 MiB | ≤ 20 ms | not counted | 11.1 MiB / 1.9 MiB / 0 ms on CI |
+
+  The UI isn't budgeted yet; with the default software renderer it idles at 20 MiB resident and
+  3.3 MiB private on Linux (section 5.4).
 - **P5. Device safety:**
   - Never write to device flash during profile switches.
   - Only send commands defined for that exact device.
@@ -113,7 +123,7 @@ synthetic input such as software macros (anti-cheat risk).
 ## 5. Architecture
 
 ```
-famulusd   (always running; Linux target ≤ 10 MB, 0% CPU when idle)
+famulusd   (always running; idle within the P4 budgets: Linux ≤ 10 MiB, no CPU)
  ├─ HID transport: hidapi on all three OSes; native hotplug events on each OS
  ├─ device manager: discovery, "is it really online?" checks, state cache, re-apply on reconnect
  ├─ drivers: native (HID++, headsets, Razer…) + declarative device definitions
@@ -219,8 +229,8 @@ chose and measured these:
 The daemon is the only part that stays resident, so it carries the budget. Rules:
 
 1. **React to events; don't poll.**
-   - Hotplug: a udev netlink monitor (Linux), `CM_Register_Notification` (Windows), IOHIDManager
-     matching callbacks (macOS).
+   - Hotplug: a udev netlink monitor (Linux), `CM_Register_Notification` (Windows), IOKit
+     matching notifications (macOS).
    - Focus changes and device notifications (HID++ connection and battery events) are also events.
    - The only timer is a battery check every few minutes, for devices that don't report battery themselves.
 2. **Keep device traffic out of gameplay.**
@@ -238,9 +248,10 @@ The daemon is the only part that stays resident, so it carries the budget. Rules
    static data, and driver state exists only for devices that are plugged in.
 6. **Running in the background is optional.** The daemon is only needed for game profiles, battery
    alerts and re-applying `host` settings. Users who need none of these can turn it off.
-7. **Measured, not assumed.** A CI test on each OS starts the daemon with fake devices, connects a
-   client, idles, and fails if memory or CPU use exceeds the budget. macOS will be higher than Linux,
-   because a menu-bar item needs AppKit.
+7. **Measured, not assumed.** A CI job on each OS (`tools/budget`, since M0) starts the release
+   daemon, connects a subscribed client, lets it settle, and fails if memory or CPU use exceeds the
+   P4 budget. CI machines have no devices; fake devices arrive with M1's replay transport. macOS is
+   higher than Linux because a menu-bar item needs AppKit.
 
 ## 7. Device support
 
