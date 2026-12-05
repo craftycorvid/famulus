@@ -90,8 +90,8 @@ impl Runtime {
 
     /// Starts the session: it finds its devices.
     pub fn start(&mut self, io: &mut dyn Transport, link: &mut dyn Link) {
-        let _ = (io, link);
-        todo!("Runtime::start")
+        let ((), events) = self.with_session(io, |session, cx| session.start(cx));
+        self.process(io, link, events);
     }
 
     /// Answers one request from the core.
@@ -103,37 +103,401 @@ impl Runtime {
         device: &str,
         op: Op,
     ) {
-        let _ = (io, link, request, device, op);
-        todo!("Runtime::request")
+        let result = self.handle(io, link, device, op);
+        link.send(Report::Reply { request, result });
     }
 
     /// An input report nobody was waiting for.
     pub fn report(&mut self, io: &mut dyn Transport, link: &mut dyn Link, report: &[u8]) {
-        let _ = (io, link, report);
-        todo!("Runtime::report")
+        let ((), events) = self.with_session(io, |session, cx| session.report(cx, report));
+        self.process(io, link, events);
     }
 
     pub fn next_timer(&self) -> Option<Instant> {
-        todo!("Runtime::next_timer")
+        self.session.next_timer()
     }
 
     pub fn timer(&mut self, io: &mut dyn Transport, link: &mut dyn Link) {
-        let _ = (io, link);
-        todo!("Runtime::timer")
+        let ((), events) = self.with_session(io, |session, cx| session.timer(cx));
+        self.process(io, link, events);
     }
 
     /// The interface is going away: every device behind it is gone.
     pub fn stop(&mut self, link: &mut dyn Link) {
-        let _ = link;
-        todo!("Runtime::stop")
+        for device in self.devices.drain(..) {
+            link.send(Report::Event(Event::DeviceRemoved {
+                device: device.info.id,
+            }));
+        }
+    }
+
+    /// Calls the session with a fresh [`Cx`], returning what it reported.
+    fn with_session<T>(
+        &mut self,
+        io: &mut dyn Transport,
+        call: impl FnOnce(&mut dyn Session, &mut Cx) -> T,
+    ) -> (T, Vec<SessionEvent>) {
+        let mut events = Vec::new();
+        let out = call(
+            self.session.as_mut(),
+            &mut Cx::new(io, &mut events, &mut self.unmatched),
+        );
+        (out, events)
+    }
+
+    fn index(&self, id: &str) -> Option<usize> {
+        self.devices.iter().position(|d| d.info.id == id)
+    }
+
+    fn index_by_key(&self, key: &str) -> Option<usize> {
+        self.devices.iter().position(|d| d.desc.key == key)
+    }
+
+    /// Handles what the session reported, then any reports nobody waited for,
+    /// until nothing is left.
+    fn process(&mut self, io: &mut dyn Transport, link: &mut dyn Link, events: Vec<SessionEvent>) {
+        let mut queue: VecDeque<SessionEvent> = events.into();
+        loop {
+            while let Some(event) = queue.pop_front() {
+                let more = self.on_event(io, link, event);
+                queue.extend(more);
+            }
+            let Some(report) = self.unmatched.pop_front() else {
+                return;
+            };
+            let ((), more) = self.with_session(io, |session, cx| session.report(cx, &report));
+            queue.extend(more);
+        }
+    }
+
+    /// One session event. Returns events the session reported meanwhile (while
+    /// re-applying values).
+    fn on_event(
+        &mut self,
+        io: &mut dyn Transport,
+        link: &mut dyn Link,
+        event: SessionEvent,
+    ) -> Vec<SessionEvent> {
+        match event {
+            SessionEvent::Appeared(desc) => {
+                let assigned = link.appeared(&desc);
+                let mut values = Map::new();
+                for spec in desc.settings.iter().filter(|s| !s.readable) {
+                    if let Some(value) = assigned.stored.get(&spec.id) {
+                        values.insert(spec.id.clone(), value.clone());
+                    }
+                }
+                self.devices.push(Device {
+                    info: assigned.info,
+                    desc,
+                    online: false,
+                    battery: None,
+                    values,
+                    stored: assigned.stored,
+                });
+                Vec::new()
+            }
+            SessionEvent::Gone { key } => {
+                if let Some(i) = self.index_by_key(&key) {
+                    let device = self.devices.remove(i);
+                    link.send(Report::Event(Event::DeviceRemoved {
+                        device: device.info.id,
+                    }));
+                }
+                Vec::new()
+            }
+            SessionEvent::Online { key, values } => {
+                let Some(i) = self.index_by_key(&key) else {
+                    return Vec::new();
+                };
+                let device = &mut self.devices[i];
+                for spec in device.desc.settings.iter().filter(|s| s.readable) {
+                    match values.get(&spec.id) {
+                        Some(value) => device.values.insert(spec.id.clone(), value.clone()),
+                        None => device.values.remove(&spec.id),
+                    };
+                }
+                let more = self.reapply(io, link, i);
+                let device = &mut self.devices[i];
+                device.online = true;
+                link.send(Report::Event(Event::DeviceOnline {
+                    device: device.info.id.clone(),
+                    online: true,
+                }));
+                more
+            }
+            SessionEvent::Offline { key } => {
+                if let Some(i) = self.index_by_key(&key) {
+                    let device = &mut self.devices[i];
+                    device.online = false;
+                    device.battery = None;
+                    link.send(Report::Event(Event::DeviceOnline {
+                        device: device.info.id.clone(),
+                        online: false,
+                    }));
+                }
+                Vec::new()
+            }
+            SessionEvent::Battery { key, battery } => {
+                if let Some(i) = self.index_by_key(&key) {
+                    let device = &mut self.devices[i];
+                    // Unknown while offline, whatever the session says.
+                    if device.online && device.battery != battery {
+                        device.battery = battery.clone();
+                        link.send(Report::Event(Event::BatteryChanged {
+                            device: device.info.id.clone(),
+                            battery,
+                        }));
+                    }
+                }
+                Vec::new()
+            }
+            SessionEvent::SettingChanged {
+                key,
+                setting,
+                value,
+            } => {
+                if let Some(i) = self.index_by_key(&key) {
+                    let device = &mut self.devices[i];
+                    if device.values.get(&setting) != Some(&value) {
+                        device.values.insert(setting.clone(), value.clone());
+                        link.send(Report::Event(Event::SettingChanged {
+                            device: device.info.id.clone(),
+                            setting,
+                            value,
+                        }));
+                    }
+                }
+                Vec::new()
+            }
+        }
+    }
+
+    /// Re-applies a device's stored `host` values in the driver's order,
+    /// skipping values it already reports, locked settings, and stored values
+    /// that no longer fit their setting. A failure is logged; the stored value
+    /// stays for next time.
+    fn reapply(
+        &mut self,
+        io: &mut dyn Transport,
+        link: &mut dyn Link,
+        i: usize,
+    ) -> Vec<SessionEvent> {
+        let mut more = Vec::new();
+        let specs: Vec<SettingSpec> = self.devices[i]
+            .desc
+            .settings
+            .iter()
+            .filter(|s| s.persistence == Persistence::Host && s.kind != Kind::Action)
+            .cloned()
+            .collect();
+        for spec in specs {
+            let device = &self.devices[i];
+            let Some(stored) = device.stored.get(&spec.id).cloned() else {
+                continue;
+            };
+            let Ok(stored) = spec.validate(&stored) else {
+                eprintln!(
+                    "famulusd: not re-applying {} to {}: the stored value {stored} no longer fits",
+                    spec.id, device.info.id
+                );
+                continue;
+            };
+            // A write-only value can't be "already reported": it's always re-applied.
+            let already = spec.readable && device.values.get(&spec.id) == Some(&stored);
+            if already || lock(device, &spec).is_some() {
+                continue;
+            }
+            let key = device.desc.key.clone();
+            let (result, events) =
+                self.with_session(io, |session, cx| session.write(cx, &key, &spec.id, &stored));
+            more.extend(events);
+            let device = &mut self.devices[i];
+            match result {
+                Ok(accepted) => {
+                    device.values.insert(spec.id.clone(), accepted.clone());
+                    link.send(Report::Event(Event::SettingChanged {
+                        device: device.info.id.clone(),
+                        setting: spec.id.clone(),
+                        value: accepted,
+                    }));
+                }
+                Err(e) => eprintln!(
+                    "famulusd: couldn't re-apply {} to {}: {}",
+                    spec.id,
+                    device.info.id,
+                    reason(&e)
+                ),
+            }
+        }
+        more
+    }
+
+    fn handle(
+        &mut self,
+        io: &mut dyn Transport,
+        link: &mut dyn Link,
+        id: &str,
+        op: Op,
+    ) -> Result<Value, RpcError> {
+        let i = self
+            .index(id)
+            .ok_or_else(|| RpcError::new(codes::UNKNOWN_DEVICE, format!("no device {id:?}")))?;
+        let key = self.devices[i].desc.key.clone();
+        match op {
+            Op::Snapshot => Ok(json!(snapshot(&self.devices[i]))),
+            Op::Probe => {
+                let (report, events) = self.with_session(io, |session, cx| session.probe(cx, &key));
+                self.process(io, link, events);
+                Ok(report)
+            }
+            Op::Read { setting } => {
+                let spec = setting_spec(&self.devices[i], &setting)?;
+                let device = &self.devices[i];
+                if !spec.readable {
+                    return Ok(device.values.get(&setting).cloned().unwrap_or(Value::Null));
+                }
+                if !device.online {
+                    return Err(offline(device));
+                }
+                let (result, events) =
+                    self.with_session(io, |session, cx| session.read(cx, &key, &setting));
+                self.process(io, link, events);
+                let value = result.map_err(|e| device_error(&self.devices[i], &e))?;
+                let device = &mut self.devices[i];
+                if device.values.get(&setting) != Some(&value) {
+                    device.values.insert(setting.clone(), value.clone());
+                    link.send(Report::Event(Event::SettingChanged {
+                        device: id.into(),
+                        setting,
+                        value: value.clone(),
+                    }));
+                }
+                Ok(value)
+            }
+            Op::Write { setting, value } => {
+                let spec = setting_spec(&self.devices[i], &setting)?;
+                let value = spec.validate(&value).map_err(|reason| {
+                    RpcError::new(
+                        codes::INVALID_VALUE,
+                        format!("invalid value for {}: {reason}", spec.label),
+                    )
+                    .with_data(json!(reason))
+                })?;
+                let device = &self.devices[i];
+                if let Some((owner, held)) = lock(device, &spec) {
+                    return Err(locked(device, &spec, &owner, held));
+                }
+                if !device.online {
+                    return Err(offline(device));
+                }
+                let (result, events) =
+                    self.with_session(io, |session, cx| session.write(cx, &key, &setting, &value));
+                self.process(io, link, events);
+                let accepted = result.map_err(|e| device_error(&self.devices[i], &e))?;
+                let device = &mut self.devices[i];
+                if spec.kind != Kind::Action {
+                    device.values.insert(setting.clone(), accepted.clone());
+                    if spec.persistence == Persistence::Host || !spec.readable {
+                        device.stored.insert(setting.clone(), accepted.clone());
+                        link.send(Report::Store {
+                            device: id.into(),
+                            name: device.info.name.clone(),
+                            setting: setting.clone(),
+                            value: accepted.clone(),
+                        });
+                    }
+                }
+                link.send(Report::Event(Event::SettingChanged {
+                    device: id.into(),
+                    setting,
+                    value: accepted.clone(),
+                }));
+                Ok(accepted)
+            }
+        }
     }
 }
 
-#[allow(unused_imports)]
-use {Cx as _, DriverError as _, Kind as _, Persistence as _, SettingSpec as _, Snapshot as _};
-#[allow(unused)]
-fn unused() -> (i64, Value, Option<SessionEvent>) {
-    (codes::LOCKED, json!(null), None)
+/// The setting that locks `spec` and the value it holds, if `spec` is locked.
+/// A lock whose owner's value isn't known doesn't count: the device decides.
+fn lock(device: &Device, spec: &SettingSpec) -> Option<(String, Value)> {
+    let owner = spec.locked_by.as_ref()?;
+    let held = device.values.get(owner)?;
+    (!spec.unlocked_values.contains(held)).then(|| (owner.clone(), held.clone()))
+}
+
+fn setting_spec(device: &Device, setting: &str) -> Result<SettingSpec, RpcError> {
+    device
+        .desc
+        .settings
+        .iter()
+        .find(|s| s.id == setting)
+        .cloned()
+        .ok_or_else(|| {
+            RpcError::new(
+                codes::UNKNOWN_SETTING,
+                format!("{} has no setting {setting:?}", device.info.name),
+            )
+        })
+}
+
+fn locked(device: &Device, spec: &SettingSpec, owner: &str, held: Value) -> RpcError {
+    let owner_spec = device.desc.settings.iter().find(|s| s.id == owner);
+    let owner_label = owner_spec.map_or(owner, |s| s.label.as_str());
+    let held_label = owner_spec
+        .and_then(|s| s.choice_label(&held))
+        .map_or_else(|| held.to_string(), str::to_owned);
+    RpcError::new(
+        codes::LOCKED,
+        format!(
+            "{} is locked while {owner_label} is {held_label}",
+            spec.label
+        ),
+    )
+    .with_data(json!({"locked_by": owner, "value": held}))
+}
+
+fn offline(device: &Device) -> RpcError {
+    RpcError::new(codes::OFFLINE, format!("{} is offline", device.info.name))
+}
+
+fn reason(e: &DriverError) -> String {
+    match e {
+        DriverError::Offline => "the device is offline".into(),
+        DriverError::Rejected(reason) => reason.clone(),
+    }
+}
+
+fn device_error(device: &Device, e: &DriverError) -> RpcError {
+    match e {
+        DriverError::Offline => offline(device),
+        DriverError::Rejected(why) => {
+            RpcError::new(codes::DEVICE_ERROR, format!("{}: {why}", device.info.name))
+                .with_data(json!(why))
+        }
+    }
+}
+
+fn snapshot(device: &Device) -> Snapshot {
+    Snapshot {
+        status: famulus_model::DeviceStatus {
+            info: device.info.clone(),
+            online: device.online,
+            battery: device.battery.clone(),
+        },
+        details: device.desc.details.clone(),
+        settings: device.desc.settings.clone(),
+        values: device
+            .desc
+            .settings
+            .iter()
+            .map(|s| {
+                let value = device.values.get(&s.id).cloned().unwrap_or(Value::Null);
+                (s.id.clone(), value)
+            })
+            .collect(),
+    }
 }
 
 #[cfg(test)]
