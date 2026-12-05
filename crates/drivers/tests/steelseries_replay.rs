@@ -122,3 +122,38 @@ fn over_the_dongle_a_write_after_a_rate_change_is_resent_until_taken() {
     }
     replay.io.finish().unwrap();
 }
+
+#[test]
+fn over_the_cable_writes_wait_for_nothing_and_the_save_follows() {
+    let mut replay = Replay::new("aerox9-wired.jsonl");
+    let events = replay.start();
+    assert!(
+        matches!(&events[..], [
+            SessionEvent::Appeared(desc),
+            SessionEvent::Online { .. },
+            SessionEvent::Battery { battery: Some(b), .. },
+        ] if desc.key == AEROX9 && b.level == Some(55) && b.state == BatteryState::Charging),
+        "{events:?}"
+    );
+    // A minute apart, charging to 60%. The mouse also sent 60% twice
+    // unasked, which changes nothing.
+    assert_eq!(replay.run_timer(), []);
+    let events = replay.run_timer();
+    assert!(
+        matches!(&events[..], [SessionEvent::Battery { battery: Some(b), .. }] if b.level == Some(60)),
+        "{events:?}"
+    );
+    assert_eq!(replay.run_timer(), []);
+
+    // Putting back the values from before step 13.
+    for (setting, value) in [
+        ("sensitivity", json!([800])),
+        ("z1_color", json!("#ff0000")),
+        ("sleep_timer", json!(5)),
+    ] {
+        assert_eq!(replay.write(setting, value.clone()), Ok(value));
+    }
+    // The save, 2 s after the last.
+    assert_eq!(replay.run_timer(), []);
+    replay.io.finish().unwrap();
+}
