@@ -37,6 +37,9 @@ unused-allowed-license = "allow"
 
 [bans]
 multiple-versions = "warn"
+# blocking 1.7.0 keeps an idle pool thread forever, waking every 500 ms; zbus (under
+# ksni, the Linux tray) starts one while connecting. 1.6.x lets idle threads exit.
+deny = [{ crate = "blocking:>=1.7.0", reason = "1.7.0 keeps idle pool threads alive, waking every 500 ms" }]
 
 [sources]
 unknown-registry = "deny"

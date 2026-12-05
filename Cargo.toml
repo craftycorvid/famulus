@@ -23,3 +23,13 @@ unsafe_op_in_unsafe_fn = "deny"
 [workspace.lints.clippy]
 # Every `unsafe { }` needs a `// SAFETY:` comment explaining why it is sound.
 undocumented_unsafe_blocks = "deny"
+
+# Small, fast binaries for an always-on daemon. panic = "abort" also means a
+# panic in any thread ends the process instead of leaving it half-working.
+# Kept because it measures no worse than the default (see docs/DESIGN.md P4).
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
