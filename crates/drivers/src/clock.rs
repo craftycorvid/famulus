@@ -15,11 +15,10 @@ pub struct SystemClock;
 
 impl Clock for SystemClock {
     fn now(&self) -> Instant {
-        todo!("the system clock")
+        Instant::now()
     }
 
     fn sleep(&mut self, duration: Duration) {
-        let _ = duration;
-        todo!("sleeping")
+        std::thread::sleep(duration);
     }
 }
