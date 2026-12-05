@@ -29,6 +29,7 @@ allow = [
     "LGPL-3.0-or-later",
     "GPL-3.0-only",      # e.g. Slint, used under its GPL-3.0 option
     "GPL-3.0-or-later",  # our own crates
+    "Unlicense",         # ksni (tray-icon's Linux backend); a public-domain dedication
 ]
 confidence-threshold = 0.8
 # The list is policy, not inventory: an allowed licence nobody uses yet is fine.
