@@ -254,19 +254,21 @@ fn every_setting_is_write_only_and_kept_in_flash_unless_its_an_action() {
 }
 
 #[test]
-fn every_default_fits_its_setting() {
-    let mut with_default = 0;
+fn every_setting_but_an_action_has_a_default_that_fits() {
     for def in settings() {
         let spec = def.spec();
-        if let Some(default) = &spec.default {
-            assert_eq!(spec.validate(default).as_ref(), Ok(default), "{}", def.id);
-            with_default += 1;
+        match &spec.default {
+            Some(default) => {
+                assert_eq!(spec.validate(default).as_ref(), Ok(default), "{}", def.id)
+            }
+            None => assert_eq!(
+                spec.kind,
+                Kind::Action,
+                "rivalcfg gives {} a default",
+                def.id
+            ),
         }
     }
-    assert!(
-        with_default > 200,
-        "rivalcfg gives defaults: {with_default}"
-    );
 }
 
 #[test]
