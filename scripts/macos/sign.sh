@@ -31,8 +31,18 @@ codesign "${flags[@]}" "$app"
 
 for code in "$app/Contents/MacOS/famulusd" "$app/Contents/MacOS/famulusctl" "$app"; do
     codesign --verify --strict --verbose=2 "$code"
+    # codesign writes "CodeDirectory v=… flags=0x10000(runtime) …". Read the
+    # whole output before grepping, so pipefail can't trip on a closed pipe.
+    info=$(codesign --display --verbose=2 "$code" 2>&1)
+    directory=$(printf '%s\n' "$info" | grep '^CodeDirectory ' || true)
+    case "$directory" in
+        *"flags="*"runtime"*) ;;
+        *)
+            echo "sign.sh: $code isn't signed with the hardened runtime ($directory)" >&2
+            exit 1
+            ;;
+    esac
 done
 # Not the Authority or TeamIdentifier lines: they name the certificate holder,
-# and CI logs of a public repository are public. CodeDirectory's flags show
-# the hardened runtime ("runtime").
-codesign --display --verbose=2 "$app" 2>&1 | grep -E '^(Identifier|Format|CodeDirectory|Signature)=' || true
+# and CI logs of a public repository are public.
+printf '%s\n' "$info" | grep -E '^(Identifier=|Format=|CodeDirectory |Signature=)' || true
