@@ -39,6 +39,9 @@ pub const BUSY_RETRY: Duration = Duration::from_millis(100);
 /// about 1.3 s after a polling-rate change.
 pub const BUSY_FOR: Duration = Duration::from_secs(2);
 
+/// How a busy dongle answers every command.
+const BUSY: [u8; 2] = [0x40, 0xFF];
+
 pub struct SteelSeries;
 
 pub static STEELSERIES: SteelSeries = SteelSeries;
@@ -148,37 +151,84 @@ impl Mouse {
         sent
     }
 
-    /// Sends a report and waits up to [`WAIT`] for whatever comes back, as
-    /// rivalcfg does: its answers carry nothing to match them by.
+    /// Sends a report and waits up to [`WAIT`] for its answer.
+    ///
+    /// Without a readback, that's whatever comes back, as in rivalcfg. With
+    /// one, it's a report that starts with the command's first byte; any other
+    /// is a late answer to an earlier command, and is skipped. A busy answer
+    /// (`40 ff`) has the command sent again every [`BUSY_RETRY`], for up to
+    /// [`BUSY_FOR`] (docs/specs/2026-12-05-m1-steelseries.md, "Readback").
     fn ask(
         &mut self,
         cx: &mut Cx,
         kind: ReportType,
         report: &[u8],
-    ) -> Result<Vec<u8>, TransportError> {
-        self.send(cx, kind, report)?;
-        cx.io.read(self.clock.now() + WAIT)
+    ) -> Result<Answer, TransportError> {
+        let mut first = None;
+        loop {
+            self.send(cx, kind, report)?;
+            let sent = self.clock.now();
+            let first = *first.get_or_insert(sent);
+            let answer = self.answer(cx, report)?;
+            if self.def.readback.is_none() || !answer.starts_with(&BUSY) {
+                return Ok(Answer::Taken(answer));
+            }
+            if sent + BUSY_RETRY > first + BUSY_FOR {
+                return Ok(Answer::Busy(answer));
+            }
+            self.clock.sleep(BUSY_RETRY);
+        }
     }
 
-    fn request(&mut self, cx: &mut Cx, request: &Request) -> Option<Vec<u8>> {
+    /// The first report within [`WAIT`] that answers `report`: see [`Mouse::ask`].
+    fn answer(&mut self, cx: &mut Cx, report: &[u8]) -> Result<Vec<u8>, TransportError> {
+        let deadline = self.clock.now() + WAIT;
+        loop {
+            let answer = cx.io.read(deadline)?;
+            // The report id comes before the command.
+            let echoes = answer.first() == report.get(1);
+            if self.def.readback.is_none() || echoes || answer.starts_with(&BUSY) {
+                return Ok(answer);
+            }
+        }
+    }
+
+    fn request(&mut self, cx: &mut Cx, request: &Request) -> Result<Answer, TransportError> {
         let (kind, report) = codec::request(request);
-        self.ask(cx, kind, &report).ok()
+        self.ask(cx, kind, &report)
     }
 
-    /// The battery, if the connection has a read and it answers with a
-    /// level. The next poll is due [`POLL`] after any read.
-    fn read_battery(&mut self, cx: &mut Cx) -> Option<Battery> {
-        let read = self.def.battery?;
-        self.raw_battery = self.request(cx, &read.request);
+    /// What the battery read says, if the connection has one. The next poll
+    /// is due [`POLL`] after any read.
+    fn read_battery(&mut self, cx: &mut Cx) -> BatteryRead {
+        let Some(read) = self.def.battery else {
+            return BatteryRead::Level(None);
+        };
+        let answer = self.request(cx, &read.request);
         self.next_poll = Some(self.clock.now() + POLL);
-        decode_battery(read.codec, self.raw_battery.as_deref()?)
+        match answer {
+            Ok(Answer::Taken(answer)) => {
+                let level = decode_battery(read.codec, &answer);
+                self.raw_battery = Some(answer);
+                BatteryRead::Level(level)
+            }
+            Ok(Answer::Busy(answer)) => {
+                self.raw_battery = Some(answer);
+                BatteryRead::Busy
+            }
+            Err(_) => {
+                self.raw_battery = None;
+                BatteryRead::Level(None)
+            }
+        }
     }
 
     /// Reads the battery and shows what changed. The read answering with a
-    /// level is what makes the connection online.
+    /// level is what makes the connection online; a busy dongle tells nothing.
     fn poll(&mut self, cx: &mut Cx) {
-        if self.def.battery.is_some() {
-            let battery = self.read_battery(cx);
+        if self.def.battery.is_some()
+            && let BatteryRead::Level(battery) = self.read_battery(cx)
+        {
             self.show(cx, battery.is_some(), battery);
         }
     }
@@ -207,7 +257,10 @@ impl Mouse {
 
     fn read_firmware(&mut self, cx: &mut Cx) {
         if let Some(request) = self.def.firmware {
-            self.raw_firmware = self.request(cx, &request);
+            self.raw_firmware = match self.request(cx, &request) {
+                Ok(Answer::Taken(answer)) => Some(answer),
+                _ => None,
+            };
         }
     }
 
@@ -226,8 +279,13 @@ impl Mouse {
     fn save(&mut self, cx: &mut Cx) {
         self.save_due = None;
         let (kind, report) = codec::request(&self.def.save);
-        // If this fails, the mouse is gone: there's no one left to tell.
-        let _ = self.send(cx, kind, &report);
+        // If this fails, the mouse is gone or stayed busy: there's no one
+        // left to tell.
+        let _ = if self.def.readback.is_some() {
+            self.ask(cx, kind, &report).map(drop)
+        } else {
+            self.send(cx, kind, &report)
+        };
     }
 }
 
@@ -235,7 +293,11 @@ impl Session for Mouse {
     fn start(&mut self, cx: &mut Cx) {
         // With a battery read, online is that read answering; without one,
         // there's nothing to read, and the open interface is all there is.
-        let battery = self.read_battery(cx);
+        // A busy dongle leaves the mouse as it starts: offline.
+        let battery = match self.read_battery(cx) {
+            BatteryRead::Level(battery) => battery,
+            BatteryRead::Busy => None,
+        };
         let online = self.def.battery.is_none() || battery.is_some();
         // Firmware goes in the description, so it's read now, from a mouse
         // that's online. Only wired-only mice have a firmware read today; a
@@ -270,7 +332,12 @@ impl Session for Mouse {
         let (kind, report) = codec::encode(def, self.def.connection, value)?;
         if self.def.readback.is_some() {
             match self.ask(cx, kind, &report) {
-                Ok(_) => {}
+                Ok(Answer::Taken(_)) => {}
+                Ok(Answer::Busy(_)) => {
+                    return Err(DriverError::Rejected(
+                        "the mouse is busy; try again in a moment".into(),
+                    ));
+                }
                 Err(TransportError::Timeout) => {
                     // Asleep since the last poll, perhaps: find out.
                     self.poll(cx);
@@ -328,6 +395,22 @@ impl Session for Mouse {
             self.save(cx);
         }
     }
+}
+
+/// What came back for a command.
+enum Answer {
+    /// Its answer.
+    Taken(Vec<u8>),
+    /// The dongle's last busy answer, after [`BUSY_FOR`] of them.
+    Busy(Vec<u8>),
+}
+
+/// What a battery read learned.
+enum BatteryRead {
+    /// A level, or `None` when there's no answer with one.
+    Level(Option<Battery>),
+    /// Nothing: the dongle stayed busy.
+    Busy,
 }
 
 /// A battery answer, or `None` when it holds no level from 0 to 100.
