@@ -101,14 +101,13 @@ fn client_and_server_talk_over_a_local_socket() {
 fn a_second_listener_on_a_live_endpoint_is_refused() {
     let ep = unique_endpoint();
     let first = listen(&ep).unwrap();
-    // The single-instance probe connects to the first listener; accept it so it doesn't block.
-    let acceptor = thread::spawn(move || {
-        let _probe = first.accept();
-        first
-    });
+    // The single-instance probe needs no accept: a Unix socket queues it in the
+    // backlog, and a named pipe instance takes a client while it listens. Don't
+    // accept it either: on Windows, a client that has already gone when accept
+    // starts is dropped, and accept waits for the next client, which never comes.
     let err = listen(&ep).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::AddrInUse, "{err}");
-    drop(acceptor.join().unwrap());
+    drop(first);
 }
 
 #[cfg(unix)]
