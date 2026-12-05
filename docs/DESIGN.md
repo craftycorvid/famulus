@@ -416,8 +416,10 @@ runtime, receivers, notifications), Razer, and most headset protocols.
 - A wireless mouse that doesn't answer, because it's switched off or out of range, has no battery
   level. Treat that as unknown, not 0%. (The prototype's note said "while asleep", but the Aerox 9's
   dongle answers for a sleeping mouse.)
-- After a polling-rate change, the Aerox 9's dongle answers every command with `40 ff` for 1.2 to
-  1.8 s, and drops it. rivalcfg doesn't notice; Famulus resends until the dongle takes it.
+- The Aerox 9's dongle answers `40 ff`, and drops the command, when it can't reach the mouse: for
+  1.2 to 1.8 s after a polling-rate change, and while the mouse is switched off. rivalcfg doesn't
+  notice. Famulus resends for up to 3 s while the mouse is online; longer than that, the mouse is
+  off.
 - The save command writes to flash. The daemon sends it 2 s after the last write (and on quit), so
   a burst of writes saves once. Never use it for profile switches.
 
