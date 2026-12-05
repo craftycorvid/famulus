@@ -3,7 +3,7 @@
 //!
 //! A background thread holds the connection and posts each change to the UI
 //! thread. Nothing polls; when the daemon is down, "Try again" retries.
-//! `SLINT_BACKEND` picks the renderer (winit-femtovg or winit-software).
+//! The software renderer is the default; `SLINT_BACKEND=winit-femtovg` picks the other.
 
 mod renderer;
 mod session;
@@ -72,6 +72,11 @@ slint::slint! {
 }
 
 fn main() -> Result<(), slint::PlatformError> {
+    if let Some(backend) = renderer::default_backend(std::env::var_os("SLINT_BACKEND").as_deref()) {
+        slint::BackendSelector::new()
+            .backend_name(backend.into())
+            .select()?;
+    }
     let window = MainWindow::new()?;
     match Endpoint::from_env() {
         Ok(endpoint) => {
