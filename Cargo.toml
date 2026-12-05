@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/*"]
+members = ["apps/*", "crates/*"]
 
 [workspace.package]
 version = "0.1.0-dev"
@@ -9,6 +9,13 @@ rust-version = "1.100"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/craftycorvid/famulus"
 publish = false
+
+[workspace.dependencies]
+famulus-model = { path = "crates/model" }
+famulus-ipc = { path = "crates/ipc" }
+famulus-hid = { path = "crates/hid" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
