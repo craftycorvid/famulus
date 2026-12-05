@@ -7,6 +7,7 @@ use famulus_drivers::clock::Clock;
 use famulus_drivers::steelseries::STEELSERIES;
 use famulus_drivers::{Cx, Driver, DriverError, Session, SessionEvent};
 use famulus_hid::testing::ReplayTransport;
+use famulus_hid::{Transport, TransportError};
 use famulus_model::{BatteryState, HidInterface};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -30,9 +31,38 @@ impl Clock for FakeClock {
     }
 }
 
+/// A recording played back, each answer taking the 2 ms the Aerox 9's
+/// answers took, so the engine's 3 s of resends to a busy dongle come to as
+/// many reads as they did on the mouse.
+struct Played {
+    recording: ReplayTransport,
+    clock: FakeClock,
+}
+
+impl Played {
+    fn finish(&self) -> Result<(), String> {
+        self.recording.finish()
+    }
+}
+
+impl Transport for Played {
+    fn write(&mut self, report: &[u8]) -> Result<(), TransportError> {
+        self.recording.write(report)
+    }
+
+    fn write_feature(&mut self, report: &[u8]) -> Result<(), TransportError> {
+        self.recording.write_feature(report)
+    }
+
+    fn read(&mut self, deadline: Instant) -> Result<Vec<u8>, TransportError> {
+        self.clock.clone().sleep(Duration::from_millis(2));
+        self.recording.read(deadline)
+    }
+}
+
 struct Replay {
     session: Box<dyn Session>,
-    io: ReplayTransport,
+    io: Played,
     clock: FakeClock,
     events: Vec<SessionEvent>,
 }
@@ -50,7 +80,10 @@ impl Replay {
         let clock = FakeClock(Arc::new(Mutex::new(Instant::now())));
         Self {
             session: STEELSERIES.start_with(&interface, Box::new(clock.clone())),
-            io: ReplayTransport::parse(&text).unwrap(),
+            io: Played {
+                recording: ReplayTransport::parse(&text).unwrap(),
+                clock: clock.clone(),
+            },
             clock,
             events: Vec::new(),
         }
@@ -73,6 +106,11 @@ impl Replay {
 
     fn write(&mut self, setting: &str, value: Value) -> Result<Value, DriverError> {
         self.with(|session, cx| session.write(cx, AEROX9, setting, &value))
+    }
+
+    fn check(&mut self) -> Vec<SessionEvent> {
+        self.with(|session, cx| session.check(cx, AEROX9));
+        self.events()
     }
 
     fn probe(&mut self) -> (Value, Vec<SessionEvent>) {
@@ -155,5 +193,33 @@ fn over_the_cable_writes_wait_for_nothing_and_the_save_follows() {
     }
     // The save, 2 s after the last.
     assert_eq!(replay.run_timer(), []);
+    replay.io.finish().unwrap();
+}
+
+#[test]
+fn switched_off_over_the_dongle_it_goes_offline_and_comes_back_by_itself() {
+    let mut replay = Replay::new("aerox9-dongle-off.jsonl");
+    let events = replay.start();
+    assert!(
+        matches!(&events[..], [_, SessionEvent::Online { .. }, SessionEvent::Battery { battery: Some(b), .. }] if b.level == Some(40)),
+        "{events:?}"
+    );
+    // Switched off: the next poll is answered 40 ff for 3 s, 30 reads.
+    let events = replay.run_timer();
+    assert!(
+        matches!(&events[..], [SessionEvent::Offline { key }] if key == AEROX9),
+        "{events:?}"
+    );
+    // A write was refused as offline after one more read.
+    assert_eq!(replay.check(), []);
+    // Two polls a minute apart, one read each, still off.
+    assert_eq!(replay.run_timer(), []);
+    assert_eq!(replay.run_timer(), []);
+    // Switched on again: the next poll finds it.
+    let events = replay.run_timer();
+    assert!(
+        matches!(&events[..], [SessionEvent::Online { .. }, SessionEvent::Battery { battery: Some(b), .. }] if b.level == Some(40)),
+        "{events:?}"
+    );
     replay.io.finish().unwrap();
 }
