@@ -173,7 +173,8 @@ impl Mouse {
             if self.def.readback.is_none() || !answer.starts_with(&BUSY) {
                 return Ok(Answer::Taken(answer));
             }
-            if sent + BUSY_RETRY > first + BUSY_FOR {
+            // Offline, 40 ff just says the mouse is still off.
+            if !self.online || sent + BUSY_RETRY > first + BUSY_FOR {
                 return Ok(Answer::Busy(answer));
             }
             self.clock.sleep(BUSY_RETRY);
@@ -200,35 +201,33 @@ impl Mouse {
 
     /// What the battery read says, if the connection has one. The next poll
     /// is due [`POLL`] after any read.
-    fn read_battery(&mut self, cx: &mut Cx) -> BatteryRead {
-        let Some(read) = self.def.battery else {
-            return BatteryRead::Level(None);
-        };
+    fn read_battery(&mut self, cx: &mut Cx) -> Option<Battery> {
+        let read = self.def.battery?;
         let answer = self.request(cx, &read.request);
         self.next_poll = Some(self.clock.now() + POLL);
         match answer {
             Ok(Answer::Taken(answer)) => {
                 let level = decode_battery(read.codec, &answer);
                 self.raw_battery = Some(answer);
-                BatteryRead::Level(level)
+                level
             }
             Ok(Answer::Busy(answer)) => {
+                // The mouse isn't answering: switched off, or out of range.
                 self.raw_battery = Some(answer);
-                BatteryRead::Busy
+                None
             }
             Err(_) => {
                 self.raw_battery = None;
-                BatteryRead::Level(None)
+                None
             }
         }
     }
 
     /// Reads the battery and shows what changed. The read answering with a
-    /// level is what makes the connection online; a busy dongle tells nothing.
+    /// level is what makes the connection online.
     fn poll(&mut self, cx: &mut Cx) {
-        if self.def.battery.is_some()
-            && let BatteryRead::Level(battery) = self.read_battery(cx)
-        {
+        if self.def.battery.is_some() {
+            let battery = self.read_battery(cx);
             self.show(cx, battery.is_some(), battery);
         }
     }
@@ -293,11 +292,7 @@ impl Session for Mouse {
     fn start(&mut self, cx: &mut Cx) {
         // With a battery read, online is that read answering; without one,
         // there's nothing to read, and the open interface is all there is.
-        // A busy dongle leaves the mouse as it starts: offline.
-        let battery = match self.read_battery(cx) {
-            BatteryRead::Level(battery) => battery,
-            BatteryRead::Busy => None,
-        };
+        let battery = self.read_battery(cx);
         let online = self.def.battery.is_none() || battery.is_some();
         // Firmware goes in the description, so it's read now, from a mouse
         // that's online. Only wired-only mice have a firmware read today; a
@@ -334,9 +329,9 @@ impl Session for Mouse {
             match self.ask(cx, kind, &report) {
                 Ok(Answer::Taken(_)) => {}
                 Ok(Answer::Busy(_)) => {
-                    return Err(DriverError::Rejected(
-                        "the mouse is busy; try again in a moment".into(),
-                    ));
+                    // Not answering for that long: switched off, most likely.
+                    self.show(cx, false, None);
+                    return Err(DriverError::Rejected("the mouse didn't answer".into()));
                 }
                 Err(TransportError::Timeout) => {
                     // Asleep since the last poll, perhaps: find out.
@@ -403,14 +398,6 @@ enum Answer {
     Taken(Vec<u8>),
     /// The dongle's last busy answer, after [`BUSY_FOR`] of them.
     Busy(Vec<u8>),
-}
-
-/// What a battery read learned.
-enum BatteryRead {
-    /// A level, or `None` when there's no answer with one.
-    Level(Option<Battery>),
-    /// Nothing: the dongle stayed busy.
-    Busy,
 }
 
 /// A battery answer, or `None` when it holds no level from 0 to 100.
