@@ -44,22 +44,25 @@ to every brand, and they need one home:
 - **The driver API** lives in a new crate, `crates/drivers`. A `Driver` has:
   - a name (`demo`, and later `steelseries` and `logitech`);
   - `claims(&HidInterface) -> bool`;
-  - `start(interface, transport, outbox) -> Session`.
+  - `start(interface) -> Session`.
 
   Drivers are asked in a fixed order, and the first one that claims an interface gets it.
 - **A `Session`** owns one claimed interface and the devices behind it, and runs on that interface's
   worker thread. It handles three kinds of input:
-  - requests from the core: snapshot, read, write, probe;
+  - requests: read, write, probe (snapshots come from the device manager's cache);
   - input reports from the interface;
   - timers it asked for, such as a battery check every few minutes for a device that doesn't
     report battery changes.
 
-  It reports back to the core through its outbox:
+  Each of its methods gets a context, `Cx`, that lends it the interface's transport for that call
+  and collects what it reports:
   - a device appeared or is gone;
-  - a device went online or offline;
+  - a device went online (with the values it just read) or offline;
   - battery changed;
-  - a setting changed on the device itself (a DPI button, for example);
-  - replies to requests.
+  - a setting changed on the device itself (a DPI button, for example).
+
+  A reply to a request is the method's return value. Driver tests hand a session a `Cx` with a fake
+  or replay transport, so they need no threads.
 - **Ids.**
   - Each device has an id made of its driver's name and a stable key that the driver chooses: a
     serial number where the device has one (Logitech), otherwise the USB vendor and product
@@ -91,7 +94,8 @@ to every brand, and they need one home:
   - It answers a request itself with a timeout error if the worker hasn't replied within 10 s.
     While a request is pending, the core's timer only runs until its deadline.
 - **Removal.**
-  - When an interface disappears, the core drops its worker's channel.
+  - When an interface disappears, the core tells its worker to stop and drops the worker's
+    channel. (The reader holds a sender to the same channel, so dropping alone wouldn't close it.)
   - The reader's `read()` fails on removal, so the reader thread ends.
   - The worker reports the devices behind the interface as gone before it exits.
 - **Idle cost.** With no traffic and no timers pending, every thread is blocked, so P4's 0 wake-ups
@@ -103,7 +107,9 @@ to every brand, and they need one home:
 timeout. Reports that don't match are queued for the session as notifications. There are three
 implementations:
 
-- **`hidapi`**: the two handles and the reader thread above.
+- **`hidapi`**: the two handles and the reader thread above. Its reads take input reports from
+  the worker's channel; a request that arrives while the session waits for a report is set aside
+  until the session returns.
 - **`fake`**: scripted exchanges for unit tests. Each step expects a report and sends replies, and
   an unexpected report fails the test.
 - **`replay`**: a recording of real traffic, one JSON object per line:
@@ -116,18 +122,26 @@ implementations:
   recording in order and delivers the incoming ones. Specs 2 and 3 turn their sessions with the
   reference hardware into replay tests.
 
-`famulusd --record <dir>` writes one recording per claimed interface (`<dir>/<interface id>.jsonl`).
+`famulusd --record <dir>` writes one recording per claimed interface (`<dir>/<interface id>.jsonl`,
+with each `:` of the id written as `-`, which Windows allows in file names).
 The first line of each recording is a header naming the interface and warning that recordings can
 contain serial numbers; `famulusd --help` gives the same warning (P6: nothing is shared unless the
 user chooses to share it).
 
 ### The device manager
 
+The device manager has two halves, so the core thread never waits on a device:
+
+- **on each worker, beside the session:** the devices' current values, write checks, and the
+  online sequence below, which can take several round trips to the device;
+- **on the core thread:** ids, routing requests to workers, the store, request timeouts, the
+  device list and events.
+
 - **Online state.**
   - A device is present while its interface exists. It is online only once its session says a
     real request succeeded.
   - Each time a device comes online, its session rebuilds that device's state from scratch: it
-    re-reads every readable setting and the battery. Then the core:
+    re-reads every readable setting and the battery. Then the device manager, on the worker:
     1. re-applies the device's stored `host` values, in the order the driver lists its settings,
        so a lock's owner (such as onboard profiles) comes before the settings it locks;
     2. emits `device.online`.
@@ -136,7 +150,7 @@ user chooses to share it).
     locked at the time. A failure is logged in one line, and the stored value is kept.
   - Battery is unknown (`null`), never 0%, while a device is offline or doesn't report it.
 - **Writes.**
-  - The core checks every value against the setting's spec before the driver sees it:
+  - The device manager checks every value against the setting's spec before the driver sees it:
     - the type for the kind;
     - choices, ranges and steps;
     - the keys of `multi_range` and `choice_map`;
@@ -144,12 +158,12 @@ user chooses to share it).
     - `#rrggbb` for colours, and null only when `allow_off` is set.
 
     This check is `SettingSpec::validate` in `crates/model`, and the CLI uses it too.
-  - The core refuses a write to a setting whose `locked_by` setting holds a value outside
+  - The device manager refuses a write to a setting whose `locked_by` setting holds a value outside
     `unlocked_values`.
   - Nothing is stored unless the device accepts the value. What happens to an accepted value
     depends on the setting's `persistence`:
 
-    | `persistence` | What the core does |
+    | `persistence` | What the device manager does |
     |---|---|
     | `host` | Stores it and re-applies it whenever the device comes online |
     | `flash` | Nothing more; the device keeps it |
@@ -291,8 +305,9 @@ user chooses to share it).
 
   Together they cover every setting kind except `text`, plus locks, write-only settings and all
   three persistences.
-- **Threads.** Each demo device runs its session on a worker thread of its own, as a claimed
-  interface would, but with no reader.
+- **Threads.** Each demo device is a pseudo-interface (vendor 0) that the `demo` driver claims, so
+  it takes the same path as a real interface: a worker thread of its own, but with no reader.
+  `interfaces.list` shows the three pseudo-interfaces, claimed by `demo`.
 - **State.** Without `FAMULUS_CONFIG_DIR`, demo state lives only in memory, so trying it leaves
   nothing behind. Every test that starts the daemon sets `FAMULUS_CONFIG_DIR` to a temporary
   directory.
