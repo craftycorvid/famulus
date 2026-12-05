@@ -42,7 +42,7 @@ fn the_info_plist_has_every_key() {
 	<key>CFBundleExecutable</key>
 	<string>famulus</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.craftycorvid.Famulus</string>
+	<string>boo.corvid.famulus</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
