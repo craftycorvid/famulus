@@ -225,6 +225,14 @@ pub struct Battery {
     pub voltage_mv: Option<u32>,
 }
 
+impl Battery {
+    /// A short description for lists: `73%`, `73% charging`, `100% full`,
+    /// or the state or voltage when there's no percentage.
+    pub fn summary(&self) -> String {
+        todo!("Battery::summary")
+    }
+}
+
 /// One HID interface of a supported device, as the daemon reports it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct HidInterface {

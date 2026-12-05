@@ -4,9 +4,9 @@
 use crate::endpoint::Endpoint;
 use crate::framing::LineReader;
 use crate::message::{Message, RpcError, parse_line};
-use crate::protocol::{Event, HelloParams, HelloResult, PROTOCOL, methods};
+use crate::protocol::{Call, Event, HelloParams, HelloResult, InterfaceStatus, PROTOCOL, methods};
 use crate::transport::{Connection, connect};
-use famulus_model::HidInterface;
+use famulus_model::{DeviceStatus, Snapshot};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::fmt;
@@ -95,9 +95,46 @@ impl Client {
         }
     }
 
-    pub fn devices(&mut self) -> Result<Vec<HidInterface>, ClientError> {
-        let result = self.call(methods::DEVICES_LIST, Value::Null)?;
-        serde_json::from_value(result).map_err(|e| ClientError::Protocol(e.to_string()))
+    /// Sends a typed request.
+    pub fn request(&mut self, call: &Call) -> Result<Value, ClientError> {
+        let _ = call;
+        todo!("Client::request")
+    }
+
+    pub fn devices(&mut self) -> Result<Vec<DeviceStatus>, ClientError> {
+        todo!("Client::devices")
+    }
+
+    pub fn snapshot(&mut self, device: &str) -> Result<Snapshot, ClientError> {
+        let _ = device;
+        todo!("Client::snapshot")
+    }
+
+    /// A fresh read from the device (a write-only setting's last-written value).
+    pub fn read(&mut self, device: &str, setting: &str) -> Result<Value, ClientError> {
+        let _ = (device, setting);
+        todo!("Client::read")
+    }
+
+    /// Writes a value; returns the value the device accepted.
+    pub fn write(
+        &mut self,
+        device: &str,
+        setting: &str,
+        value: Value,
+    ) -> Result<Value, ClientError> {
+        let _ = (device, setting, value);
+        todo!("Client::write")
+    }
+
+    /// The driver's report on a device, as JSON.
+    pub fn probe(&mut self, device: &str) -> Result<Value, ClientError> {
+        let _ = device;
+        todo!("Client::probe")
+    }
+
+    pub fn interfaces(&mut self) -> Result<Vec<InterfaceStatus>, ClientError> {
+        todo!("Client::interfaces")
     }
 
     /// Asks for events; read them with [`Client::next_event`].

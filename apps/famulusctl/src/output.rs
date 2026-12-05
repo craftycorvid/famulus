@@ -2,52 +2,18 @@
 //! How famulusctl prints things.
 
 use famulus_ipc::Event;
-use famulus_model::HidInterface;
+use famulus_model::DeviceStatus;
 
-fn usage(d: &HidInterface) -> String {
-    format!("{:04x}:{:04x}", d.usage_page, d.usage)
-}
-
-fn name(d: &HidInterface) -> String {
-    // Many products already start with their maker's name.
-    let name = if d.product.starts_with(&d.manufacturer) {
-        d.product.clone()
-    } else {
-        format!("{} {}", d.manufacturer, d.product)
-            .trim()
-            .to_owned()
-    };
-    if name.is_empty() {
-        "(unnamed)".into()
-    } else {
-        name
-    }
-}
-
-/// The `list` table: id, usage page:usage, and the device's name.
-pub fn table(devices: &[HidInterface]) -> String {
-    if devices.is_empty() {
-        return "No supported devices.\n".into();
-    }
-    let width = devices
-        .iter()
-        .map(|d| d.id.len())
-        .max()
-        .unwrap_or(0)
-        .max("ID".len());
-    let mut out = format!("{:width$}  {:9}  DEVICE\n", "ID", "USAGE");
-    for d in devices {
-        out += &format!("{:width$}  {}  {}\n", d.id, usage(d), name(d));
-    }
-    out
+/// The `list` table: id, kind, online state, battery and name.
+pub fn table(devices: &[DeviceStatus]) -> String {
+    let _ = devices;
+    todo!("output::table")
 }
 
 /// One `watch` line per event.
 pub fn event_line(event: &Event) -> String {
-    match event {
-        Event::DeviceAdded(d) => format!("added    {}  {}  {}", d.id, usage(d), name(d)),
-        Event::DeviceRemoved { id } => format!("removed  {id}"),
-    }
+    let _ = event;
+    todo!("output::event_line")
 }
 
 #[cfg(test)]

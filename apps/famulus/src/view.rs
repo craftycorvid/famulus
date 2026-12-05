@@ -2,7 +2,7 @@
 //! What the window shows, as plain data: tested without a display.
 
 use crate::session::Update;
-use famulus_model::HidInterface;
+use famulus_model::DeviceStatus;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct View {
@@ -10,7 +10,7 @@ pub struct View {
     pub connected: bool,
     /// Offer "Try again": only once an attempt has failed or the daemon has gone.
     pub can_retry: bool,
-    pub devices: Vec<HidInterface>,
+    pub devices: Vec<DeviceStatus>,
 }
 
 impl Default for View {
@@ -33,11 +33,20 @@ impl View {
                 self.can_retry = false;
             }
             Update::Devices(devices) => self.devices = devices,
-            Update::Added(device) => match self.devices.iter_mut().find(|d| d.id == device.id) {
-                Some(known) => *known = device,
-                None => self.devices.push(device),
-            },
-            Update::Removed(id) => self.devices.retain(|d| d.id != id),
+            Update::Added(device) => {
+                match self
+                    .devices
+                    .iter_mut()
+                    .find(|d| d.info.id == device.info.id)
+                {
+                    Some(known) => *known = device,
+                    None => self.devices.push(device),
+                }
+            }
+            Update::Removed(id) => self.devices.retain(|d| d.info.id != id),
+            Update::Online { .. } | Update::Battery { .. } => {
+                todo!("view: online state and battery")
+            }
             Update::Disconnected(reason) => {
                 *self = View {
                     status: reason,
@@ -55,25 +64,11 @@ impl View {
     }
 }
 
-/// A device's two lines in the list: its name, then its id and usage.
-pub fn row_text(d: &HidInterface) -> (String, String) {
-    // Many products already start with their maker's name.
-    let name = if d.product.starts_with(&d.manufacturer) {
-        d.product.clone()
-    } else {
-        format!("{} {}", d.manufacturer, d.product)
-            .trim()
-            .to_owned()
-    };
-    let name = if name.is_empty() {
-        "(unnamed)".into()
-    } else {
-        name
-    };
-    (
-        name,
-        format!("{} · usage {:04x}:{:04x}", d.id, d.usage_page, d.usage),
-    )
+/// A device's two lines in the list: its name, then whether it's online and
+/// its battery.
+pub fn row_text(d: &DeviceStatus) -> (String, String) {
+    let _ = d;
+    todo!("view::row_text")
 }
 
 #[cfg(test)]

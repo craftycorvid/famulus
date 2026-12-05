@@ -6,7 +6,10 @@
 //! `recv()`: no timers, no polling.
 
 use famulus_hid::Found;
-use famulus_ipc::{Call, Event, HelloResult, Message, PROTOCOL, RpcError, negotiate, parse_line};
+use famulus_ipc::{
+    Call, ClaimStatus, Event, HelloResult, InterfaceStatus, Message, PROTOCOL, RpcError, codes,
+    negotiate, parse_line,
+};
 use famulus_model::HidInterface;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -78,7 +81,7 @@ impl<S: Scanner> Core<S> {
         &self.devices
     }
 
-    /// Re-enumerates, opens what's new, closes what's gone, and tells subscribers.
+    /// Re-enumerates, opens what's new and closes what's gone.
     pub fn rescan(&mut self) {
         let found = match self.scanner.scan() {
             Ok(found) => found,
@@ -106,12 +109,6 @@ impl<S: Scanner> Core<S> {
             }
         }
         self.devices = new;
-        for id in removed {
-            self.broadcast(&Event::DeviceRemoved { id });
-        }
-        for device in added {
-            self.broadcast(&Event::DeviceAdded(device));
-        }
         if self.last_count != Some(self.devices.len()) {
             self.last_count = Some(self.devices.len());
             (self.on_count)(self.devices.len());
@@ -163,7 +160,22 @@ impl<S: Scanner> Core<S> {
                     protocol: PROTOCOL,
                 }))
             }
-            Call::DevicesList => Ok(json!(self.devices)),
+            // No driver claims anything yet, so there are no devices.
+            Call::DevicesList => Ok(json!([])),
+            Call::InterfacesList => Ok(json!(
+                self.devices
+                    .iter()
+                    .map(|interface| InterfaceStatus {
+                        interface: interface.clone(),
+                        status: ClaimStatus::Unclaimed,
+                        driver: None,
+                        error: None,
+                    })
+                    .collect::<Vec<_>>()
+            )),
+            Call::DeviceSnapshot(p) | Call::DeviceProbe(p) => Err(unknown_device(&p.device)),
+            Call::SettingRead(p) => Err(unknown_device(&p.device)),
+            Call::SettingWrite(p) => Err(unknown_device(&p.device)),
             Call::EventsSubscribe => {
                 if let Some(state) = self.clients.get_mut(&client) {
                     state.subscribed = true;
@@ -181,11 +193,16 @@ impl<S: Scanner> Core<S> {
         }
     }
 
+    #[allow(dead_code)] // device events return with the device manager
     fn broadcast(&mut self, event: &Event) {
         let line = event.to_message().to_line();
         self.clients
             .retain(|_, state| !state.subscribed || state.outbox.send(line.clone()).is_ok());
     }
+}
+
+fn unknown_device(id: &str) -> RpcError {
+    RpcError::new(codes::UNKNOWN_DEVICE, format!("no device {id:?}"))
 }
 
 /// Runs the core until [`CoreEvent::Quit`] or until every sender is gone.

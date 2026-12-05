@@ -4,7 +4,7 @@
 //! Runs on a background thread and blocks on the socket: no polling.
 
 use famulus_ipc::{Client, ClientError, Endpoint, Event};
-use famulus_model::HidInterface;
+use famulus_model::{Battery, DeviceStatus};
 use std::io::ErrorKind;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -13,9 +13,17 @@ pub enum Update {
         daemon: String,
         version: String,
     },
-    Devices(Vec<HidInterface>),
-    Added(HidInterface),
+    Devices(Vec<DeviceStatus>),
+    Added(DeviceStatus),
     Removed(String),
+    Online {
+        device: String,
+        online: bool,
+    },
+    Battery {
+        device: String,
+        battery: Option<Battery>,
+    },
     /// Always the last update of a session, with the reason.
     Disconnected(String),
 }
@@ -51,8 +59,10 @@ fn follow(endpoint: &Endpoint, sink: &mut dyn FnMut(Update)) -> String {
     }
     loop {
         match client.next_event() {
-            Ok(Event::DeviceAdded(device)) => sink(Update::Added(device)),
-            Ok(Event::DeviceRemoved { id }) => sink(Update::Removed(id)),
+            Ok(event) => {
+                let _ = event;
+                todo!("session: follow protocol 1 events")
+            }
             Err(e) => return lost(e),
         }
     }

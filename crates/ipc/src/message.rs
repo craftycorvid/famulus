@@ -13,12 +13,29 @@ pub mod codes {
     pub const INVALID_PARAMS: i64 = -32602;
     /// The client speaks a protocol version the daemon doesn't.
     pub const PROTOCOL_MISMATCH: i64 = -32001;
+    /// No device has that id.
+    pub const UNKNOWN_DEVICE: i64 = -32010;
+    /// The device has no setting with that id.
+    pub const UNKNOWN_SETTING: i64 = -32011;
+    /// The value isn't valid for the setting; `data` is the reason.
+    pub const INVALID_VALUE: i64 = -32012;
+    /// Another setting locks this one; `data` is `{"locked_by", "value"}`.
+    pub const LOCKED: i64 = -32013;
+    /// The device is present but offline (asleep, switched off, out of range).
+    pub const OFFLINE: i64 = -32014;
+    /// The device rejected the request or didn't answer; `data` is the driver's reason.
+    pub const DEVICE_ERROR: i64 = -32015;
+    /// The daemon's request timeout ran out before the device's worker replied.
+    pub const TIMEOUT: i64 = -32016;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RpcError {
     pub code: i64,
     pub message: String,
+    /// More about the error, for programs: see [`codes`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<Value>,
 }
 
 impl RpcError {
@@ -26,7 +43,13 @@ impl RpcError {
         Self {
             code,
             message: message.into(),
+            data: None,
         }
+    }
+
+    pub fn with_data(mut self, data: Value) -> Self {
+        self.data = Some(data);
+        self
     }
 }
 

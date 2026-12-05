@@ -132,7 +132,7 @@ fn the_first_scan_opens_every_supported_interface_and_updates_the_tray() {
 }
 
 #[test]
-fn hello_and_devices_list_answer() {
+fn hello_and_interfaces_list_answer() {
     let world = World::with(&["a", "b"]);
     let (mut core, _) = core(&world);
     core.rescan();
@@ -148,7 +148,13 @@ fn hello_and_devices_list_answer() {
     .unwrap();
     assert_eq!(hello["daemon"], json!("famulusd"));
     assert_eq!(hello["version"], json!(env!("CARGO_PKG_VERSION")));
-    let list = request(&mut core, 1, &outbox, 2, "devices.list", Value::Null).unwrap();
+    let list = request(&mut core, 1, &outbox, 2, "interfaces.list", Value::Null).unwrap();
+    assert!(
+        list.as_array()
+            .unwrap()
+            .iter()
+            .all(|i| i["status"] == "unclaimed")
+    );
     let ids: Vec<&str> = list
         .as_array()
         .unwrap()
@@ -159,12 +165,11 @@ fn hello_and_devices_list_answer() {
 }
 
 #[test]
-fn only_subscribers_hear_about_changes_and_handles_follow_devices() {
+fn interfaces_follow_rescans_without_device_events() {
     let world = World::with(&["a", "b"]);
     let (mut core, counts) = core(&world);
     core.rescan();
     let listener = connect(&mut core, 1);
-    let bystander = connect(&mut core, 2);
     assert_eq!(
         request(&mut core, 1, &listener, 1, "events.subscribe", Value::Null).unwrap(),
         json!(true)
@@ -173,14 +178,16 @@ fn only_subscribers_hear_about_changes_and_handles_follow_devices() {
     world.set(&["b", "c"]);
     core.rescan();
 
-    assert_eq!(
-        events(&listener),
-        [
-            Event::DeviceRemoved { id: "a".into() },
-            Event::DeviceAdded(found("c").info)
-        ]
-    );
-    assert!(bystander.try_recv().is_err());
+    // Protocol 1's events are about devices, and no driver claims these.
+    assert!(events(&listener).is_empty());
+    let list = request(&mut core, 1, &listener, 2, "interfaces.list", Value::Null).unwrap();
+    let ids: Vec<&str> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["b", "c"]);
     assert_eq!(world.open.load(Ordering::SeqCst), 2, "a closed, c opened");
     assert_eq!(
         *counts.lock().unwrap(),
@@ -239,6 +246,19 @@ fn protocol_errors_are_answered_and_the_connection_survives() {
     send(&mut core, 1, r#"{"jsonrpc":"2.0","method":"whatever"}"#);
     assert!(outbox.try_recv().is_err());
     assert!(request(&mut core, 1, &outbox, 7, "devices.list", Value::Null).is_ok());
+    assert_eq!(
+        request(
+            &mut core,
+            1,
+            &outbox,
+            8,
+            "device.snapshot",
+            json!({"device": "nope"})
+        )
+        .unwrap_err()
+        .0,
+        codes::UNKNOWN_DEVICE
+    );
 }
 
 #[test]

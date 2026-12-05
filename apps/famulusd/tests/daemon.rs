@@ -62,11 +62,12 @@ fn the_daemon_answers_list_and_subscribe() {
     let endpoint = private_endpoint();
     let _daemon = start(&endpoint);
     let mut client = connect(&endpoint);
-    let devices = client.devices().unwrap();
+    let interfaces = client.interfaces().unwrap();
     assert!(
-        devices.iter().all(|d| d.usage_page >= 0xff00),
-        "{devices:?}"
+        interfaces.iter().all(|i| i.interface.usage_page >= 0xff00),
+        "{interfaces:?}"
     );
+    client.devices().unwrap();
     client.subscribe().unwrap();
 }
 

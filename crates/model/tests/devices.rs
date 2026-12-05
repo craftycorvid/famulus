@@ -126,6 +126,33 @@ fn a_spec_without_persistence_reads_as_volatile() {
 }
 
 #[test]
+fn a_battery_summary_gives_level_and_state() {
+    let battery = |level, state, voltage_mv| Battery {
+        level,
+        state,
+        voltage_mv,
+    };
+    let cases = [
+        (battery(Some(73), BatteryState::Discharging, None), "73%"),
+        (battery(Some(73), BatteryState::Unknown, Some(3900)), "73%"),
+        (
+            battery(Some(40), BatteryState::Charging, None),
+            "40% charging",
+        ),
+        (battery(Some(100), BatteryState::Full, None), "100% full"),
+        (battery(None, BatteryState::Charging, None), "charging"),
+        (
+            battery(None, BatteryState::Discharging, Some(3900)),
+            "3900 mV",
+        ),
+        (battery(None, BatteryState::Unknown, None), "unknown"),
+    ];
+    for (battery, text) in cases {
+        assert_eq!(battery.summary(), text, "{battery:?}");
+    }
+}
+
+#[test]
 fn choice_label_finds_a_value_label() {
     let spec = SettingSpec::new("r", "Rate", Kind::Choice, Group::Performance)
         .choices(vec![famulus_model::Choice(json!(1000), "1000 Hz".into())]);

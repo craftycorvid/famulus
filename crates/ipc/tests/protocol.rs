@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Protocol v0 messages: JSON-RPC 2.0, one object per line.
+//! Protocol 1 messages: JSON-RPC 2.0, one object per line.
 
 use famulus_ipc::{
-    Call, Event, HelloParams, HelloResult, LineReader, Message, PROTOCOL, RpcError, codes,
-    negotiate, parse_line,
+    Call, ClaimStatus, DeviceParams, Event, HelloParams, HelloResult, InterfaceStatus, LineReader,
+    Message, PROTOCOL, RpcError, SettingParams, WriteParams, codes, negotiate, parse_line,
 };
-use famulus_model::HidInterface;
+use famulus_model::{
+    Battery, BatteryState, DeviceInfo, DeviceKind, DeviceStatus, HidInterface, SupportLevel,
+};
 use serde_json::{Value, json};
 use std::io::{self, Read};
 
@@ -19,6 +21,21 @@ fn iface() -> HidInterface {
         usage: 1,
         manufacturer: "Logitech".into(),
         product: "USB Receiver".into(),
+    }
+}
+
+fn mouse() -> DeviceStatus {
+    DeviceStatus {
+        info: DeviceInfo {
+            id: "logitech:0CBB4C34".into(),
+            name: "PRO X SUPERLIGHT".into(),
+            kind: DeviceKind::Mouse,
+            driver: "logitech".into(),
+            support: SupportLevel::Verified,
+            via: Some("logitech:receiver-1".into()),
+        },
+        online: false,
+        battery: None,
     }
 }
 
@@ -68,7 +85,7 @@ fn messages_survive_a_round_trip_through_a_line() {
         },
         Message::Notification {
             method: "device.removed".into(),
-            params: json!({"id": "x"}),
+            params: json!({"device": "x"}),
         },
         Message::Response {
             id: json!(1),
@@ -76,10 +93,12 @@ fn messages_survive_a_round_trip_through_a_line() {
         },
         Message::Response {
             id: json!(2),
-            result: Err(RpcError {
-                code: codes::METHOD_NOT_FOUND,
-                message: "nope".into(),
-            }),
+            result: Err(RpcError::new(codes::METHOD_NOT_FOUND, "nope")),
+        },
+        Message::Response {
+            id: json!(3),
+            result: Err(RpcError::new(codes::LOCKED, "locked")
+                .with_data(json!({"locked_by": "onboard_profiles", "value": 1}))),
         },
     ];
     for msg in messages {
@@ -108,27 +127,149 @@ fn bad_params_are_invalid_params() {
     assert_eq!(err.code, codes::INVALID_PARAMS);
 }
 
-#[test]
-fn known_methods_parse() {
-    assert_eq!(
-        Call::parse(
+/// Every protocol 1 request, with its params as they go over the wire.
+fn every_call() -> Vec<(Call, &'static str, Value)> {
+    let device = || "demo:mouse".to_string();
+    vec![
+        (
+            Call::Hello(HelloParams {
+                client: "famulusctl".into(),
+                protocol: PROTOCOL,
+            }),
             "hello",
-            json!({"client": "famulusctl", "protocol": PROTOCOL})
-        )
-        .unwrap(),
-        Call::Hello(HelloParams {
-            client: "famulusctl".into(),
-            protocol: PROTOCOL
-        })
-    );
-    assert_eq!(
-        Call::parse("devices.list", Value::Null).unwrap(),
-        Call::DevicesList
-    );
+            json!({"client": "famulusctl", "protocol": PROTOCOL}),
+        ),
+        (Call::DevicesList, "devices.list", Value::Null),
+        (
+            Call::DeviceSnapshot(DeviceParams { device: device() }),
+            "device.snapshot",
+            json!({"device": "demo:mouse"}),
+        ),
+        (
+            Call::SettingRead(SettingParams {
+                device: device(),
+                setting: "report_rate".into(),
+            }),
+            "setting.read",
+            json!({"device": "demo:mouse", "setting": "report_rate"}),
+        ),
+        (
+            Call::SettingWrite(WriteParams {
+                device: device(),
+                setting: "dpi_extended".into(),
+                value: json!([["X", 800], ["Y", 800]]),
+            }),
+            "setting.write",
+            json!({"device": "demo:mouse", "setting": "dpi_extended",
+                   "value": [["X", 800], ["Y", 800]]}),
+        ),
+        (
+            Call::DeviceProbe(DeviceParams { device: device() }),
+            "device.probe",
+            json!({"device": "demo:mouse"}),
+        ),
+        (Call::InterfacesList, "interfaces.list", Value::Null),
+        (Call::EventsSubscribe, "events.subscribe", Value::Null),
+    ]
+}
+
+#[test]
+fn every_request_parses_from_its_method_and_params() {
+    for (call, method, params) in every_call() {
+        assert_eq!(Call::parse(method, params).unwrap(), call, "{method}");
+    }
+    // Methods without params accept an empty object too.
     assert_eq!(
         Call::parse("events.subscribe", json!({})).unwrap(),
         Call::EventsSubscribe
     );
+}
+
+#[test]
+fn every_request_round_trips_through_to_request() {
+    for (call, method, params) in every_call() {
+        let (sent_method, sent_params) = call.to_request();
+        assert_eq!((sent_method, &sent_params), (method, &params), "{method}");
+        assert_eq!(Call::parse(sent_method, sent_params).unwrap(), call);
+    }
+}
+
+#[test]
+fn an_action_write_may_leave_the_value_out() {
+    assert_eq!(
+        Call::parse(
+            "setting.write",
+            json!({"device": "demo:rival", "setting": "rainbow"})
+        )
+        .unwrap(),
+        Call::SettingWrite(WriteParams {
+            device: "demo:rival".into(),
+            setting: "rainbow".into(),
+            value: Value::Null,
+        })
+    );
+}
+
+#[test]
+fn requests_missing_their_params_are_invalid_params() {
+    for method in [
+        "device.snapshot",
+        "setting.read",
+        "setting.write",
+        "device.probe",
+    ] {
+        let err = Call::parse(method, Value::Null).unwrap_err();
+        assert_eq!(err.code, codes::INVALID_PARAMS, "{method}");
+        assert!(err.message.contains(method), "{method}: {}", err.message);
+    }
+    let err = Call::parse("setting.read", json!({"device": "demo:mouse"})).unwrap_err();
+    assert_eq!(err.code, codes::INVALID_PARAMS);
+}
+
+#[test]
+fn a_protocol_0_client_gets_protocol_mismatch() {
+    assert_eq!(PROTOCOL, 1);
+    let err = negotiate(&HelloParams {
+        client: "m0".into(),
+        protocol: 0,
+    })
+    .unwrap_err();
+    assert_eq!(err.code, codes::PROTOCOL_MISMATCH);
+    assert_eq!(err.code, -32001);
+    assert!(err.message.contains("protocol 0"), "{}", err.message);
+}
+
+#[test]
+fn every_error_code_has_its_number() {
+    let all = [
+        (codes::UNKNOWN_DEVICE, -32010),
+        (codes::UNKNOWN_SETTING, -32011),
+        (codes::INVALID_VALUE, -32012),
+        (codes::LOCKED, -32013),
+        (codes::OFFLINE, -32014),
+        (codes::DEVICE_ERROR, -32015),
+        (codes::TIMEOUT, -32016),
+    ];
+    for (code, number) in all {
+        assert_eq!(code, number);
+        let err = RpcError::new(code, "x");
+        let response = Message::Response {
+            id: json!(1),
+            result: Err(err.clone()),
+        };
+        assert_eq!(parse_line(response.to_line().trim_end()).unwrap(), response);
+    }
+}
+
+#[test]
+fn error_data_is_carried_and_left_out_when_absent() {
+    let plain = serde_json::to_value(RpcError::new(codes::OFFLINE, "offline")).unwrap();
+    assert_eq!(plain, json!({"code": -32014, "message": "offline"}));
+    let invalid = RpcError::new(codes::INVALID_VALUE, "invalid value")
+        .with_data(json!("33 isn't on a step of 5 from 0"));
+    let value = serde_json::to_value(&invalid).unwrap();
+    assert_eq!(value["data"], json!("33 isn't on a step of 5 from 0"));
+    assert_eq!(serde_json::from_value::<RpcError>(value).unwrap(), invalid);
 }
 
 #[test]
@@ -157,20 +298,152 @@ fn hello_negotiates_the_protocol_version() {
     );
 }
 
+/// Every protocol 1 event, with its method and params.
+fn every_event() -> Vec<(Event, &'static str, Value)> {
+    let battery = Battery {
+        level: Some(73),
+        state: BatteryState::Discharging,
+        voltage_mv: None,
+    };
+    vec![
+        (
+            Event::DeviceAdded(mouse()),
+            "device.added",
+            serde_json::to_value(mouse()).unwrap(),
+        ),
+        (
+            Event::DeviceRemoved {
+                device: "demo:mouse".into(),
+            },
+            "device.removed",
+            json!({"device": "demo:mouse"}),
+        ),
+        (
+            Event::DeviceOnline {
+                device: "demo:mouse".into(),
+                online: true,
+            },
+            "device.online",
+            json!({"device": "demo:mouse", "online": true}),
+        ),
+        (
+            Event::BatteryChanged {
+                device: "demo:mouse".into(),
+                battery: Some(battery),
+            },
+            "battery.changed",
+            json!({"device": "demo:mouse",
+                   "battery": {"level": 73, "state": "discharging", "voltage_mv": null}}),
+        ),
+        (
+            Event::BatteryChanged {
+                device: "demo:mouse".into(),
+                battery: None,
+            },
+            "battery.changed",
+            json!({"device": "demo:mouse", "battery": null}),
+        ),
+        (
+            Event::SettingChanged {
+                device: "demo:mouse".into(),
+                setting: "report_rate".into(),
+                value: json!(500),
+            },
+            "setting.changed",
+            json!({"device": "demo:mouse", "setting": "report_rate", "value": 500}),
+        ),
+    ]
+}
+
 #[test]
-fn events_round_trip_as_notifications() {
-    for event in [
-        Event::DeviceAdded(iface()),
-        Event::DeviceRemoved {
-            id: "046d:c54d:2".into(),
+fn every_event_has_its_method_and_params_and_round_trips() {
+    for (event, method, params) in every_event() {
+        let message = event.to_message();
+        assert_eq!(
+            message,
+            Message::Notification {
+                method: method.into(),
+                params: params.clone()
+            },
+            "{method}"
+        );
+        let parsed = parse_line(message.to_line().trim_end()).unwrap();
+        assert_eq!(Event::from_message(&parsed), Some(event), "{method}");
+    }
+}
+
+#[test]
+fn device_added_carries_the_same_item_as_devices_list() {
+    let Message::Notification { params, .. } = Event::DeviceAdded(mouse()).to_message() else {
+        panic!("expected a notification");
+    };
+    assert_eq!(params["id"], json!("logitech:0CBB4C34"));
+    assert_eq!(params["via"], json!("logitech:receiver-1"));
+    assert_eq!(params["online"], json!(false));
+}
+
+#[test]
+fn unknown_and_malformed_notifications_are_not_events() {
+    for message in [
+        Message::Notification {
+            method: "device.exploded".into(),
+            params: json!({"device": "x"}),
+        },
+        Message::Notification {
+            method: "device.online".into(),
+            params: json!({"device": "x"}),
+        },
+        Message::Response {
+            id: json!(1),
+            result: Ok(Value::Null),
         },
     ] {
-        let msg = parse_line(event.to_message().to_line().trim_end()).unwrap();
-        assert_eq!(Event::from_message(&msg), Some(event));
+        assert_eq!(Event::from_message(&message), None, "{message:?}");
     }
+}
+
+#[test]
+fn events_name_their_device() {
+    for (event, _, _) in every_event() {
+        let expected = if matches!(event, Event::DeviceAdded(_)) {
+            "logitech:0CBB4C34"
+        } else {
+            "demo:mouse"
+        };
+        assert_eq!(event.device(), expected);
+    }
+}
+
+#[test]
+fn interfaces_list_items_add_their_claim_to_the_interface() {
+    let items = [
+        InterfaceStatus {
+            interface: iface(),
+            status: ClaimStatus::Unclaimed,
+            driver: None,
+            error: None,
+        },
+        InterfaceStatus {
+            interface: iface(),
+            status: ClaimStatus::Failed,
+            driver: Some("logitech".into()),
+            error: Some("permission denied".into()),
+        },
+    ];
+    let value = serde_json::to_value(&items).unwrap();
+    assert_eq!(value[0]["id"], json!("046d:c54d:2"));
+    assert_eq!(value[0]["usage_page"], json!(0xff00));
+    assert_eq!(value[0]["status"], json!("unclaimed"));
+    assert_eq!(value[1]["status"], json!("failed"));
+    assert_eq!(value[1]["driver"], json!("logitech"));
+    assert_eq!(value[1]["error"], json!("permission denied"));
     assert_eq!(
-        Event::DeviceAdded(iface()).to_message().method(),
-        Some("device.added")
+        serde_json::from_value::<Vec<InterfaceStatus>>(value).unwrap(),
+        items
+    );
+    assert_eq!(
+        serde_json::to_value(ClaimStatus::Claimed).unwrap(),
+        json!("claimed")
     );
 }
 

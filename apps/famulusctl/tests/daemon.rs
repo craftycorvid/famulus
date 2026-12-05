@@ -78,7 +78,7 @@ fn status_shows_the_daemon() {
     let (_daemon, out) = start(&endpoint);
     assert_eq!(out.status.code(), Some(0), "{out:?}");
     let stdout = String::from_utf8_lossy(&out.stdout);
-    let expected = concat!("famulusd ", env!("CARGO_PKG_VERSION"), " (protocol 0)");
+    let expected = concat!("famulusd ", env!("CARGO_PKG_VERSION"), " (protocol 1)");
     assert!(stdout.starts_with(expected), "{stdout:?}");
     assert!(stdout.contains(&endpoint), "names the endpoint: {stdout:?}");
 }
@@ -92,7 +92,7 @@ fn list_prints_a_table_or_says_there_is_nothing() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     // CI machines have no Logitech or SteelSeries devices; a developer's machine may.
     assert!(
-        stdout == "No supported devices.\n" || stdout.starts_with("ID "),
+        stdout == "No devices.\n" || stdout.starts_with("ID "),
         "{stdout:?}"
     );
 }
