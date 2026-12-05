@@ -21,6 +21,7 @@ pub enum WorkerMsg {
         op: Op,
     },
     /// A value accepted through another of the device's connections.
+    #[allow(dead_code)] // until the core merges connections (the next step)
     Stored {
         device: String,
         setting: String,
@@ -84,6 +85,8 @@ impl Link for CoreLink {
 pub fn run(mut port: Port<WorkerMsg>, session: Box<dyn Session>, mut link: CoreLink) {
     let mut runtime = Runtime::new(session);
     runtime.start(&mut port, &mut link);
+    // Held until the session has stopped, for a core that waits on it.
+    let mut done = None;
     loop {
         match port.next(runtime.next_timer()) {
             Next::Request(WorkerMsg::Request {
@@ -93,11 +96,20 @@ pub fn run(mut port: Port<WorkerMsg>, session: Box<dyn Session>, mut link: CoreL
             }) => runtime.request(&mut port, &mut link, request, &device, op),
             Next::Report(report) => runtime.report(&mut port, &mut link, &report),
             Next::Timeout => runtime.timer(&mut port, &mut link),
-            Next::Request(WorkerMsg::Stored { .. }) => todo!("values stored elsewhere"),
-            Next::Request(WorkerMsg::Stop { .. }) | Next::Closed => break,
+            Next::Request(WorkerMsg::Stored {
+                device,
+                setting,
+                value,
+            }) => runtime.stored(&device, &setting, value),
+            Next::Request(WorkerMsg::Stop { done: d }) => {
+                done = d;
+                break;
+            }
+            Next::Closed => break,
         }
     }
     runtime.stop(&mut port, &mut link);
+    drop(done);
 }
 
 /// Starts a worker thread for `interface`.

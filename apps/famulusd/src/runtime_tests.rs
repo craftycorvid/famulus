@@ -938,7 +938,7 @@ fn a_value_stored_elsewhere_shows_as_last_written() {
 #[test]
 fn a_host_value_stored_elsewhere_is_reapplied_next_time() {
     let mut rig = Rig::online(usual_device(), json!({}));
-    rig.runtime.stored(ID, "rate", json!(250));
+    rig.runtime.stored(ID, "rate", json!(125));
     assert_eq!(
         rig.snapshot().values["rate"],
         json!(1000),
@@ -946,7 +946,7 @@ fn a_host_value_stored_elsewhere_is_reapplied_next_time() {
     );
     rig.say(b"offline");
     rig.say(b"online");
-    assert_eq!(rig.writes(), [("rate".to_string(), json!(250))]);
+    assert_eq!(rig.writes(), [("rate".to_string(), json!(125))]);
 }
 
 #[test]
