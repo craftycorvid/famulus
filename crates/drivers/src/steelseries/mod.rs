@@ -33,6 +33,11 @@ pub const WAIT: Duration = Duration::from_millis(200);
 pub const POLL: Duration = Duration::from_secs(60);
 /// How long after the last accepted write the save goes out.
 pub const SAVE_AFTER: Duration = Duration::from_secs(2);
+/// How often a command the dongle answered busy (`40 ff`) is sent again.
+pub const BUSY_RETRY: Duration = Duration::from_millis(100);
+/// How long a command is resent to a busy dongle. The Aerox 9's is busy for
+/// about 1.3 s after a polling-rate change.
+pub const BUSY_FOR: Duration = Duration::from_secs(2);
 
 pub struct SteelSeries;
 

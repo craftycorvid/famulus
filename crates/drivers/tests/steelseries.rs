@@ -4,7 +4,9 @@
 
 use famulus_devicedb::{Connection, families};
 use famulus_drivers::clock::Clock;
-use famulus_drivers::steelseries::{POLL, SAVE_AFTER, SPACING, STEELSERIES, WAIT, codec};
+use famulus_drivers::steelseries::{
+    BUSY_FOR, BUSY_RETRY, POLL, SAVE_AFTER, SPACING, STEELSERIES, WAIT, codec,
+};
 use famulus_drivers::{Cx, DeviceDesc, Driver, DriverError, Session, SessionEvent};
 use famulus_hid::testing::FakeTransport;
 use famulus_hid::{ReportType, Transport, TransportError};
@@ -38,6 +40,9 @@ const WIRED_RATE: &[u8] = &[0x00, 0x2B, 0x00];
 const DONGLE_RATE: &[u8] = &[0x00, 0x6B, 0x00];
 /// rivalcfg's battery_v1: bit 7 is charging, the rest (level / 5) + 1.
 const SEVENTY: &[u8] = &[0xD2, 0x0F];
+/// The dongle's answer to every command while it's busy: on the Aerox 9,
+/// for about 1.3 s after a polling-rate change (measured at step 13).
+const BUSY: &[u8] = &[0x40, 0xFF, 0x01];
 
 fn interface((product, number): At) -> HidInterface {
     HidInterface {
@@ -538,6 +543,108 @@ fn a_write_with_no_readback_is_rejected_and_the_mouse_read_again() {
         Err(DriverError::Rejected(_))
     ));
     assert_eq!(rig.done(), []);
+}
+
+// The dongle's answers
+
+/// How many times a command goes out while the dongle stays busy.
+fn tries() -> usize {
+    (BUSY_FOR.as_millis() / BUSY_RETRY.as_millis()) as usize + 1
+}
+
+/// Scripts `out` answered busy `times` times, then with `answer`.
+fn busy_then(rig: &mut Rig, out: &[u8], times: usize, answer: &[&[u8]]) {
+    for _ in 0..times {
+        rig.expect(out, &[BUSY]);
+    }
+    rig.expect(out, answer);
+}
+
+#[test]
+fn a_late_answer_to_another_command_is_skipped() {
+    let mut rig = Rig::started(AEROX9_DONGLE, &[(DONGLE_BATTERY, &[SEVENTY])]);
+    // The last save's answer, come late, then the write's own.
+    rig.expect(DONGLE_RATE, &[&[0x51, 0x00, 0x01], &[0x6B, 0x00, 0x01]]);
+    assert_eq!(rig.write("polling_rate", json!(1000)), Ok(json!(1000)));
+    assert_eq!(rig.io.sent.len(), 1, "sent once");
+
+    // A battery read skips a late answer too.
+    rig.expect(DONGLE_SAVE, &[&[0x51, 0x00, 0x01]]);
+    rig.expect(DONGLE_BATTERY, &[&[0x6B, 0x00, 0x01], &[0xD2, 0x0B]]);
+    rig.clock.advance(POLL);
+    assert_eq!(
+        rig.timer(),
+        [battery(AEROX9, Some(50), BatteryState::Discharging)]
+    );
+}
+
+#[test]
+fn a_busy_write_is_resent_every_100_ms_until_the_dongle_takes_it() {
+    let mut rig = Rig::started(AEROX9_DONGLE, &[(DONGLE_BATTERY, &[SEVENTY])]);
+    busy_then(&mut rig, DONGLE_RATE, 12, &[&[0x6B, 0x00, 0x01]]);
+    assert_eq!(rig.write("polling_rate", json!(1000)), Ok(json!(1000)));
+    assert_eq!(rig.gaps(), vec![BUSY_RETRY; 12]);
+    let taken = rig.io.sent.last().unwrap().0;
+    assert_eq!(
+        rig.session.next_timer(),
+        Some(taken + SAVE_AFTER),
+        "saved 2 s after the dongle took it"
+    );
+    assert_eq!(rig.done(), []);
+}
+
+#[test]
+fn a_write_still_busy_after_2_seconds_is_refused_and_not_saved() {
+    let mut rig = Rig::started(AEROX9_DONGLE, &[(DONGLE_BATTERY, &[SEVENTY])]);
+    let poll = rig.session.next_timer().unwrap();
+    for _ in 0..tries() {
+        rig.expect(DONGLE_RATE, &[BUSY]);
+    }
+    match rig.write("polling_rate", json!(1000)) {
+        Err(DriverError::Rejected(why)) => assert!(why.contains("busy"), "{why}"),
+        other => panic!("refused as busy, not {other:?}"),
+    }
+    let sent = &rig.io.sent;
+    assert_eq!(sent.last().unwrap().0 - sent[0].0, BUSY_FOR);
+    assert_eq!(rig.session.next_timer(), Some(poll), "no save");
+    assert_eq!(rig.done(), [], "still online: the dongle answered");
+}
+
+#[test]
+fn a_busy_battery_read_changes_nothing() {
+    let mut rig = Rig::started(AEROX9_DONGLE, &[(DONGLE_BATTERY, &[SEVENTY])]);
+    for _ in 0..tries() {
+        rig.expect(DONGLE_BATTERY, &[BUSY]);
+    }
+    assert_eq!(rig.run_timer(), [], "still online, at 70%");
+    assert_eq!(
+        rig.session.next_timer(),
+        Some(rig.clock.now() + POLL),
+        "the usual poll"
+    );
+    rig.expect(DONGLE_BATTERY, &[SEVENTY]);
+    assert_eq!(rig.run_timer(), [], "nothing new to show");
+}
+
+#[test]
+fn a_busy_save_is_resent() {
+    let mut rig = Rig::started(AEROX9_DONGLE, &[(DONGLE_BATTERY, &[SEVENTY])]);
+    rig.expect(DONGLE_RATE, &[&[0x6B, 0x00, 0x01]]);
+    rig.write("polling_rate", json!(1000)).unwrap();
+    rig.io.waits.clear();
+    busy_then(&mut rig, DONGLE_SAVE, 3, &[&[0x51, 0x00, 0x01]]);
+    assert_eq!(rig.run_timer(), []);
+    assert_eq!(rig.io.sent.len(), 5, "the write, then the save four times");
+    assert_eq!(rig.io.waits, [WAIT; 4], "each waited for its answer");
+}
+
+#[test]
+fn only_a_connection_with_a_readback_has_a_busy_answer() {
+    // Over the cable, 40 ff is just a battery answer with no level in it.
+    let mut rig = Rig::new(AEROX9_WIRED);
+    rig.expect(WIRED_BATTERY, &[BUSY]);
+    let events = rig.start();
+    assert_eq!(events[1..], [], "offline, read once");
 }
 
 #[test]
