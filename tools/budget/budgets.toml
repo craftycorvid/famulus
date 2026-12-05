@@ -1,0 +1,20 @@
+# Budgets for an idle famulusd, checked by famulus-budget (CI's `budget` job).
+# Memory is in KiB at the end of the window; CPU and wake-ups are totals over
+# the 10 s idle window. The measured basis is in docs/DESIGN.md (P4).
+# Placeholder values until the first measurements.
+
+[linux]
+resident_kib = 65536
+private_kib = 65536
+idle_cpu_ms = 1000
+idle_wakeups = 1000
+
+[macos]
+resident_kib = 65536
+private_kib = 65536
+idle_cpu_ms = 1000
+
+[windows]
+resident_kib = 65536
+private_kib = 65536
+idle_cpu_ms = 1000
