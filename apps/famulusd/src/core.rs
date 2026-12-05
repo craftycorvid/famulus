@@ -17,8 +17,8 @@ use famulus_ipc::{
     Call, ClaimStatus, Event, HelloResult, InterfaceStatus, Message, PROTOCOL, RpcError, codes,
     negotiate, parse_line,
 };
-use famulus_model::{DeviceInfo, DeviceStatus, HidInterface};
-use serde_json::{Value, json};
+use famulus_model::{Battery, Connection, DeviceInfo, DeviceStatus, HidInterface};
+use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
@@ -30,7 +30,15 @@ pub const DEBOUNCE: Duration = Duration::from_millis(250);
 /// How long a device's worker gets to answer before the core answers -32016.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// How long Quit waits for workers to stop, so each session can send what
+/// it still owes its device (a SteelSeries flash save).
+pub const QUIT_WAIT: Duration = Duration::from_secs(1);
+
 pub type ClientId = u64;
+
+/// Values for a device seen for the first time, from another program's
+/// settings (rivalcfg's): given the driver's name and the device.
+pub type Importer = Box<dyn Fn(&'static str, &DeviceDesc) -> Map<String, Value> + Send>;
 
 pub enum CoreEvent {
     /// Some HID device may have arrived or left.
@@ -83,12 +91,52 @@ struct ClientState {
     subscribed: bool,
 }
 
+/// A device as the core lists it, and the connections it's reached through.
 struct DeviceEntry {
+    /// What clients are told: the shown connection's online state and battery.
     status: DeviceStatus,
-    /// The worker that reports on it.
+    driver: &'static str,
+    /// The driver's key for it.
+    key: String,
+    /// Its connections: one, or a wired and a 2.4 GHz one.
+    routes: Vec<Route>,
+}
+
+impl DeviceEntry {
+    /// The connection the device shows and requests go to: the wired one while
+    /// it's online, otherwise the 2.4 GHz one, otherwise the only one.
+    fn active(&self) -> Option<&Route> {
+        let online = |c| self.routes.iter().find(|r| r.online && r.connection == c);
+        online(Some(Connection::Wired))
+            .or_else(|| self.routes.iter().find(|r| r.online))
+            .or_else(|| {
+                self.routes
+                    .iter()
+                    .find(|r| r.connection == Some(Connection::Wireless))
+            })
+            .or_else(|| self.routes.first())
+    }
+
+    /// Whether another connection of the same device can join it.
+    fn takes(&self, driver: &str, desc: &DeviceDesc) -> bool {
+        self.driver == driver
+            && self.key == desc.key
+            && desc.connection.is_some()
+            && self
+                .routes
+                .iter()
+                .all(|r| r.connection.is_some() && r.connection != desc.connection)
+    }
+}
+
+/// One of a device's connections, and its worker.
+struct Route {
     worker: u64,
     interface: String,
     key: String,
+    connection: Option<Connection>,
+    online: bool,
+    battery: Option<Battery>,
 }
 
 /// A running worker.
@@ -122,6 +170,7 @@ pub struct Core<B: Backend> {
     /// Told the device count whenever it changes (the tray).
     on_count: Box<dyn Fn(usize) + Send>,
     last_count: Option<usize>,
+    importer: Importer,
 }
 
 impl<B: Backend> Core<B> {
@@ -131,6 +180,7 @@ impl<B: Backend> Core<B> {
         store: Store,
         me: Sender<CoreEvent>,
         on_count: Box<dyn Fn(usize) + Send>,
+        importer: Importer,
     ) -> Self {
         Self {
             backend,
@@ -147,6 +197,7 @@ impl<B: Backend> Core<B> {
             clients: HashMap::new(),
             on_count,
             last_count: None,
+            importer,
         }
     }
 
@@ -239,15 +290,53 @@ impl<B: Backend> Core<B> {
         // The worker reports its devices gone too, but it may be stuck in a
         // request to a device that has just left, and the device list can't
         // wait for that. What it says later is ignored: it names a stopped worker.
-        let _ = worker.inbox.send(Inbound::Request(WorkerMsg::Stop));
+        let _ = worker
+            .inbox
+            .send(Inbound::Request(WorkerMsg::Stop { done: None }));
         let gone: Vec<String> = self
             .devices
             .iter()
-            .filter(|d| d.worker == worker.serial)
+            .filter(|d| d.routes.iter().any(|r| r.worker == worker.serial))
             .map(|d| d.status.info.id.clone())
             .collect();
         for device in gone {
             self.on_event(worker.serial, Event::DeviceRemoved { device });
+        }
+    }
+
+    /// Keeps a value a worker accepted, and tells the device's other
+    /// connections, so each shows it as last written.
+    fn stored(&mut self, from: u64, device: String, name: &str, setting: String, value: Value) {
+        self.store
+            .set(&device, name, &setting, value.clone(), Instant::now());
+        let Some(entry) = self.devices.iter().find(|d| d.status.info.id == device) else {
+            return;
+        };
+        for route in entry.routes.iter().filter(|r| r.worker != from) {
+            if let Some(worker) = self.workers.get(&route.interface) {
+                let _ = worker.inbox.send(Inbound::Request(WorkerMsg::Stored {
+                    device: device.clone(),
+                    setting: setting.clone(),
+                    value: value.clone(),
+                }));
+            }
+        }
+    }
+
+    /// Stops every worker and waits, at most [`QUIT_WAIT`], for their
+    /// sessions to finish: what a session still owes its device goes out.
+    fn stop_all(&mut self) {
+        let (done, finished) = std::sync::mpsc::channel::<()>();
+        for (_, worker) in self.workers.drain() {
+            let _ = worker.inbox.send(Inbound::Request(WorkerMsg::Stop {
+                done: Some(done.clone()),
+            }));
+        }
+        drop(done);
+        // Nothing is ever sent: the channel closes when the last worker drops
+        // its sender, once its session has stopped.
+        if let Err(RecvTimeoutError::Timeout) = finished.recv_timeout(QUIT_WAIT) {
+            eprintln!("famulusd: a device didn't finish stopping in time");
         }
     }
 
@@ -279,6 +368,7 @@ impl<B: Backend> Core<B> {
                 self.pending.retain(|_, p| p.client != client);
             }
             CoreEvent::Quit => {
+                self.stop_all();
                 self.flush();
                 return false;
             }
@@ -306,9 +396,7 @@ impl<B: Backend> Core<B> {
                     name,
                     setting,
                     value,
-                } => self
-                    .store
-                    .set(&device, &name, &setting, value, Instant::now()),
+                } => self.stored(worker, device, &name, setting, value),
             },
         }
         true
@@ -331,6 +419,23 @@ impl<B: Backend> Core<B> {
         else {
             return; // a worker that has been stopped
         };
+        let route = Route {
+            worker,
+            interface,
+            key: desc.key.clone(),
+            connection: desc.connection,
+            online: false,
+            battery: None,
+        };
+        // Another connection of a device that's already here.
+        if let Some(entry) = self.devices.iter_mut().find(|d| d.takes(driver, &desc)) {
+            let info = entry.status.info.clone();
+            let stored = self.store.values(&info.id);
+            if reply.send(Assigned { info, stored }).is_ok() {
+                entry.routes.push(route);
+            }
+            return;
+        }
         let base = format!("{driver}:{}", desc.key);
         let taken = |id: &str| self.devices.iter().any(|d| d.status.info.id == id);
         let id = std::iter::once(base.clone())
@@ -340,7 +445,7 @@ impl<B: Backend> Core<B> {
         let via = desc.via.as_ref().and_then(|key| {
             self.devices
                 .iter()
-                .find(|d| d.worker == worker && &d.key == key)
+                .find(|d| d.routes.iter().any(|r| r.worker == worker && &r.key == key))
                 .map(|d| d.status.info.id.clone())
         });
         let info = DeviceInfo {
@@ -351,6 +456,14 @@ impl<B: Backend> Core<B> {
             support: desc.support,
             via,
         };
+        if !self.store.has(&id) {
+            let now = Instant::now();
+            let imported = (self.importer)(driver, &desc);
+            self.store.touch(&id, &desc.name, now);
+            for (setting, value) in imported {
+                self.store.set(&id, &desc.name, &setting, value, now);
+            }
+        }
         let stored = self.store.values(&id);
         if reply
             .send(Assigned {
@@ -374,9 +487,9 @@ impl<B: Backend> Core<B> {
             at,
             DeviceEntry {
                 status: status.clone(),
-                worker,
-                interface,
+                driver,
                 key: desc.key,
+                routes: vec![route],
             },
         );
         self.broadcast(&Event::DeviceAdded(status));
@@ -385,30 +498,70 @@ impl<B: Backend> Core<B> {
 
     /// Keeps the device list in step with what workers report, and passes it on.
     fn on_event(&mut self, worker: u64, event: Event) {
-        let entry = self
-            .devices
-            .iter_mut()
-            .find(|d| d.status.info.id == event.device() && d.worker == worker);
-        match (&event, entry) {
-            (Event::DeviceRemoved { device }, Some(_)) => {
-                self.devices.retain(|d| &d.status.info.id != device);
-                self.count();
-            }
-            (Event::DeviceOnline { online, .. }, Some(entry)) => {
-                entry.status.online = *online;
-                if !online {
-                    entry.status.battery = None;
-                }
-            }
-            (Event::BatteryChanged { battery, .. }, Some(entry)) => {
-                entry.status.battery = battery.clone();
-            }
-            (Event::SettingChanged { .. } | Event::DeviceAdded(_), Some(_)) => {}
+        let Some(i) = self.devices.iter().position(|d| {
+            d.status.info.id == event.device() && d.routes.iter().any(|r| r.worker == worker)
+        }) else {
             // A device we never heard of, already removed, or reported on by a
             // worker that has been stopped.
-            (_, None) => return,
+            return;
+        };
+        let entry = &mut self.devices[i];
+        let Some(route) = entry.routes.iter_mut().find(|r| r.worker == worker) else {
+            return;
+        };
+        match &event {
+            Event::DeviceRemoved { .. } => {
+                entry.routes.retain(|r| r.worker != worker);
+                if entry.routes.is_empty() {
+                    self.devices.remove(i);
+                    self.broadcast(&event);
+                    self.count();
+                    return;
+                }
+            }
+            Event::DeviceOnline { online, .. } => {
+                route.online = *online;
+                if !online {
+                    route.battery = None;
+                }
+            }
+            Event::BatteryChanged { battery, .. } => route.battery = battery.clone(),
+            Event::SettingChanged { .. } => {
+                self.broadcast(&event);
+                return;
+            }
+            Event::DeviceAdded(_) => return,
         }
-        self.broadcast(&event);
+        self.show(i);
+    }
+
+    /// Brings what a device shows in line with its connections, and tells
+    /// subscribers what changed. A device that goes offline loses its battery
+    /// without a word, as clients expect.
+    fn show(&mut self, i: usize) {
+        let entry = &mut self.devices[i];
+        let online = entry.routes.iter().any(|r| r.online);
+        let battery = online
+            .then(|| entry.active().and_then(|r| r.battery.clone()))
+            .flatten();
+        let device = entry.status.info.id.clone();
+        let mut events = Vec::new();
+        if entry.status.online != online {
+            entry.status.online = online;
+            events.push(Event::DeviceOnline {
+                device: device.clone(),
+                online,
+            });
+        }
+        if entry.status.battery != battery {
+            entry.status.battery = battery.clone();
+            if online {
+                events.push(Event::BatteryChanged { device, battery });
+            }
+        }
+        for event in events {
+            self.broadcast(&event);
+        }
     }
 
     fn on_line(&mut self, client: ClientId, line: &str) {
@@ -477,7 +630,7 @@ impl<B: Backend> Core<B> {
         let Some(entry) = self.devices.iter().find(|d| d.status.info.id == device) else {
             return unknown();
         };
-        let Some(worker) = self.workers.get(&entry.interface) else {
+        let Some(worker) = entry.active().and_then(|r| self.workers.get(&r.interface)) else {
             return unknown();
         };
         self.next_request += 1;

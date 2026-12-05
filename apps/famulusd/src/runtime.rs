@@ -120,8 +120,27 @@ impl Runtime {
         self.process(io, link, events);
     }
 
-    /// The interface is going away: every device behind it is gone.
-    pub fn stop(&mut self, link: &mut dyn Link) {
+    /// A value accepted through another of a device's connections: what the
+    /// device's last-written and stored values now hold.
+    pub fn stored(&mut self, device: &str, setting: &str, value: Value) {
+        let Some(i) = self.index(device) else {
+            return;
+        };
+        let device = &mut self.devices[i];
+        let Some(spec) = device.desc.settings.iter().find(|s| s.id == setting) else {
+            return;
+        };
+        if !spec.readable {
+            device.values.insert(setting.into(), value.clone());
+        }
+        device.stored.insert(setting.into(), value);
+    }
+
+    /// The interface is going away: the session gets its last word with the
+    /// device, then every device behind it is gone.
+    pub fn stop(&mut self, io: &mut dyn Transport, link: &mut dyn Link) {
+        // Whatever it reports now goes nowhere: its devices are going.
+        let ((), _) = self.with_session(io, |session, cx| session.stop(cx));
         for device in self.devices.drain(..) {
             link.send(Report::Event(Event::DeviceRemoved {
                 device: device.info.id,
@@ -145,6 +164,15 @@ impl Runtime {
 
     fn index(&self, id: &str) -> Option<usize> {
         self.devices.iter().position(|d| d.info.id == id)
+    }
+
+    /// Gives the session one look at an offline device before a request is
+    /// refused: the index of the device if it's online now.
+    fn check(&mut self, io: &mut dyn Transport, link: &mut dyn Link, id: &str) -> Option<usize> {
+        let key = self.devices[self.index(id)?].desc.key.clone();
+        let ((), events) = self.with_session(io, |session, cx| session.check(cx, &key));
+        self.process(io, link, events);
+        self.index(id).filter(|&i| self.devices[i].online)
     }
 
     fn index_by_key(&self, key: &str) -> Option<usize> {
@@ -355,9 +383,12 @@ impl Runtime {
                 if !spec.readable {
                     return Ok(device.values.get(&setting).cloned().unwrap_or(Value::Null));
                 }
-                if !device.online {
-                    return Err(offline(device));
-                }
+                let i = if device.online {
+                    i
+                } else {
+                    let refusal = offline(device);
+                    self.check(io, link, id).ok_or(refusal)?
+                };
                 let (result, events) =
                     self.with_session(io, |session, cx| session.read(cx, &key, &setting));
                 self.process(io, link, events);
@@ -386,9 +417,12 @@ impl Runtime {
                 if let Some((owner, held)) = lock(device, &spec) {
                     return Err(locked(device, &spec, &owner, held));
                 }
-                if !device.online {
-                    return Err(offline(device));
-                }
+                let i = if device.online {
+                    i
+                } else {
+                    let refusal = offline(device);
+                    self.check(io, link, id).ok_or(refusal)?
+                };
                 let (result, events) =
                     self.with_session(io, |session, cx| session.write(cx, &key, &setting, &value));
                 self.process(io, link, events);
@@ -463,7 +497,7 @@ fn offline(device: &Device) -> RpcError {
 fn reason(e: &DriverError) -> String {
     match e {
         DriverError::Offline => "the device is offline".into(),
-        DriverError::Rejected(reason) => reason.clone(),
+        DriverError::Rejected(reason) | DriverError::Invalid(reason) => reason.clone(),
     }
 }
 
@@ -472,6 +506,10 @@ fn device_error(device: &Device, e: &DriverError) -> RpcError {
         DriverError::Offline => offline(device),
         DriverError::Rejected(why) => {
             RpcError::new(codes::DEVICE_ERROR, format!("{}: {why}", device.info.name))
+                .with_data(json!(why))
+        }
+        DriverError::Invalid(why) => {
+            RpcError::new(codes::INVALID_VALUE, format!("invalid value: {why}"))
                 .with_data(json!(why))
         }
     }

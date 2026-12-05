@@ -9,7 +9,7 @@
 //! while a session waits for a report is set aside until the session is done.
 
 use crate::record::{Direction, Recorder};
-use crate::transport::{Transport, TransportError};
+use crate::transport::{ReportType, Transport, TransportError};
 use hidapi::HidDevice;
 use std::collections::VecDeque;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -34,8 +34,8 @@ pub enum Next<R> {
     Closed,
 }
 
-/// Sends one output report to the device.
-pub type Writer = Box<dyn FnMut(&[u8]) -> Result<(), TransportError> + Send>;
+/// Sends one report of either type to the device.
+pub type Writer = Box<dyn FnMut(ReportType, &[u8]) -> Result<(), TransportError> + Send>;
 
 pub struct Port<R> {
     inbox: Receiver<Inbound<R>>,
@@ -83,13 +83,27 @@ impl<R> Port<R> {
     }
 }
 
-impl<R> Transport for Port<R> {
-    fn write(&mut self, report: &[u8]) -> Result<(), TransportError> {
+impl<R> Port<R> {
+    fn send(&mut self, kind: ReportType, report: &[u8]) -> Result<(), TransportError> {
         let writer = self.writer.as_mut().ok_or(TransportError::Gone)?;
         if let Some(recorder) = &self.recorder {
-            recorder.record(Direction::Out, report);
+            let dir = match kind {
+                ReportType::Output => Direction::Out,
+                ReportType::Feature => Direction::Feature,
+            };
+            recorder.record(dir, report);
         }
-        writer(report)
+        writer(kind, report)
+    }
+}
+
+impl<R> Transport for Port<R> {
+    fn write(&mut self, report: &[u8]) -> Result<(), TransportError> {
+        self.send(ReportType::Output, report)
+    }
+
+    fn write_feature(&mut self, report: &[u8]) -> Result<(), TransportError> {
+        self.send(ReportType::Feature, report)
     }
 
     fn read(&mut self, deadline: Instant) -> Result<Vec<u8>, TransportError> {
@@ -107,11 +121,14 @@ impl<R> Transport for Port<R> {
 
 /// Writes through a hidapi handle.
 pub fn hidapi_writer(device: HidDevice) -> Writer {
-    Box::new(move |report| {
-        device
+    Box::new(move |kind, report| match kind {
+        ReportType::Output => device
             .write(report)
             .map(drop)
-            .map_err(|e| TransportError::Io(e.to_string()))
+            .map_err(|e| TransportError::Io(e.to_string())),
+        ReportType::Feature => device
+            .send_feature_report(report)
+            .map_err(|e| TransportError::Io(e.to_string())),
     })
 }
 

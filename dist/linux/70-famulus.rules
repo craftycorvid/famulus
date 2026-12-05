@@ -1,0 +1,237 @@
+# Famulus: lets the logged-in user open the hidraw nodes of the mice Famulus
+# supports, and of no other device: one rule per USB ID.
+#
+# Generated from crates/devicedb's definitions; don't edit by hand. Regenerate with
+#   cargo run -q -p famulus-devicedb --example udev-rules > dist/linux/70-famulus.rules
+#
+# To install by hand, until packages do it:
+#   sudo cp dist/linux/70-famulus.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload && sudo udevadm trigger
+
+# SteelSeries Sensei [RAW] Diablo III Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1362", TAG+="uaccess"
+
+# SteelSeries Kinzu v2, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1366", TAG+="uaccess"
+
+# SteelSeries Sensei [RAW], wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1369", TAG+="uaccess"
+
+# SteelSeries Sensei [RAW] Guild Wars 2 Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="136d", TAG+="uaccess"
+
+# SteelSeries Sensei [RAW] CoD Black Ops II Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="136f", TAG+="uaccess"
+
+# SteelSeries Kinzu v2, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1378", TAG+="uaccess"
+
+# SteelSeries Kana v2, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="137a", TAG+="uaccess"
+
+# SteelSeries Sensei [RAW] World of Tanks Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1380", TAG+="uaccess"
+
+# SteelSeries Rival, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1384", TAG+="uaccess"
+
+# SteelSeries Sensei [RAW] Heroes of the Storm Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1390", TAG+="uaccess"
+
+# SteelSeries Rival Dota 2 Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1392", TAG+="uaccess"
+
+# SteelSeries Rival 300 CS:GO Fade Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1394", TAG+="uaccess"
+
+# SteelSeries Rival 700, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1700", TAG+="uaccess"
+
+# SteelSeries Rival 100, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1702", TAG+="uaccess"
+
+# SteelSeries Rival 95 PC Bang, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1704", TAG+="uaccess"
+
+# SteelSeries Rival 95, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1706", TAG+="uaccess"
+
+# SteelSeries Rival 95 MSI Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1707", TAG+="uaccess"
+
+# SteelSeries Rival 100 PC Bang, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1708", TAG+="uaccess"
+
+# SteelSeries Rival 100 (Dell China), wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="170a", TAG+="uaccess"
+
+# SteelSeries Rival 100 Dota 2 Edition (retail), wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="170b", TAG+="uaccess"
+
+# SteelSeries Rival 100 Dota 2 Edition (Lenovo), wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="170c", TAG+="uaccess"
+
+# SteelSeries Rival 500, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="170e", TAG+="uaccess"
+
+# SteelSeries Rival 300, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1710", TAG+="uaccess"
+
+# SteelSeries Rival 300 Fallout 4 Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1712", TAG+="uaccess"
+
+# SteelSeries Rival 300 Acer Predator Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1714", TAG+="uaccess"
+
+# SteelSeries Rival 300 CS:GO Fade Edition (stm32), wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1716", TAG+="uaccess"
+
+# SteelSeries Rival 300 HP OMEN Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1718", TAG+="uaccess"
+
+# SteelSeries Rival 300 CS:GO Hyper Beast Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="171a", TAG+="uaccess"
+
+# SteelSeries Rival 300 Evil Geniuses Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="171c", TAG+="uaccess"
+
+# SteelSeries Rival 310 CS:GO Howl Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="171e", TAG+="uaccess"
+
+# SteelSeries Rival 310, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1720", TAG+="uaccess"
+
+# SteelSeries Sensei 310, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1722", TAG+="uaccess"
+
+# SteelSeries Rival 600, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1724", TAG+="uaccess"
+
+# SteelSeries Rival 650 Wireless, 2.4 GHz
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1726", TAG+="uaccess"
+
+# SteelSeries Rival 110, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1729", TAG+="uaccess"
+
+# SteelSeries Rival 650 Wireless, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="172b", TAG+="uaccess"
+
+# SteelSeries Rival 600 Dota 2 Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="172e", TAG+="uaccess"
+
+# SteelSeries Rival 710, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1730", TAG+="uaccess"
+
+# SteelSeries Rival 310 PUBG Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1736", TAG+="uaccess"
+
+# SteelSeries Rival 300S, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1810", TAG+="uaccess"
+
+# SteelSeries Rival 105, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1814", TAG+="uaccess"
+
+# SteelSeries Rival 106, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1816", TAG+="uaccess"
+
+# SteelSeries Rival 3, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1824", TAG+="uaccess"
+
+# SteelSeries Prime Rainbow 6 Siege Black Ice Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="182a", TAG+="uaccess"
+
+# SteelSeries Prime+, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="182c", TAG+="uaccess"
+
+# SteelSeries Prime, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="182e", TAG+="uaccess"
+
+# SteelSeries Rival 3 Wireless, 2.4 GHz
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1830", TAG+="uaccess"
+
+# SteelSeries Sensei TEN, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1832", TAG+="uaccess"
+
+# SteelSeries Sensei TEN CS:GO Neon Rider Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1834", TAG+="uaccess"
+
+# SteelSeries Aerox 3, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1836", TAG+="uaccess"
+
+# SteelSeries Aerox 3 Wireless, 2.4 GHz
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1838", TAG+="uaccess"
+
+# SteelSeries Aerox 3 Wireless, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="183a", TAG+="uaccess"
+
+# SteelSeries Rival 5, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="183c", TAG+="uaccess"
+
+# SteelSeries Rival 5 Destiny Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="183e", TAG+="uaccess"
+
+# SteelSeries Prime Wireless, 2.4 GHz
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1840", TAG+="uaccess"
+
+# SteelSeries Prime Wireless, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1842", TAG+="uaccess"
+
+# SteelSeries Prime Mini Wireless, 2.4 GHz
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1848", TAG+="uaccess"
+
+# SteelSeries Prime Mini Wireless, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="184a", TAG+="uaccess"
+
+# SteelSeries Rival 3 (firmware v0.37.0.0), wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="184c", TAG+="uaccess"
+
+# SteelSeries Prime Mini, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="184d", TAG+="uaccess"
+
+# SteelSeries Aerox 5, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1850", TAG+="uaccess"
+
+# SteelSeries Aerox 5 Wireless, 2.4 GHz
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1852", TAG+="uaccess"
+
+# SteelSeries Aerox 5 Wireless, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1854", TAG+="uaccess"
+
+# SteelSeries Prime CS:GO Neo Noir Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1856", TAG+="uaccess"
+
+# SteelSeries Aerox 9 Wireless, 2.4 GHz
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1858", TAG+="uaccess"
+
+# SteelSeries Aerox 9 Wireless, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="185a", TAG+="uaccess"
+
+# SteelSeries Aerox 5 Wireless Destiny 2 Edition, 2.4 GHz
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="185c", TAG+="uaccess"
+
+# SteelSeries Aerox 5 Wireless Destiny 2 Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="185e", TAG+="uaccess"
+
+# SteelSeries Aerox 5 Wireless Diablo IV Edition, 2.4 GHz
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1860", TAG+="uaccess"
+
+# SteelSeries Aerox 5 Wireless Diablo IV Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1862", TAG+="uaccess"
+
+# SteelSeries Rival 3 Gen 2, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1870", TAG+="uaccess"
+
+# SteelSeries Rival 3 Wireless Gen 2, 2.4 GHz
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1872", TAG+="uaccess"
+
+# SteelSeries Aerox 9 Wireless WOW Edition, 2.4 GHz
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1874", TAG+="uaccess"
+
+# SteelSeries Aerox 9 Wireless WOW Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1876", TAG+="uaccess"
+
+# SteelSeries Aerox 3 Wireless CS2 Dragon Lore Edition, 2.4 GHz
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1878", TAG+="uaccess"
+
+# SteelSeries Aerox 3 Wireless CS2 Dragon Lore Edition, wired
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="187a", TAG+="uaccess"

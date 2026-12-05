@@ -34,9 +34,11 @@ const VALUES: &str = "Values:
   toggle       on, off, true, false, 1 or 0
   choice       the value, or its label
   range        an integer
-  keys         key=value,... (keys left out keep their value)
+  keys         key=value,... (keys left out keep their value, or the default)
   DPI presets  400,800,1600
   color        #rrggbb, or off where allowed
+  gradient     #rrggbb, or <ms>ms <position>%:#rrggbb,...
+               e.g. 1000ms 0%:#ff0000,50%:#0000ff
   action       none";
 
 #[derive(Debug, PartialEq)]

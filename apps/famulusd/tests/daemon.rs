@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The real daemon binary on a private endpoint, without a tray. Every run
 //! gets temporary config and home directories, so nothing is written
-//! anywhere else.
+//! anywhere else. Tests never talk to hardware: a real-mode daemon runs only
+//! where no driver claims anything plugged in.
 
 use famulus_ipc::{Client, Endpoint};
 use serde_json::{Value, json};
@@ -83,6 +84,18 @@ fn start(endpoint: &str, args: &[&str], config: Option<&Path>, home: &Path) -> D
     Daemon(command.spawn().expect("start famulusd"))
 }
 
+/// An interface plugged in here that a real driver claims, if any. A
+/// real-mode daemon would open it and send it requests (a SteelSeries
+/// mouse's battery read, for one). Enumerating sends nothing.
+fn claimed_hardware() -> Option<String> {
+    let found = famulus_hid::Enumerator::new().ok()?.scan().ok()?;
+    let drivers = famulus_drivers::all();
+    found
+        .into_iter()
+        .find(|f| drivers.iter().any(|d| d.claims(&f.info)))
+        .map(|f| f.info.id)
+}
+
 fn connect(endpoint: &str) -> Client {
     let deadline = Instant::now() + PATIENCE;
     loop {
@@ -112,6 +125,10 @@ fn demo_online(client: &mut Client) {
 
 #[test]
 fn the_daemon_answers_list_and_subscribe() {
+    if let Some(id) = claimed_hardware() {
+        eprintln!("skipped: {id} is plugged in, and a real-mode daemon would talk to it");
+        return;
+    }
     let (config, home) = (TempDir::new("config"), TempDir::new("home"));
     let endpoint = private_endpoint();
     let _daemon = start(&endpoint, &[], Some(&config.0), &home.0);
@@ -121,7 +138,7 @@ fn the_daemon_answers_list_and_subscribe() {
         interfaces.iter().all(|i| i.interface.usage_page >= 0xff00),
         "{interfaces:?}"
     );
-    // No driver claims real hardware until M1's next specs.
+    // Nothing plugged in here that a driver claims.
     assert_eq!(client.devices().unwrap(), []);
     client.subscribe().unwrap();
 }
@@ -130,8 +147,9 @@ fn the_daemon_answers_list_and_subscribe() {
 fn a_second_daemon_on_the_same_endpoint_exits_with_already_running() {
     let (config, home) = (TempDir::new("config"), TempDir::new("home"));
     let endpoint = private_endpoint();
-    let _daemon = start(&endpoint, &[], Some(&config.0), &home.0);
+    let _daemon = start(&endpoint, &["--demo"], Some(&config.0), &home.0);
     drop(connect(&endpoint));
+    // Real mode, which stops at the endpoint, before looking for hardware.
     let out = Command::new(env!("CARGO_BIN_EXE_famulusd"))
         .arg("--no-tray")
         .env("FAMULUS_SOCKET", &endpoint)

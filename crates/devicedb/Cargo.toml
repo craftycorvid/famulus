@@ -1,0 +1,30 @@
+[package]
+name = "famulus-devicedb"
+description = "Famulus's device definitions, compiled into static tables"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[dependencies]
+famulus-model.workspace = true
+serde_json.workspace = true
+
+# The definitions are TOML, read at build time only: the daemon gets the
+# tables, not a TOML parser.
+[build-dependencies]
+famulus-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml = { version = "1.2", default-features = false, features = ["std", "serde", "parse"] }
+
+# tests/compile.rs includes build/compile.rs, so it needs what that needs.
+[dev-dependencies]
+serde.workspace = true
+toml = { version = "1.2", default-features = false, features = ["std", "serde", "parse"] }
+
+[lints]
+workspace = true

@@ -173,3 +173,97 @@ fn text_takes_a_string() {
     bad(&s, json!(1));
     bad(&s, Value::Null);
 }
+
+fn gradient() -> SettingSpec {
+    spec(Kind::Gradient).range(100, 30000, 1).max_items(3)
+}
+
+#[test]
+fn a_gradient_takes_a_steady_colour() {
+    let s = gradient();
+    assert_eq!(ok(&s, json!("#FF0000")), json!("#ff0000"));
+    for v in [json!("red"), json!("#f00"), Value::Null, json!(0xff0000)] {
+        bad(&s, v);
+    }
+}
+
+#[test]
+fn a_gradient_takes_a_duration_and_stops_and_is_lowercased() {
+    let s = gradient();
+    let value =
+        json!({"duration": 1000, "stops": [[0, "#FF0000"], [50, "#00ff00"], [100, "#0000Ff"]]});
+    assert_eq!(
+        ok(&s, value),
+        json!({"duration": 1000, "stops": [[0, "#ff0000"], [50, "#00ff00"], [100, "#0000ff"]]})
+    );
+    assert_eq!(
+        ok(&s, json!({"duration": 100, "stops": [[33, "#123456"]]})),
+        json!({"duration": 100, "stops": [[33, "#123456"]]}),
+        "one stop, anywhere, at the shortest duration"
+    );
+}
+
+#[test]
+fn a_gradients_duration_is_an_integer_within_bounds() {
+    let s = gradient();
+    let with = |duration: Value| json!({"duration": duration, "stops": [[0, "#ff0000"]]});
+    ok(&s, with(json!(30000)));
+    assert!(bad(&s, with(json!(99))).contains("100"), "names the bound");
+    assert!(bad(&s, with(json!(30001))).contains("30000"));
+    for v in [json!(1000.5), json!("1000"), Value::Null] {
+        bad(&s, with(v));
+    }
+    bad(&s, json!({"stops": [[0, "#ff0000"]]}));
+}
+
+#[test]
+fn a_gradient_has_one_to_max_items_stops() {
+    let s = gradient();
+    assert!(bad(&s, json!({"duration": 1000, "stops": []})).contains('3'));
+    let four = json!({"duration": 1000, "stops": [[0, "#000000"], [10, "#000000"], [20, "#000000"], [30, "#000000"]]});
+    assert!(bad(&s, four).contains('3'), "names the most allowed");
+    bad(&s, json!({"duration": 1000}));
+    bad(&s, json!({"duration": 1000, "stops": "#ff0000"}));
+}
+
+#[test]
+fn a_gradients_positions_run_from_0_to_100_strictly_increasing() {
+    let s = gradient();
+    let stops = |stops: Value| json!({"duration": 1000, "stops": stops});
+    for v in [
+        json!([[-1, "#000000"]]),
+        json!([[101, "#000000"]]),
+        json!([[33.5, "#000000"]]),
+        json!([["0", "#000000"]]),
+        json!([[50, "#000000"], [50, "#ffffff"]]),
+        json!([[50, "#000000"], [20, "#ffffff"]]),
+    ] {
+        bad(&s, stops(v));
+    }
+}
+
+#[test]
+fn a_gradients_stops_are_position_colour_pairs() {
+    let s = gradient();
+    let stops = |stops: Value| json!({"duration": 1000, "stops": stops});
+    for v in [
+        json!([[0, "#fff"]]),
+        json!([[0, "red"]]),
+        json!([[0, null]]),
+        json!([[0]]),
+        json!([[0, "#000000", 1]]),
+        json!([{"pos": 0, "color": "#000000"}]),
+    ] {
+        bad(&s, stops(v));
+    }
+}
+
+#[test]
+fn a_gradient_has_nothing_but_a_duration_and_stops() {
+    let s = gradient();
+    bad(
+        &s,
+        json!({"duration": 1000, "stops": [[0, "#000000"]], "repeat": true}),
+    );
+    bad(&s, json!([1000, [[0, "#000000"]]]));
+}

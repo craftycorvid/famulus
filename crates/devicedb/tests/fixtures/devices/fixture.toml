@@ -1,0 +1,200 @@
+# A hand-written family for devicedb's own tests, with a setting for every
+# codec. Not a real mouse: the USB IDs are made up.
+
+sources = ["devices/fixture_wired.py", "devices/fixture_wireless.py"]
+
+[[model]]
+key = "fixture-mouse"
+name = "Fixture Mouse"
+support = "verified"
+usb = { wired = ["1038:fff0"], "2.4 GHz" = ["1038:fff1"] }
+
+[[model]]
+key = "fixture-mouse-plus"
+name = "Fixture Mouse+"
+support = "reported"
+usb = { wired = ["1038:fff2", "1038:FFF3"] }
+
+[connection.wired]
+interface = 3
+save = { command = [0x11, 0x00] }
+battery = { command = [0x92], response_length = 2, codec = "steelseries.battery_v1" }
+firmware = { command = [0x10], response_length = 2 }
+
+[connection."2.4 GHz"]
+interface = 3
+readback = 64
+save = { command = [0x51, 0x00], packet_length = 64 }
+battery = { report = "feature", command = [0xD2], response_length = 3, codec = "steelseries.battery_v2" }
+
+[[setting]]
+id = "polling_rate"
+label = "Polling rate"
+description = "Set polling rate (Hz)"
+kind = "choice"
+group = "performance"
+role = "polling_rate"
+unit = "Hz"
+default = 1000
+command = { wired = [0x2B], "2.4 GHz" = [0x6B] }
+choices = [
+  { value = 125, label = "125 Hz", bytes = [0x03] },
+  { value = 1000, label = "1000 Hz", bytes = [0x00] },
+]
+codec = { name = "choice" }
+
+[[setting]]
+id = "default_lighting"
+label = "Default lighting"
+kind = "choice"
+group = "lighting"
+default = "rainbow"
+report = "feature"
+command = { wired = [0x27], "2.4 GHz" = [0x67] }
+packet_length = 64
+choices = [
+  { value = "off", label = "off", bytes = [0x00, 0x00] },
+  { value = "rainbow", label = "rainbow", bytes = [0x01, 0x00] },
+]
+codec = { name = "choice" }
+
+[[setting]]
+id = "sleep_timer"
+label = "Sleep timer"
+description = "Set the IDLE time before the mouse goes to sleep mode (minutes, 0 = disable)"
+kind = "range"
+group = "power"
+role = "sleep_timer"
+unit = "minutes"
+default = 5
+range = [0, 20, 1]
+command = { wired = [0x29], "2.4 GHz" = [0x69] }
+codec = { name = "range", output = [0x000000, 0x124F80, 60000], length = 3 }
+
+[[setting]]
+id = "lift_off"
+label = "Lift-off distance"
+kind = "range"
+group = "performance"
+default = 800
+range = [400, 1200, 400]
+command = { wired = [0x30], "2.4 GHz" = [0x70] }
+suffix = [0x00, 0x01]
+codec = { name = "range_choice", output = [[400, 0x01], [800, 0x02], [1200, 0x03]], length = 1 }
+
+[[setting]]
+id = "sensitivity"
+label = "Sensitivity presets"
+kind = "dpi_presets"
+group = "performance"
+role = "dpi"
+unit = "DPI"
+default = [100, 400]
+range = [100, 400, 100]
+max_items = 2
+command = { wired = [0x2D], "2.4 GHz" = [0x6D] }
+codec = { name = "multidpi_range_choice", output = [[100, 0x04], [200, 0x06], [300, 0x09], [400, 0x0B]], length = 1, first_preset = 0 }
+
+[[setting]]
+id = "sensitivity_flags"
+label = "Sensitivity presets (flags)"
+kind = "dpi_presets"
+group = "performance"
+range = [100, 400, 100]
+max_items = 3
+command = { wired = [0x31], "2.4 GHz" = [0x71] }
+codec = { name = "multidpi_range", output = [1, 4, 1], length = 2, first_preset = 1, count = "flag" }
+
+[[setting]]
+id = "sensitivity_xy"
+label = "Sensitivity presets (x and y)"
+kind = "dpi_presets"
+group = "performance"
+range = [100, 400, 100]
+max_items = 2
+command = { wired = [0x32], "2.4 GHz" = [0x72] }
+codec = { name = "multidpi_range_choice_xy", output = [[100, 0x04], [200, 0x06], [300, 0x09], [400, 0x0B]], length = 2, first_preset = 0, xy = "xxyy" }
+
+[[setting]]
+id = "logo_color"
+label = "Logo color"
+kind = "color"
+group = "lighting"
+default = "#FF0000"
+command = { wired = [0x21, 0x01], "2.4 GHz" = [0x61, 0x01] }
+suffix = [0xFF]
+codec = { name = "rgbcolor" }
+
+[[setting]]
+id = "reactive_color"
+label = "Reactive color"
+kind = "color"
+group = "lighting"
+allow_off = true
+default = "off"
+command = { wired = [0x26], "2.4 GHz" = [0x66] }
+codec = { name = "reactive_rgbcolor" }
+
+[[setting]]
+id = "logo_gradient"
+label = "Logo gradient"
+kind = "gradient"
+group = "lighting"
+default = { duration = 1000, stops = [[0, "#ff00e1"], [33, "#ffea00"], [66, "#00ccff"]] }
+range = [0, 65535, 1]
+max_items = 14
+command = { wired = [0x05, 0x00], "2.4 GHz" = [0x45, 0x00] }
+
+[setting.codec]
+name = "rgbgradient"
+header_length = 26
+led_id_offsets = [0, 5]
+duration_offset = 6
+duration_length = 2
+repeat_offset = 22
+triggers_offset = 23
+color_count_offset = 25
+led_id = 0x01
+
+[[setting]]
+id = "wheel_gradient"
+label = "Wheel gradient"
+kind = "gradient"
+group = "lighting"
+default = "#00ff00"
+range = [0, 30000, 1]
+max_items = 14
+command = { wired = [0x0A], "2.4 GHz" = [0x4A] }
+codec = { name = "rgbgradientv2", color_field_length = 139, duration_length = 2, led_id = 0x00 }
+
+[[setting]]
+id = "buttons_mapping"
+label = "Buttons mapping"
+kind = "choice_map"
+group = "input"
+default = [["button1", "button1"], ["button2", "button2"], ["button6", "dpi"]]
+command = { wired = [0x2A], "2.4 GHz" = [0x6A] }
+keys = [
+  { value = "button1", label = "Button 1", offset = 0 },
+  { value = "button2", label = "Button 2", offset = 5 },
+  { value = "button6", label = "Button 6", offset = 10 },
+]
+choices = [
+  { value = "button1", label = "Button 1", bytes = [0x01] },
+  { value = "button2", label = "Button 2", bytes = [0x02] },
+  { value = "button6", label = "Button 6", bytes = [0x06] },
+  { value = "disabled", label = "Disabled", bytes = [0x00], aliases = ["disable"] },
+  { value = "dpi", label = "DPI switch", bytes = [0x30] },
+  { value = "pageup", label = "PageUp", bytes = [0x51, 0x4B], aliases = ["pgup"] },
+  { value = "mute", label = "Mute", bytes = [0x61, 0xE2] },
+]
+codec = { name = "buttons", field_length = 5 }
+
+[[setting]]
+id = "rainbow_effect"
+label = "Rainbow effect"
+description = "Enable the rainbow effect (can be disabled by setting a color)"
+kind = "action"
+group = "lighting"
+command = { wired = [0x22, 0xFF], "2.4 GHz" = [0x62, 0xFF] }
+codec = { name = "none" }

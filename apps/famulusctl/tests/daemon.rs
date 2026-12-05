@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! famulusctl against a real famulusd on a private endpoint, mostly with
-//! `--demo`. Every daemon gets a temporary config directory, so no test
-//! writes anywhere else.
+//! `--demo`. Every daemon gets a temporary config directory and home, so no
+//! test reads or writes anywhere else (rivalcfg's settings included). Tests
+//! never talk to hardware: a real-mode daemon runs only where no driver
+//! claims anything plugged in.
 //!
 //! famulusd's binary is taken from next to famulusctl's: `cargo test --workspace`
 //! (and so scripts/verify.sh and CI) builds both.
@@ -65,12 +67,17 @@ impl Daemon {
                 .into_owned()
         };
         let config = std::env::temp_dir().join(unique("config"));
-        std::fs::create_dir_all(&config).unwrap();
+        let home = config.join("home");
+        std::fs::create_dir_all(&home).unwrap();
         let child = Command::new(famulusd())
             .arg("--no-tray")
             .args(args)
             .env("FAMULUS_SOCKET", &endpoint)
             .env("FAMULUS_CONFIG_DIR", &config)
+            .env("HOME", &home)
+            .env("USERPROFILE", &home)
+            .env("XDG_CONFIG_HOME", home.join(".config"))
+            .env("APPDATA", home.join("AppData"))
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
@@ -127,11 +134,23 @@ impl Daemon {
     }
 }
 
-// Real mode
+/// An interface plugged in here that a real driver claims, if any. A
+/// real-mode daemon would open it and send it requests (a SteelSeries
+/// mouse's battery read, for one). Enumerating sends nothing.
+fn claimed_hardware() -> Option<String> {
+    let found = famulus_hid::Enumerator::new().ok()?.scan().ok()?;
+    let drivers = famulus_drivers::all();
+    found
+        .into_iter()
+        .find(|f| drivers.iter().any(|d| d.claims(&f.info)))
+        .map(|f| f.info.id)
+}
+
+// Either mode
 
 #[test]
 fn status_shows_the_daemon() {
-    let daemon = Daemon::start(&[]);
+    let daemon = Daemon::start(&["--demo"]);
     let stdout = daemon.stdout(&["status"]);
     let expected = concat!("famulusd ", env!("CARGO_PKG_VERSION"), " (protocol 1)");
     assert!(stdout.starts_with(expected), "{stdout:?}");
@@ -142,15 +161,8 @@ fn status_shows_the_daemon() {
 }
 
 #[test]
-fn without_drivers_for_real_hardware_there_are_no_devices() {
-    let daemon = Daemon::start(&[]);
-    // No driver claims real hardware until M1's next specs.
-    assert_eq!(daemon.stdout(&["list"]), "No devices.\n");
-}
-
-#[test]
 fn watch_keeps_running_until_interrupted() {
-    let daemon = Daemon::start(&[]);
+    let daemon = Daemon::start(&["--demo"]);
     let mut watch = daemon
         .ctl(&["watch"])
         .stdout(Stdio::null())
@@ -162,6 +174,18 @@ fn watch_keeps_running_until_interrupted() {
     let _ = watch.kill();
     let _ = watch.wait();
     assert!(still_running, "watch exited on its own");
+}
+
+// Real mode
+
+#[test]
+fn with_nothing_claimed_plugged_in_there_are_no_devices() {
+    if let Some(id) = claimed_hardware() {
+        eprintln!("skipped: {id} is plugged in, and a real-mode daemon would talk to it");
+        return;
+    }
+    let daemon = Daemon::start(&[]);
+    assert_eq!(daemon.stdout(&["list"]), "No devices.\n");
 }
 
 // The demo

@@ -10,10 +10,11 @@ use famulus_drivers::{Cx, DeviceDesc, Driver, DriverError, Session, SessionEvent
 use famulus_hid::{Found, Port};
 use famulus_ipc::{Event, Message, codes, parse_line};
 use famulus_model::{
-    Battery, BatteryState, DeviceKind, Group, HidInterface, Kind, Persistence, SettingSpec,
-    SupportLevel,
+    Battery, BatteryState, Connection, DeviceKind, Group, HidInterface, Kind, Persistence,
+    SettingSpec, SupportLevel,
 };
 use serde_json::{Map, Value, json};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
@@ -45,6 +46,8 @@ struct World {
     scans: Arc<AtomicUsize>,
     started: Arc<Mutex<Vec<String>>>,
     refuse: Arc<Mutex<Vec<String>>>,
+    /// Each started worker's channel, so a test can play its device.
+    inboxes: Arc<Mutex<HashMap<String, worker::Inbox>>>,
 }
 
 impl World {
@@ -63,6 +66,13 @@ impl World {
 
     fn started(&self) -> Vec<String> {
         self.started.lock().unwrap().clone()
+    }
+
+    /// The device behind `interface` says something by itself.
+    fn tell(&self, interface: &str, report: &[u8]) {
+        self.inboxes.lock().unwrap()[interface]
+            .send(Inbound::Report(report.to_vec()))
+            .unwrap();
     }
 }
 
@@ -84,6 +94,10 @@ impl Backend for World {
         }
         let (tx, rx) = mpsc::channel();
         worker::spawn(Port::new(rx, None, None), session, link).map_err(|e| e.to_string())?;
+        self.inboxes
+            .lock()
+            .unwrap()
+            .insert(found.info.id.clone(), tx.clone());
         Ok(tx)
     }
 }
@@ -96,6 +110,13 @@ struct FakeDriver {
     same_key: bool,
     /// A write to "slow" waits until the test sends on (or drops) this gate's sender.
     gate: Arc<Mutex<Receiver<()>>>,
+    /// Every interface is a connection of one mouse, keyed "mouse": wired when
+    /// its id starts with "wired", 2.4 GHz otherwise.
+    dual: bool,
+    /// How many sessions have stopped.
+    stops: Arc<AtomicUsize>,
+    /// Stopping waits on the gate too.
+    stuck_stop: bool,
 }
 
 fn driver(name: &'static str, vendors: &'static [u16]) -> &'static FakeDriver {
@@ -113,6 +134,38 @@ fn fake_driver(
         vendors,
         same_key,
         gate: Arc::new(Mutex::new(gate)),
+        dual: false,
+        stops: Arc::default(),
+        stuck_stop: false,
+    }));
+    (driver, open)
+}
+
+/// A driver for one mouse with a wired and a 2.4 GHz connection.
+fn dual_driver(name: &'static str, vendors: &'static [u16]) -> &'static FakeDriver {
+    let (_, gate) = mpsc::channel();
+    Box::leak(Box::new(FakeDriver {
+        name,
+        vendors,
+        same_key: false,
+        gate: Arc::new(Mutex::new(gate)),
+        dual: true,
+        stops: Arc::default(),
+        stuck_stop: false,
+    }))
+}
+
+/// A driver whose sessions don't finish stopping until the gate opens.
+fn stuck_driver(name: &'static str, vendors: &'static [u16]) -> (&'static FakeDriver, Sender<()>) {
+    let (open, gate) = mpsc::channel();
+    let driver = Box::leak(Box::new(FakeDriver {
+        name,
+        vendors,
+        same_key: false,
+        gate: Arc::new(Mutex::new(gate)),
+        dual: false,
+        stops: Arc::default(),
+        stuck_stop: true,
     }));
     (driver, open)
 }
@@ -127,29 +180,76 @@ impl Driver for FakeDriver {
     }
 
     fn start(&self, interface: &HidInterface) -> Box<dyn Session> {
-        let key = if self.same_key {
+        let key = if self.dual {
+            "mouse".to_string()
+        } else if self.same_key {
             "same".to_string()
         } else {
             interface.id.clone()
         };
+        let connection = self.dual.then(|| {
+            if interface.id.starts_with("wired") {
+                Connection::Wired
+            } else {
+                Connection::Wireless
+            }
+        });
         Box::new(FakeSession {
             key,
+            interface: interface.id.clone(),
+            connection,
             values: Map::from_iter([("t".to_string(), json!(false)), ("slow".into(), json!(0))]),
             gate: self.gate.clone(),
+            stops: self.stops.clone(),
+            stuck_stop: self.stuck_stop,
         })
     }
 }
 
 struct FakeSession {
     key: String,
+    interface: String,
+    connection: Option<Connection>,
     values: Map<String, Value>,
     gate: Arc<Mutex<Receiver<()>>>,
+    stops: Arc<AtomicUsize>,
+    stuck_stop: bool,
+}
+
+impl FakeSession {
+    /// 80% wired, 40% over 2.4 GHz, 50% for anything else.
+    fn battery(&self) -> Option<Battery> {
+        let level = match self.connection {
+            Some(Connection::Wired) => 80,
+            Some(Connection::Wireless) => 40,
+            None => 50,
+        };
+        Some(Battery {
+            level: Some(level),
+            state: BatteryState::Discharging,
+            voltage_mv: None,
+        })
+    }
+
+    fn online(&self, cx: &mut Cx) {
+        cx.emit(SessionEvent::Online {
+            key: self.key.clone(),
+            values: self.values.clone(),
+        });
+        cx.emit(SessionEvent::Battery {
+            key: self.key.clone(),
+            battery: self.battery(),
+        });
+    }
 }
 
 fn settings() -> Vec<SettingSpec> {
     vec![
         SettingSpec::new("t", "Toggle", Kind::Toggle, Group::Other).persistence(Persistence::Host),
         SettingSpec::new("slow", "Slow", Kind::Range, Group::Other),
+        SettingSpec::new("color", "Colour", Kind::Color, Group::Lighting)
+            .write_only()
+            .persistence(Persistence::Flash),
     ]
 }
 
@@ -161,21 +261,29 @@ impl Session for FakeSession {
             kind: DeviceKind::Mouse,
             support: SupportLevel::Untested,
             via: None,
+            connection: self.connection,
             details: Vec::new(),
             settings: settings(),
         }));
-        cx.emit(SessionEvent::Online {
-            key: self.key.clone(),
-            values: self.values.clone(),
-        });
-        cx.emit(SessionEvent::Battery {
-            key: self.key.clone(),
-            battery: Some(Battery {
-                level: Some(50),
-                state: BatteryState::Discharging,
-                voltage_mv: None,
+        self.online(cx);
+    }
+
+    fn report(&mut self, cx: &mut Cx, report: &[u8]) {
+        match report {
+            b"offline" => cx.emit(SessionEvent::Offline {
+                key: self.key.clone(),
             }),
-        });
+            b"online" => self.online(cx),
+            _ => {}
+        }
+    }
+
+    fn stop(&mut self, _cx: &mut Cx) {
+        if self.stuck_stop {
+            let _ = self.gate.lock().unwrap().recv();
+        }
+        thread::sleep(Duration::from_millis(20));
+        self.stops.fetch_add(1, Ordering::SeqCst);
     }
 
     fn read(&mut self, _cx: &mut Cx, _key: &str, setting: &str) -> Result<Value, DriverError> {
@@ -197,6 +305,9 @@ impl Session for FakeSession {
     }
 
     fn probe(&mut self, _cx: &mut Cx, key: &str) -> Value {
+        if self.connection.is_some() {
+            return json!({"probed": key, "interface": self.interface});
+        }
         json!({"probed": key})
     }
 }
@@ -223,8 +334,34 @@ impl Drop for TempDir {
     }
 }
 
+/// What the importer was asked, and what it answers.
+#[derive(Clone, Default)]
+struct Imports {
+    asked: Arc<Mutex<Vec<(String, String)>>>,
+    answer: Arc<Mutex<Map<String, Value>>>,
+}
+
+impl Imports {
+    fn importer(&self) -> Importer {
+        let imports = self.clone();
+        Box::new(move |driver: &'static str, desc: &DeviceDesc| {
+            imports
+                .asked
+                .lock()
+                .unwrap()
+                .push((driver.to_string(), desc.key.clone()));
+            imports.answer.lock().unwrap().clone()
+        })
+    }
+
+    fn asked(&self) -> Vec<(String, String)> {
+        self.asked.lock().unwrap().clone()
+    }
+}
+
 struct Rig {
     core: Core<World>,
+    imports: Imports,
     /// What workers report to the core.
     inbox: Receiver<CoreEvent>,
     /// A sender to the same channel, for `run`.
@@ -244,15 +381,18 @@ impl Rig {
         let (tx, inbox) = mpsc::channel();
         let counts = Arc::new(Mutex::new(Vec::new()));
         let seen = counts.clone();
+        let imports = Imports::default();
         let core = Core::new(
             world.clone(),
             drivers,
             store,
             tx.clone(),
             Box::new(move |n| seen.lock().unwrap().push(n)),
+            imports.importer(),
         );
         Rig {
             core,
+            imports,
             inbox,
             tx,
             world: world.clone(),
@@ -334,6 +474,20 @@ impl Rig {
         self.pump_until("devices online", |rig| {
             rig.core.devices.iter().filter(|d| d.status.online).count() == n
         });
+    }
+
+    /// The device as listed: online and battery level.
+    fn shown(&self, id: &str) -> (bool, Option<u8>) {
+        let entry = self
+            .core
+            .devices
+            .iter()
+            .find(|d| d.status.info.id == id)
+            .unwrap_or_else(|| panic!("no device {id}"));
+        (
+            entry.status.online,
+            entry.status.battery.as_ref().and_then(|b| b.level),
+        )
     }
 
     fn device_ids(&self) -> Vec<String> {
@@ -955,4 +1109,303 @@ fn a_flood_of_requests_doesnt_hold_back_a_timeout() {
     );
     tx.send(CoreEvent::Quit).unwrap();
     looping.join().unwrap();
+}
+
+// One device over two connections
+
+#[test]
+fn one_mouse_over_two_connections_is_one_device() {
+    let world = World::with(&[("wired", 0xd), ("dongle", 0xd)]);
+    let mut rig = Rig::new(&world, vec![dual_driver("dual", &[0xd])], Store::memory());
+    rig.core.rescan();
+    // Each route's battery follows its online event: wait for both.
+    rig.pump_until("both connections online", |rig| {
+        rig.core.devices.len() == 1
+            && rig.core.devices[0].routes.len() == 2
+            && rig.core.devices[0]
+                .routes
+                .iter()
+                .all(|r| r.online && r.battery.is_some())
+    });
+    assert_eq!(rig.device_ids(), ["dual:mouse"]);
+    assert_eq!(
+        rig.shown("dual:mouse"),
+        (true, Some(80)),
+        "the wired battery"
+    );
+    assert_eq!(
+        *rig.counts.lock().unwrap().last().unwrap(),
+        1,
+        "the tray counts one"
+    );
+}
+
+#[test]
+fn the_same_key_over_the_same_connection_is_two_devices() {
+    let world = World::with(&[("wired-1", 0xd), ("wired-2", 0xd)]);
+    let mut rig = Rig::new(&world, vec![dual_driver("dual", &[0xd])], Store::memory());
+    rig.start(2);
+    assert_eq!(rig.device_ids(), ["dual:mouse", "dual:mouse#2"]);
+}
+
+/// Both connections up, and a subscribed client.
+fn dual_rig() -> (Rig, TestClient) {
+    let world = World::with(&[("wired", 0xd), ("dongle", 0xd)]);
+    let mut rig = Rig::new(&world, vec![dual_driver("dual", &[0xd])], Store::memory());
+    rig.core.rescan();
+    rig.pump_until("both connections online", |rig| {
+        rig.core.devices.len() == 1
+            && rig.core.devices[0].routes.len() == 2
+            && rig.core.devices[0]
+                .routes
+                .iter()
+                .all(|r| r.online && r.battery.is_some())
+    });
+    let mut client = rig.connect(1);
+    rig.request(&mut client, 1, "events.subscribe", Value::Null)
+        .unwrap();
+    (rig, client)
+}
+
+fn battery_event(level: Option<u8>) -> Event {
+    Event::BatteryChanged {
+        device: "dual:mouse".into(),
+        battery: level.map(|level| Battery {
+            level: Some(level),
+            state: BatteryState::Discharging,
+            voltage_mv: None,
+        }),
+    }
+}
+
+fn online_event(online: bool) -> Event {
+    Event::DeviceOnline {
+        device: "dual:mouse".into(),
+        online,
+    }
+}
+
+#[test]
+fn the_device_shows_its_wired_connection_while_that_is_online() {
+    let (mut rig, mut client) = dual_rig();
+
+    rig.world.tell("wired", b"offline");
+    rig.pump_until("the dongle shown", |rig| {
+        rig.shown("dual:mouse") == (true, Some(40))
+    });
+    assert_eq!(
+        client.events(),
+        [battery_event(Some(40))],
+        "still online: only the battery changed"
+    );
+
+    rig.world.tell("dongle", b"offline");
+    rig.pump_until("offline", |rig| !rig.shown("dual:mouse").0);
+    assert_eq!(rig.shown("dual:mouse"), (false, None));
+    assert_eq!(
+        client.events(),
+        [online_event(false)],
+        "as for any device: offline means no battery, without saying so"
+    );
+
+    rig.world.tell("wired", b"online");
+    rig.pump_until("the cable shown", |rig| {
+        rig.shown("dual:mouse") == (true, Some(80))
+    });
+    assert_eq!(
+        client.events(),
+        [online_event(true), battery_event(Some(80))]
+    );
+
+    rig.world.tell("dongle", b"online");
+    rig.settle();
+    assert_eq!(rig.shown("dual:mouse"), (true, Some(80)));
+    assert!(client.events().is_empty(), "nothing shown changed");
+}
+
+#[test]
+fn requests_go_to_the_connection_shown() {
+    let (mut rig, mut client) = dual_rig();
+    let probe = json!({"device": "dual:mouse"});
+    let report = rig.request(&mut client, 2, "device.probe", probe.clone());
+    assert_eq!(report.unwrap()["interface"], json!("wired"));
+
+    rig.world.tell("wired", b"offline");
+    rig.pump_until("the dongle shown", |rig| {
+        rig.shown("dual:mouse") == (true, Some(40))
+    });
+    let report = rig.request(&mut client, 3, "device.probe", probe);
+    assert_eq!(report.unwrap()["interface"], json!("dongle"));
+}
+
+#[test]
+fn a_value_written_over_one_connection_shows_over_the_other() {
+    let (mut rig, mut client) = dual_rig();
+    let write = json!({"device": "dual:mouse", "setting": "color", "value": "#FF0000"});
+    rig.request(&mut client, 2, "setting.write", write).unwrap();
+    assert_eq!(
+        client.events(),
+        [Event::SettingChanged {
+            device: "dual:mouse".into(),
+            setting: "color".into(),
+            value: json!("#ff0000"),
+        }],
+        "once, not once per connection"
+    );
+
+    rig.world.tell("wired", b"offline");
+    rig.pump_until("the dongle shown", |rig| {
+        rig.shown("dual:mouse") == (true, Some(40))
+    });
+    let read = json!({"device": "dual:mouse", "setting": "color"});
+    assert_eq!(
+        rig.request(&mut client, 3, "setting.read", read),
+        Ok(json!("#ff0000"))
+    );
+    let snapshot = rig
+        .request(
+            &mut client,
+            4,
+            "device.snapshot",
+            json!({"device": "dual:mouse"}),
+        )
+        .unwrap();
+    assert_eq!(snapshot["values"]["color"], json!("#ff0000"));
+}
+
+#[test]
+fn a_device_goes_with_its_last_connection() {
+    let (mut rig, mut client) = dual_rig();
+    rig.world.set(&[("dongle", 0xd)]);
+    rig.core.rescan();
+    rig.pump_until("the dongle shown", |rig| {
+        rig.shown("dual:mouse") == (true, Some(40))
+    });
+    assert_eq!(rig.device_ids(), ["dual:mouse"]);
+    assert_eq!(client.events(), [battery_event(Some(40))]);
+
+    rig.world.set(&[]);
+    rig.core.rescan();
+    rig.pump_until("gone", |rig| rig.core.devices.is_empty());
+    assert_eq!(
+        client.events(),
+        [Event::DeviceRemoved {
+            device: "dual:mouse".into()
+        }]
+    );
+    assert_eq!(*rig.counts.lock().unwrap().last().unwrap(), 0);
+}
+
+#[test]
+fn a_connection_that_comes_back_rejoins_its_device() {
+    let (mut rig, _client) = dual_rig();
+    rig.world.set(&[("dongle", 0xd)]);
+    rig.core.rescan();
+    rig.pump_until("one connection left", |rig| {
+        rig.core.devices[0].routes.len() == 1
+    });
+    rig.world.set(&[("dongle", 0xd), ("wired", 0xd)]);
+    rig.core.rescan();
+    rig.pump_until("the cable back", |rig| {
+        rig.shown("dual:mouse") == (true, Some(80))
+    });
+    assert_eq!(rig.device_ids(), ["dual:mouse"]);
+}
+
+// Quitting
+
+#[test]
+fn quit_lets_every_session_stop_first() {
+    let world = World::with(&[("a", 0xa), ("b", 0xa)]);
+    let alpha = driver("alpha", &[0xa]);
+    let mut rig = Rig::new(&world, vec![alpha], Store::memory());
+    rig.start(2);
+    assert!(!rig.core.handle(CoreEvent::Quit));
+    assert_eq!(
+        alpha.stops.load(Ordering::SeqCst),
+        2,
+        "both stopped before Quit returned"
+    );
+}
+
+#[test]
+fn quit_waits_for_a_stuck_session_only_so_long() {
+    let world = World::with(&[("a", 0xa)]);
+    let (stuck, _gate) = stuck_driver("stuck", &[0xa]);
+    let mut rig = Rig::new(&world, vec![stuck], Store::memory());
+    rig.start(1);
+    let asked = Instant::now();
+    assert!(!rig.core.handle(CoreEvent::Quit));
+    let waited = asked.elapsed();
+    assert!(waited >= QUIT_WAIT, "it waited: {waited:?}");
+    assert!(
+        waited < QUIT_WAIT + Duration::from_secs(1),
+        "but not forever: {waited:?}"
+    );
+    assert_eq!(stuck.stops.load(Ordering::SeqCst), 0);
+}
+
+// The one-time import
+
+#[test]
+fn a_new_device_is_imported_once_before_its_worker_hears_its_values() {
+    let world = World::with(&[("a", 0xa)]);
+    let mut rig = Rig::new(&world, vec![driver("alpha", &[0xa])], Store::memory());
+    *rig.imports.answer.lock().unwrap() = Map::from_iter([("color".to_string(), json!("#00ff00"))]);
+    rig.start(1);
+    assert_eq!(
+        rig.imports.asked(),
+        [("alpha".to_string(), "a".to_string())]
+    );
+    assert!(rig.core.store.has("alpha:a"));
+    assert_eq!(rig.core.store.values("alpha:a")["color"], json!("#00ff00"));
+    let mut client = rig.connect(1);
+    let read = json!({"device": "alpha:a", "setting": "color"});
+    assert_eq!(
+        rig.request(&mut client, 1, "setting.read", read),
+        Ok(json!("#00ff00")),
+        "the worker got it as last written"
+    );
+
+    world.set(&[]);
+    rig.core.rescan();
+    rig.pump_until("gone", |rig| rig.core.devices.is_empty());
+    world.set(&[("a", 0xa)]);
+    rig.start(1);
+    assert_eq!(rig.imports.asked().len(), 1, "never again");
+}
+
+#[test]
+fn an_import_that_found_nothing_still_counts() {
+    let world = World::with(&[("a", 0xa)]);
+    let mut rig = Rig::new(&world, vec![driver("alpha", &[0xa])], Store::memory());
+    rig.start(1);
+    assert_eq!(rig.imports.asked().len(), 1);
+    assert!(rig.core.store.has("alpha:a"), "seen, with nothing stored");
+
+    world.set(&[]);
+    rig.core.rescan();
+    rig.pump_until("gone", |rig| rig.core.devices.is_empty());
+    world.set(&[("a", 0xa)]);
+    rig.start(1);
+    assert_eq!(rig.imports.asked().len(), 1);
+}
+
+#[test]
+fn a_device_already_stored_is_not_imported() {
+    let world = World::with(&[("a", 0xa)]);
+    let mut store = Store::memory();
+    store.set("alpha:a", "Fake a", "t", json!(true), Instant::now());
+    let mut rig = Rig::new(&world, vec![driver("alpha", &[0xa])], store);
+    rig.start(1);
+    assert!(rig.imports.asked().is_empty());
+}
+
+#[test]
+fn a_second_connection_is_not_imported_again() {
+    let (rig, _client) = dual_rig();
+    assert_eq!(
+        rig.imports.asked(),
+        [("dual".to_string(), "mouse".to_string())]
+    );
 }

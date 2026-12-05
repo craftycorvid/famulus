@@ -120,6 +120,9 @@ pub fn show(snapshot: &Snapshot) -> String {
             let value = snapshot.values.get(&spec.id).unwrap_or(&Value::Null);
             out += &format!("  {} ({}): {}\n", spec.label, spec.id, shown(spec, value));
             out += &format!("      accepts {}\n", accepts(spec));
+            if let Some(default) = &spec.default {
+                out += &format!("      default {}\n", default_text(spec, default));
+            }
             for note in notes(spec, snapshot) {
                 out += &format!("      {note}\n");
             }
@@ -168,6 +171,15 @@ fn shown(spec: &SettingSpec, value: &Value) -> String {
     }
 }
 
+/// A default in the form `set` takes, with a range's unit.
+fn default_text(spec: &SettingSpec, default: &Value) -> String {
+    let text = values::text(spec, default);
+    match spec.kind {
+        Kind::Range => text + &spec.unit,
+        _ => text,
+    }
+}
+
 /// What a setting accepts, in the forms `set` takes.
 pub fn accepts(spec: &SettingSpec) -> String {
     match spec.kind {
@@ -200,6 +212,10 @@ pub fn accepts(spec: &SettingSpec) -> String {
         Kind::Color => "#rrggbb".into(),
         Kind::Action => "no value: setting it runs it".into(),
         Kind::Text => "any text".into(),
+        Kind::Gradient => format!(
+            "#rrggbb, or <ms>ms <position>%:#rrggbb,… with 1 to {} stops, over {} to {} ms",
+            spec.max_items, spec.minimum, spec.maximum
+        ),
     }
 }
 

@@ -1145,9 +1145,20 @@ name = "famulus-bundle"
 version = "0.1.0-dev"
 
 [[package]]
+name = "famulus-devicedb"
+version = "0.1.0-dev"
+dependencies = [
+ "famulus-model",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "famulus-drivers"
 version = "0.1.0-dev"
 dependencies = [
+ "famulus-devicedb",
  "famulus-hid",
  "famulus-model",
  "serde_json",
@@ -1193,6 +1204,8 @@ dependencies = [
 name = "famulusctl"
 version = "0.1.0-dev"
 dependencies = [
+ "famulus-drivers",
+ "famulus-hid",
  "famulus-ipc",
  "famulus-model",
  "serde_json",

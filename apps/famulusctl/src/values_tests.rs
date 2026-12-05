@@ -103,6 +103,40 @@ fn name() -> SettingSpec {
     SettingSpec::new("name", "Name", Kind::Text, Group::Other)
 }
 
+fn gradient() -> SettingSpec {
+    SettingSpec::new("logo_color", "Logo color", Kind::Gradient, Group::Lighting)
+        .range(0, 30000, 1)
+        .max_items(14)
+}
+
+/// A SteelSeries button map, with choices a short form could trip on.
+fn buttons() -> SettingSpec {
+    let choices = vec![
+        Choice(json!("button1"), "Button 1".into()),
+        Choice(json!("button6"), "Button 6".into()),
+        Choice(json!("dpi"), "DPI switch".into()),
+        Choice(json!("pageup"), "PageUp".into()),
+        Choice(json!(","), ",".into()),
+        Choice(json!("keypad,"), "Keypad,".into()),
+        Choice(json!("="), "=".into()),
+    ];
+    SettingSpec::new(
+        "buttons_mapping",
+        "Buttons mapping",
+        Kind::ChoiceMap,
+        Group::Input,
+    )
+    .keys(vec![
+        (json!("button1"), "Button 1".into()),
+        (json!("button6"), "Button 6".into()),
+    ])
+    .key_choices(vec![
+        (json!("button1"), choices.clone()),
+        (json!("button6"), choices),
+    ])
+    .default_value(json!([["button1", "button1"], ["button6", "dpi"]]))
+}
+
 fn ok(spec: &SettingSpec, text: &str) -> Value {
     parse(spec, &t(text), None).unwrap_or_else(|e| panic!("{text:?}: {e}"))
 }
@@ -211,6 +245,75 @@ fn bad_maps_are_refused() {
 }
 
 #[test]
+fn a_map_merges_over_the_default_when_nothing_is_written() {
+    let expected = json!([["button1", "button1"], ["button6", "pageup"]]);
+    for current in [None, Some(&Value::Null)] {
+        assert_eq!(
+            parse(&buttons(), &t("button6=pageup"), current),
+            Ok(expected.clone())
+        );
+    }
+    let written = json!([["button1", "pageup"], ["button6", "button6"]]);
+    assert_eq!(
+        parse(&buttons(), &t("button6=dpi"), Some(&written)),
+        Ok(json!([["button1", "pageup"], ["button6", "dpi"]])),
+        "what was written comes before the default"
+    );
+}
+
+#[test]
+fn buttons_are_matched_by_value_then_by_label() {
+    assert_eq!(
+        parse(&buttons(), &t("Button 6=PageUp,button1=DPI switch"), None),
+        Ok(json!([["button1", "dpi"], ["button6", "pageup"]]))
+    );
+}
+
+#[test]
+fn choices_with_commas_and_equals_signs_read_back() {
+    let commas = json!([["button1", ","], ["button6", "keypad,"]]);
+    assert_eq!(text(&buttons(), &commas), "button1=,,button6=keypad,");
+    assert_eq!(
+        parse(&buttons(), &t("button1=,,button6=keypad,"), None),
+        Ok(commas)
+    );
+    let equals = json!([["button1", "="], ["button6", "dpi"]]);
+    assert_eq!(text(&buttons(), &equals), "button1==,button6=dpi");
+    assert_eq!(parse(&buttons(), &t("button1=="), None), Ok(equals));
+}
+
+#[test]
+fn gradients_take_a_colour_or_a_duration_and_stops() {
+    assert_eq!(ok(&gradient(), "#FF8000"), json!("#ff8000"));
+    let three = json!({
+        "duration": 1000,
+        "stops": [[0, "#ff0000"], [33, "#00ff00"], [66, "#0000ff"]]
+    });
+    assert_eq!(
+        ok(&gradient(), "1000ms 0%:#ff0000,33%:#00ff00,66%:#0000ff"),
+        three
+    );
+    assert_eq!(
+        ok(&gradient(), " 1000ms  0%:#FF0000, 33%:#00ff00 ,66:#0000ff "),
+        three,
+        "spaces, capitals, and rivalcfg's position without %"
+    );
+    for bad in [
+        "red",
+        "1000 0%:#ff0000",
+        "1000ms",
+        "ms 0%:#ff0000",
+        "1000ms 0%:red",
+        "1000ms 0%#ff0000",
+        "1000ms x%:#ff0000",
+        "1000ms 50%:#ff0000,10%:#00ff00",
+        "40000ms 0%:#ff0000",
+    ] {
+        err(&gradient(), &t(bad), None);
+    }
+}
+
+#[test]
 fn presets_are_a_comma_separated_list() {
     assert_eq!(ok(&presets(), "400,800,1600"), json!([400, 800, 1600]));
     assert_eq!(ok(&presets(), "400, 800"), json!([400, 800]));
@@ -296,6 +399,17 @@ fn values_print_in_the_form_they_are_parsed_from() {
         (color(), json!("#ff8000"), "#ff8000"),
         (reactive(), Value::Null, "off"),
         (name(), json!("Mouse"), "Mouse"),
+        (gradient(), json!("#ff8000"), "#ff8000"),
+        (
+            gradient(),
+            json!({"duration": 1000, "stops": [[0, "#ff0000"], [50, "#0000ff"]]}),
+            "1000ms 0%:#ff0000,50%:#0000ff",
+        ),
+        (
+            buttons(),
+            json!([["button1", "pageup"], ["button6", "dpi"]]),
+            "button1=pageup,button6=dpi",
+        ),
     ];
     for (spec, value, printed) in cases {
         assert_eq!(text(&spec, &value), printed, "{}", spec.id);

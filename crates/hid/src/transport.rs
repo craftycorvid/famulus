@@ -27,10 +27,19 @@ impl fmt::Display for TransportError {
 
 impl std::error::Error for TransportError {}
 
+/// The two kinds of report a host sends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReportType {
+    Output,
+    Feature,
+}
+
 /// One claimed HID interface, as a session sees it.
 pub trait Transport {
     /// Sends one output report (report id first).
     fn write(&mut self, report: &[u8]) -> Result<(), TransportError>;
+    /// Sends one feature report (report id first).
+    fn write_feature(&mut self, report: &[u8]) -> Result<(), TransportError>;
     /// The next input report, waiting until `deadline` at the latest.
     fn read(&mut self, deadline: Instant) -> Result<Vec<u8>, TransportError>;
 }
@@ -61,6 +70,9 @@ pub struct NullTransport;
 
 impl Transport for NullTransport {
     fn write(&mut self, _report: &[u8]) -> Result<(), TransportError> {
+        Err(TransportError::Gone)
+    }
+    fn write_feature(&mut self, _report: &[u8]) -> Result<(), TransportError> {
         Err(TransportError::Gone)
     }
     fn read(&mut self, _deadline: Instant) -> Result<Vec<u8>, TransportError> {

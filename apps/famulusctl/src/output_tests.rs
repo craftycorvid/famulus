@@ -297,3 +297,72 @@ fn an_action_has_no_value_to_note() {
         "{rainbow:?}"
     );
 }
+
+fn wheel() -> SettingSpec {
+    SettingSpec::new(
+        "wheel_color",
+        "Wheel color",
+        Kind::Gradient,
+        Group::Lighting,
+    )
+    .range(0, 30000, 1)
+    .max_items(14)
+    .write_only()
+}
+
+#[test]
+fn a_gradient_shows_in_its_short_form_and_says_what_it_takes() {
+    let mut snapshot = snapshot(0);
+    snapshot.settings.push(wheel());
+    snapshot.values.insert(
+        "wheel_color".into(),
+        json!({"duration": 1000, "stops": [[0, "#ff0000"], [50, "#0000ff"]]}),
+    );
+    let shown = show(&snapshot);
+    let wheel = setting(&shown, "Wheel color");
+    assert!(
+        wheel[0].contains("1000ms 0%:#ff0000,50%:#0000ff"),
+        "{wheel:?}"
+    );
+    let accepts = wheel.iter().find(|l| l.contains("accepts")).unwrap();
+    for part in [
+        "#rrggbb",
+        "<ms>ms <position>%:",
+        "1 to 14 stops",
+        "0 to 30000 ms",
+    ] {
+        assert!(accepts.contains(part), "{part:?} in {accepts}");
+    }
+}
+
+#[test]
+fn a_default_is_shown_but_never_as_the_value() {
+    let mut snapshot = snapshot(0);
+    snapshot
+        .settings
+        .push(wheel().default_value(json!("#00ff00")));
+    snapshot.values.insert("wheel_color".into(), Value::Null);
+    snapshot.settings[3] = snapshot.settings[3].clone().default_value(json!(10));
+    let shown = show(&snapshot);
+    let wheel = setting(&shown, "Wheel color");
+    assert!(wheel[0].contains("never written"), "{wheel:?}");
+    assert!(
+        wheel.iter().any(|l| l.trim() == "default #00ff00"),
+        "{wheel:?}"
+    );
+    let timer = setting(&shown, "Inactive time");
+    assert!(
+        timer[0].contains("30 min"),
+        "the value, not the default: {timer:?}"
+    );
+    assert!(
+        timer.iter().any(|l| l.trim() == "default 10 min"),
+        "with its unit: {timer:?}"
+    );
+    assert!(
+        !setting(&shown, "Report rate")
+            .iter()
+            .any(|l| l.contains("default")),
+        "no default, no line"
+    );
+}

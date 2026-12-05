@@ -308,3 +308,35 @@ fn a_memory_store_keeps_values_but_writes_nothing() {
     assert_eq!(store.deadline(), None, "nothing to write, so no timer");
     store.flush().unwrap();
 }
+
+// Devices seen with nothing stored
+
+#[test]
+fn a_touched_device_is_kept_with_no_values() {
+    let dir = TempDir::new();
+    let mut store = Store::open(&dir.0);
+    assert!(!store.has("steelseries:rival-3"));
+    store.touch("steelseries:rival-3", "SteelSeries Rival 3", Instant::now());
+    assert!(store.has("steelseries:rival-3"));
+    assert!(store.deadline().is_some(), "a change to write");
+    store.flush().unwrap();
+    assert_eq!(
+        dir.read()["devices"]["steelseries:rival-3"],
+        json!({"name": "SteelSeries Rival 3", "values": {}})
+    );
+    let reopened = Store::open(&dir.0);
+    assert!(reopened.has("steelseries:rival-3"));
+    assert!(reopened.values("steelseries:rival-3").is_empty());
+}
+
+#[test]
+fn touching_a_stored_device_keeps_its_values_and_writes_nothing() {
+    let dir = TempDir::new();
+    let mut store = Store::open(&dir.0);
+    let now = Instant::now();
+    store.set("x:y", "X", "dpi", json!(800), now);
+    store.flush().unwrap();
+    store.touch("x:y", "X", now);
+    assert_eq!(store.deadline(), None, "nothing changed");
+    assert_eq!(store.values("x:y")["dpi"], json!(800));
+}
