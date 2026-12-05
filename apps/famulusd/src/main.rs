@@ -7,6 +7,7 @@
 
 mod core;
 mod priority;
+mod runtime;
 mod server;
 mod store;
 mod tray;
