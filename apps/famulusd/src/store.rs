@@ -25,13 +25,13 @@ pub const QUIET: Duration = Duration::from_secs(1);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Os {
     Linux,
-    MacOs,
+    Mac,
     Windows,
 }
 
 impl Os {
     pub const CURRENT: Os = if cfg!(target_os = "macos") {
-        Os::MacOs
+        Os::Mac
     } else if cfg!(windows) {
         Os::Windows
     } else {
@@ -42,8 +42,22 @@ impl Os {
 /// Where the state file lives: `FAMULUS_CONFIG_DIR`, otherwise each OS's
 /// place for settings. `None` if the environment names no such place.
 pub fn config_dir(os: Os, var: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    let _ = (os, var);
-    todo!("store::config_dir")
+    let set = |name: &str| var(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    if let Some(dir) = set("FAMULUS_CONFIG_DIR") {
+        return Some(dir);
+    }
+    match os {
+        Os::Linux => set("XDG_CONFIG_HOME")
+            .filter(|dir| dir.is_absolute())
+            .or_else(|| set("HOME").map(|home| home.join(".config")))
+            .map(|dir| dir.join("famulus")),
+        Os::Mac => set("HOME").map(|home| {
+            home.join("Library")
+                .join("Application Support")
+                .join("boo.corvid.famulus")
+        }),
+        Os::Windows => set("APPDATA").map(|dir| dir.join("famulus")),
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -63,8 +77,8 @@ pub struct Store {
     /// `None`: in memory only, never written.
     dir: Option<PathBuf>,
     devices: BTreeMap<String, Entry>,
-    /// When the oldest unsaved change was made... or rather the latest: the
-    /// write waits for [`QUIET`] after it.
+    /// When the latest unsaved change was made; the write waits for
+    /// [`QUIET`] after it.
     changed: Option<Instant>,
 }
 
@@ -82,31 +96,107 @@ impl Store {
     /// one that can't be read is renamed to `devices.json.bad-<unix time>`,
     /// with one log line, and the store starts empty.
     pub fn open(dir: &Path) -> Store {
-        let _ = dir;
-        todo!("Store::open")
+        let path = dir.join(FILE);
+        let devices = match std::fs::read_to_string(&path) {
+            Ok(text) => match serde_json::from_str::<StateFile>(&text) {
+                Ok(file) if file.version == 1 => file.devices,
+                Ok(file) => {
+                    set_aside(&path, &format!("version {} isn't 1", file.version));
+                    BTreeMap::new()
+                }
+                Err(e) => {
+                    set_aside(&path, &e.to_string());
+                    BTreeMap::new()
+                }
+            },
+            Err(e) if e.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
+            Err(e) => {
+                set_aside(&path, &e.to_string());
+                BTreeMap::new()
+            }
+        };
+        Store {
+            dir: Some(dir.to_path_buf()),
+            devices,
+            changed: None,
+        }
     }
 
     /// A device's stored values.
     pub fn values(&self, id: &str) -> Map<String, Value> {
-        let _ = id;
-        todo!("Store::values")
+        self.devices
+            .get(id)
+            .map(|entry| entry.values.clone())
+            .unwrap_or_default()
     }
 
     /// Stores a value. The write waits until changes have been quiet for [`QUIET`].
     pub fn set(&mut self, id: &str, name: &str, setting: &str, value: Value, now: Instant) {
-        let _ = (id, name, setting, value, now);
-        todo!("Store::set")
+        let entry = self.devices.entry(id.to_string()).or_default();
+        if entry.name == name && entry.values.get(setting) == Some(&value) {
+            return;
+        }
+        entry.name = name.into();
+        entry.values.insert(setting.into(), value);
+        self.changed = Some(now);
     }
 
     /// When the unsaved changes should be written, if there are any.
     pub fn deadline(&self) -> Option<Instant> {
-        todo!("Store::deadline")
+        self.dir.as_ref()?;
+        self.changed.map(|changed| changed + QUIET)
     }
 
     /// Writes unsaved changes, if any, through a temporary file and a rename,
     /// so the file is never half-written.
     pub fn flush(&mut self) -> io::Result<()> {
-        todo!("Store::flush")
+        let Some(dir) = &self.dir else {
+            return Ok(());
+        };
+        if self.changed.is_none() {
+            return Ok(());
+        }
+        let file = StateFile {
+            version: 1,
+            devices: self.devices.clone(),
+        };
+        let mut text = serde_json::to_string_pretty(&file).map_err(io::Error::other)?;
+        text.push('\n');
+        std::fs::create_dir_all(dir)?;
+        let temporary = dir.join(format!("{FILE}.tmp"));
+        let written = (|| {
+            let mut out = std::fs::File::create(&temporary)?;
+            io::Write::write_all(&mut out, text.as_bytes())?;
+            out.sync_all()?;
+            drop(out);
+            std::fs::rename(&temporary, dir.join(FILE))
+        })();
+        if written.is_err() && temporary.is_file() {
+            let _ = std::fs::remove_file(&temporary);
+        }
+        written?;
+        self.changed = None;
+        Ok(())
+    }
+}
+
+/// Renames a state file that can't be read, so the daemon can start empty
+/// without losing it.
+fn set_aside(path: &Path, why: &str) {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let bad = path.with_file_name(format!("{FILE}.bad-{stamp}"));
+    match std::fs::rename(path, &bad) {
+        Ok(()) => eprintln!(
+            "famulusd: can't read {} ({why}); moved it to {} and starting with nothing stored",
+            path.display(),
+            bad.display()
+        ),
+        Err(e) => eprintln!(
+            "famulusd: can't read {} ({why}), nor move it aside ({e}); starting with nothing stored",
+            path.display()
+        ),
     }
 }
 

@@ -62,7 +62,7 @@ fn famulus_config_dir_overrides_every_os() {
         ("HOME", "/home/a"),
         ("APPDATA", r"C:\Users\a\AppData\Roaming"),
     ]);
-    for os in [Os::Linux, Os::MacOs, Os::Windows] {
+    for os in [Os::Linux, Os::Mac, Os::Windows] {
         assert_eq!(config_dir(os, &vars), Some(PathBuf::from("/tmp/famulus-x")));
     }
 }
@@ -92,12 +92,12 @@ fn linux_uses_xdg_config_home_then_dot_config() {
 fn macos_uses_application_support_under_the_bundle_id() {
     let home = env(&[("HOME", "/Users/a")]);
     assert_eq!(
-        config_dir(Os::MacOs, &home),
+        config_dir(Os::Mac, &home),
         Some(PathBuf::from(
             "/Users/a/Library/Application Support/boo.corvid.famulus"
         ))
     );
-    assert_eq!(config_dir(Os::MacOs, &env(&[])), None);
+    assert_eq!(config_dir(Os::Mac, &env(&[])), None);
 }
 
 #[test]
