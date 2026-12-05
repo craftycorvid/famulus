@@ -40,7 +40,7 @@ fn parse(args: Vec<String>) -> Option<Options> {
         label: "famulusd".into(),
         ui: None,
         budgets: concat!(env!("CARGO_MANIFEST_DIR"), "/budgets.toml").into(),
-        settle: Duration::from_secs(3),
+        settle: Duration::from_secs(15),
         window: Duration::from_secs(10),
     };
     let seconds = |value: Option<String>| value?.parse().ok().map(Duration::from_secs);
@@ -142,10 +142,7 @@ fn run(options: &Options) -> Result<bool, String> {
         let _ = std::fs::remove_file(endpoint.path());
     }
 
-    let table = markdown(
-        &format!("Idle on {os}, {} s window", options.window.as_secs()),
-        &rows,
-    );
+    let table = markdown(&title(os, options.settle, options.window), &rows);
     print!("{table}");
     if let Some(path) = std::env::var_os("GITHUB_STEP_SUMMARY") {
         std::fs::OpenOptions::new()
@@ -160,6 +157,14 @@ fn run(options: &Options) -> Result<bool, String> {
         eprintln!("famulus-budget: {}: {problem}", rows[0].label);
     }
     Ok(problems.is_empty())
+}
+
+fn title(os: &str, settle: Duration, window: Duration) -> String {
+    format!(
+        "Idle on {os}: {} s to settle, then a {} s window",
+        settle.as_secs(),
+        window.as_secs()
+    )
 }
 
 fn private_endpoint() -> Endpoint {
