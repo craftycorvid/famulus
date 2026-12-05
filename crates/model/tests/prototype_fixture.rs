@@ -7,7 +7,8 @@ use famulus_model::{Battery, BatteryState, Group, Kind, SettingSpec};
 use serde_json::{Value, json};
 
 fn devices() -> Vec<Value> {
-    let fixture: Value = serde_json::from_str(include_str!("fixtures/prototype_demo.json")).unwrap();
+    let fixture: Value =
+        serde_json::from_str(include_str!("fixtures/prototype_demo.json")).unwrap();
     fixture["devices"].as_array().unwrap().clone()
 }
 
@@ -18,7 +19,12 @@ fn every_prototype_setting_spec_round_trips() {
         for spec in device["settings"].as_array().unwrap() {
             let parsed: SettingSpec = serde_json::from_value(spec.clone())
                 .unwrap_or_else(|e| panic!("{}: {e}", spec["id"]));
-            assert_eq!(serde_json::to_value(&parsed).unwrap(), *spec, "{}", spec["id"]);
+            assert_eq!(
+                serde_json::to_value(&parsed).unwrap(),
+                *spec,
+                "{}",
+                spec["id"]
+            );
             count += 1;
         }
     }
@@ -50,11 +56,20 @@ fn fixture_covers_every_kind_but_text() {
 #[test]
 fn enums_use_the_prototype_spellings() {
     assert_eq!(serde_json::to_value(Kind::Text).unwrap(), json!("text"));
-    assert_eq!(serde_json::to_value(Kind::ChoiceMap).unwrap(), json!("choice_map"));
-    assert_eq!(serde_json::to_value(Kind::DpiPresets).unwrap(), json!("dpi_presets"));
+    assert_eq!(
+        serde_json::to_value(Kind::ChoiceMap).unwrap(),
+        json!("choice_map")
+    );
+    assert_eq!(
+        serde_json::to_value(Kind::DpiPresets).unwrap(),
+        json!("dpi_presets")
+    );
     // Groups travel by Python enum *name*, not their display value.
     assert_eq!(serde_json::to_value(Group::Input).unwrap(), json!("INPUT"));
-    assert_eq!(serde_json::to_value(BatteryState::Discharging).unwrap(), json!("discharging"));
+    assert_eq!(
+        serde_json::to_value(BatteryState::Discharging).unwrap(),
+        json!("discharging")
+    );
 }
 
 #[test]
