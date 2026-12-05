@@ -471,8 +471,9 @@ This spec doesn't:
 
 11. With the Aerox 9:
     - it shows as one device, `steelseries:aerox-9-wireless`, over the dongle and over the cable;
-    - `famulusctl set` changes polling rate, DPI presets, a zone colour and a button, and each
-      shows as last written;
+    - `famulusctl set` changes polling rate, DPI presets and a zone colour, and each shows as
+      last written. (The Aerox 9 has no button setting in rivalcfg 4.17.0, so buttons are covered
+      by the golden tests and criterion 8, not by hardware.)
     - the save follows 2 s later;
     - battery is shown, and `null` while the mouse sleeps;
     - switching between cable and dongle keeps the id and the last-written values;
