@@ -27,10 +27,12 @@ for bin in $binaries; do
     lipo -create -output "$universal/$bin" \
         "target/aarch64-apple-darwin/release/$bin" "target/x86_64-apple-darwin/release/$bin"
     archs=$(lipo -archs "$universal/$bin")
-    case " $archs " in
-        *" arm64 "*" x86_64 "* | *" x86_64 "*" arm64 "*) echo "$bin: $archs" ;;
-        *) echo "build-app.sh: $bin is not universal ($archs)" >&2; exit 1 ;;
-    esac
+    # -verify_arch exits 0 only if every architecture named is in the file.
+    if ! lipo "$universal/$bin" -verify_arch arm64 x86_64; then
+        echo "build-app.sh: $bin is not universal ($archs)" >&2
+        exit 1
+    fi
+    echo "$bin: $archs"
 done
 
 build=${FAMULUS_BUILD_NUMBER:-$(git rev-list --count HEAD)}
