@@ -1,6 +1,6 @@
 # macOS builds: signing and notarization
 
-Famulus ships on macOS as `Famulus.app` (bundle ID `io.github.craftycorvid.Famulus`) inside a
+Famulus ships on macOS as `Famulus.app` (bundle ID `boo.corvid.famulus`) inside a
 disk image. The app holds three universal (Apple silicon and Intel) executables in
 `Contents/MacOS`:
 
@@ -99,7 +99,7 @@ certificate holder and CI logs of a public repository are public.
 1. It imports the certificate into a temporary keychain with a random password, and signs with
    the identity's SHA-1 hash, so your name doesn't appear in the workflow's code.
 2. It signs inside out with the hardened runtime and a secure timestamp: `famulusd` and
-   `famulusctl`, each with its own identifier (`io.github.craftycorvid.Famulus.famulusd` and
+   `famulusctl`, each with its own identifier (`boo.corvid.famulus.famulusd` and
    `….famulusctl`), then the bundle. It never uses `--deep`.
 3. It notarizes the zipped app and staples it, builds the disk image from the stapled app, signs
    the image, and notarizes and staples that too. Each stapled ticket lets Gatekeeper accept the

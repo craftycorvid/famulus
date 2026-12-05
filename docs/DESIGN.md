@@ -105,9 +105,10 @@ synthetic input such as software macros (anti-cheat risk).
 - **P7. Own configuration:** TOML files in each OS's standard config directory. Settings from Solaar
   and rivalcfg can be imported once. Famulus never writes to their files; the prototype did, through
   Solaar's config.
-- **P8. Identifiers:** the app ID and macOS bundle ID is `io.github.craftycorvid.Famulus` (chosen
-  in M0, spec 3). Signed helpers append `.famulusd` and `.famulusctl`. A domain of the project's
-  own could replace it, but only before the first public release: a changed bundle ID loses
+- **P8. Identifiers:** the app ID and macOS bundle ID is `boo.corvid.famulus`, under the
+  maintainer's domain (chosen at the M0 review, in place of spec 3's first choice,
+  `io.github.craftycorvid.Famulus`, before any build shipped). Signed helpers append `.famulusd`
+  and `.famulusctl`. It must not change after the first public release: a changed bundle ID loses
   users' permission grants and preferences.
 
 ## 4. Baseline (measured 2026-12-04, CachyOS, Linux 7.3)
@@ -569,7 +570,6 @@ Contributors can add simple devices as data (section 7.3), which should speed up
   GitLab metadata; vial-gui and dualsensectl only through GitHub metadata.
 - **Logitech's newer headset protocol ("Centurion",** present in Solaar 1.1.20): decide whether it
   belongs in M1 or in headset wave 1.
-- **Identifiers (P8)** must be decided before the first signed macOS build.
 
 ## Appendix A: Reference hardware on the dev machine
 
