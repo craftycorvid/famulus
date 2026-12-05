@@ -123,7 +123,8 @@ implementations:
   reference hardware into replay tests.
 
 `famulusd --record <dir>` writes one recording per claimed interface (`<dir>/<interface id>.jsonl`,
-with each `:` of the id written as `-`, which Windows allows in file names).
+with each `:` of the id written as `-`, which Windows allows in file names). With `--demo` it is a
+usage error: the demo has no HID traffic to record.
 The first line of each recording is a header naming the interface and warning that recordings can
 contain serial numbers; `famulusd --help` gives the same warning (P6: nothing is shared unless the
 user chooses to share it).
@@ -237,7 +238,7 @@ The device manager has two halves, so the core thread never waits on a device:
   | Method | Params | Result |
   |---|---|---|
   | `hello` | as in v0 | as in v0 |
-  | `devices.list` | none | For each device: `DeviceInfo` (without the info pairs), `online`, `battery` |
+  | `devices.list` | none | For each device, sorted by id: `DeviceInfo` (without the info pairs), `online`, `battery` |
   | `device.snapshot` | `device` | `DeviceInfo` with the info pairs, `online`, `battery`, the setting specs, and their values from the session's cache (write-only ones from the store, or null if never written) |
   | `setting.read` | `device`, `setting` | A fresh read from the device. For a write-only setting, its last-written value, without device traffic |
   | `setting.write` | `device`, `setting`, `value` | The accepted value, read back where the device can report it. An `action` takes `null` |
@@ -291,6 +292,8 @@ The device manager has two halves, so the core thread never waits on a device:
   daemon checks it again.
 - **Exit codes:** 0 for success, 1 for a daemon or device error (with the error's message), 2 for
   a usage error.
+  - A value the setting doesn't accept is a usage error: it is caught before anything is sent.
+  - A device or setting that doesn't exist is a daemon error, as if the daemon had answered it.
 
 ### Demo mode
 
