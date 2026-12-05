@@ -83,17 +83,27 @@ impl<R> Port<R> {
     }
 }
 
-impl<R> Transport for Port<R> {
-    fn write(&mut self, report: &[u8]) -> Result<(), TransportError> {
+impl<R> Port<R> {
+    fn send(&mut self, kind: ReportType, report: &[u8]) -> Result<(), TransportError> {
         let writer = self.writer.as_mut().ok_or(TransportError::Gone)?;
         if let Some(recorder) = &self.recorder {
-            recorder.record(Direction::Out, report);
+            let dir = match kind {
+                ReportType::Output => Direction::Out,
+                ReportType::Feature => Direction::Feature,
+            };
+            recorder.record(dir, report);
         }
-        writer(ReportType::Output, report)
+        writer(kind, report)
+    }
+}
+
+impl<R> Transport for Port<R> {
+    fn write(&mut self, report: &[u8]) -> Result<(), TransportError> {
+        self.send(ReportType::Output, report)
     }
 
-    fn write_feature(&mut self, _report: &[u8]) -> Result<(), TransportError> {
-        todo!("feature reports")
+    fn write_feature(&mut self, report: &[u8]) -> Result<(), TransportError> {
+        self.send(ReportType::Feature, report)
     }
 
     fn read(&mut self, deadline: Instant) -> Result<Vec<u8>, TransportError> {
@@ -116,7 +126,9 @@ pub fn hidapi_writer(device: HidDevice) -> Writer {
             .write(report)
             .map(drop)
             .map_err(|e| TransportError::Io(e.to_string())),
-        ReportType::Feature => todo!("feature reports"),
+        ReportType::Feature => device
+            .send_feature_report(report)
+            .map_err(|e| TransportError::Io(e.to_string())),
     })
 }
 

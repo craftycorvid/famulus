@@ -2,13 +2,31 @@
 //! Transports for tests: a scripted fake, and replays of real recordings.
 
 use crate::record::{Direction, Entry};
-use crate::transport::{Transport, TransportError, from_hex, to_hex};
+use crate::transport::{ReportType, Transport, TransportError, from_hex, to_hex};
 use std::collections::VecDeque;
 use std::time::Instant;
 
 enum Step {
-    Expect { out: Vec<u8>, replies: Vec<Vec<u8>> },
+    Expect {
+        kind: ReportType,
+        out: Vec<u8>,
+        replies: Vec<Vec<u8>>,
+    },
     Input(Vec<u8>),
+}
+
+fn kind_name(kind: ReportType) -> &'static str {
+    match kind {
+        ReportType::Output => "output",
+        ReportType::Feature => "feature",
+    }
+}
+
+fn with_article(kind: ReportType) -> &'static str {
+    match kind {
+        ReportType::Output => "an output",
+        ReportType::Feature => "a feature",
+    }
 }
 
 /// A scripted interface. Each step expects one output report and answers
@@ -27,17 +45,22 @@ impl FakeTransport {
     }
 
     /// Expects `out` next, and answers it with `replies`.
-    pub fn expect(mut self, out: &[u8], replies: &[&[u8]]) -> Self {
+    pub fn expect(self, out: &[u8], replies: &[&[u8]]) -> Self {
+        self.expect_kind(ReportType::Output, out, replies)
+    }
+
+    /// Expects the feature report `out` next, and answers it with `replies`.
+    pub fn expect_feature(self, out: &[u8], replies: &[&[u8]]) -> Self {
+        self.expect_kind(ReportType::Feature, out, replies)
+    }
+
+    fn expect_kind(mut self, kind: ReportType, out: &[u8], replies: &[&[u8]]) -> Self {
         self.steps.push_back(Step::Expect {
+            kind,
             out: out.to_vec(),
             replies: replies.iter().map(|r| r.to_vec()).collect(),
         });
         self
-    }
-
-    /// Expects the feature report `out` next, and answers it with `replies`.
-    pub fn expect_feature(self, _out: &[u8], _replies: &[&[u8]]) -> Self {
-        todo!("feature reports")
     }
 
     /// Delivers `report` unasked, once the steps before it have run.
@@ -53,7 +76,12 @@ impl FakeTransport {
             .steps
             .iter()
             .map(|step| match step {
-                Step::Expect { out, .. } => format!("expect {}", to_hex(out)),
+                Step::Expect {
+                    kind: ReportType::Output,
+                    out,
+                    ..
+                } => format!("expect {}", to_hex(out)),
+                Step::Expect { out, .. } => format!("expect feature {}", to_hex(out)),
                 Step::Input(report) => format!("input {}", to_hex(report)),
             })
             .chain(self.inbox.iter().map(|r| format!("unread {}", to_hex(r))))
@@ -75,25 +103,57 @@ impl FakeTransport {
     }
 }
 
-impl Transport for FakeTransport {
-    fn write(&mut self, report: &[u8]) -> Result<(), TransportError> {
+impl FakeTransport {
+    fn sent(&mut self, kind: ReportType, report: &[u8]) -> Result<(), TransportError> {
         self.deliver_input();
         match self.steps.pop_front() {
-            Some(Step::Expect { out, replies }) if out == report => {
+            Some(Step::Expect {
+                kind: expected,
+                out,
+                replies,
+            }) if expected == kind && out == report => {
                 self.inbox.extend(replies);
                 Ok(())
             }
-            Some(Step::Expect { out, .. }) => panic!(
-                "unexpected report {}, expected {}",
+            Some(Step::Expect {
+                kind: expected,
+                out,
+                ..
+            }) if expected == kind => {
+                let word = if kind == ReportType::Feature {
+                    "feature "
+                } else {
+                    ""
+                };
+                panic!(
+                    "unexpected {word}report {}, expected {}",
+                    to_hex(report),
+                    to_hex(&out)
+                )
+            }
+            Some(Step::Expect {
+                kind: expected,
+                out,
+                ..
+            }) => panic!(
+                "unexpected {} report {}, expected {} report {}",
+                kind_name(kind),
                 to_hex(report),
+                with_article(expected),
                 to_hex(&out)
             ),
             _ => panic!("unexpected report {}: the script has ended", to_hex(report)),
         }
     }
+}
 
-    fn write_feature(&mut self, _report: &[u8]) -> Result<(), TransportError> {
-        todo!("feature reports")
+impl Transport for FakeTransport {
+    fn write(&mut self, report: &[u8]) -> Result<(), TransportError> {
+        self.sent(ReportType::Output, report)
+    }
+
+    fn write_feature(&mut self, report: &[u8]) -> Result<(), TransportError> {
+        self.sent(ReportType::Feature, report)
     }
 
     fn read(&mut self, _deadline: Instant) -> Result<Vec<u8>, TransportError> {
@@ -142,7 +202,7 @@ impl ReplayTransport {
         let left: Vec<String> = self
             .entries
             .iter()
-            .filter(|(dir, _)| *dir == Direction::Out)
+            .filter(|(dir, _)| *dir != Direction::In)
             .map(|(_, data)| to_hex(data))
             .collect();
         if left.is_empty() {
@@ -162,28 +222,41 @@ impl ReplayTransport {
     }
 }
 
-impl Transport for ReplayTransport {
-    fn write(&mut self, report: &[u8]) -> Result<(), TransportError> {
+impl ReplayTransport {
+    fn sent(&mut self, dir: Direction, report: &[u8]) -> Result<(), TransportError> {
         self.deliver_input();
+        let name = |dir: &Direction| match dir {
+            Direction::Feature => "feature report",
+            _ => "output report",
+        };
         match self.entries.front() {
-            Some((_, recorded)) if recorded == report => {
+            Some((recorded_dir, recorded)) if *recorded_dir == dir && recorded == report => {
                 self.entries.pop_front();
                 Ok(())
             }
-            Some((_, recorded)) => Err(TransportError::Io(format!(
-                "replay: the recording has {} next, not {}",
+            Some((recorded_dir, recorded)) => Err(TransportError::Io(format!(
+                "replay: the recording has {} {} next, not {} {}",
+                name(recorded_dir),
                 to_hex(recorded),
+                name(&dir),
                 to_hex(report)
             ))),
             None => Err(TransportError::Io(format!(
-                "replay: the recording has ended, but {} was sent",
+                "replay: the recording has ended, but {} {} was sent",
+                name(&dir),
                 to_hex(report)
             ))),
         }
     }
+}
 
-    fn write_feature(&mut self, _report: &[u8]) -> Result<(), TransportError> {
-        todo!("feature reports")
+impl Transport for ReplayTransport {
+    fn write(&mut self, report: &[u8]) -> Result<(), TransportError> {
+        self.sent(Direction::Out, report)
+    }
+
+    fn write_feature(&mut self, report: &[u8]) -> Result<(), TransportError> {
+        self.sent(Direction::Feature, report)
     }
 
     fn read(&mut self, _deadline: Instant) -> Result<Vec<u8>, TransportError> {

@@ -73,7 +73,7 @@ impl Transport for NullTransport {
         Err(TransportError::Gone)
     }
     fn write_feature(&mut self, _report: &[u8]) -> Result<(), TransportError> {
-        todo!("feature reports")
+        Err(TransportError::Gone)
     }
     fn read(&mut self, _deadline: Instant) -> Result<Vec<u8>, TransportError> {
         Err(TransportError::Gone)
