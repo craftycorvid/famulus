@@ -317,3 +317,10 @@ fn a_label_that_reads_as_another_value_prints_as_its_value() {
     assert_eq!(text(&tricky, &json!(1)), "1");
     assert_eq!(parse(&tricky, &t("1"), None), Ok(json!(1)));
 }
+
+#[test]
+fn a_missing_value_prints_as_none_unless_it_can_mean_off() {
+    assert_eq!(text(&color(), &Value::Null), "none", "never written");
+    assert_eq!(text(&reactive(), &Value::Null), "off");
+    assert_eq!(text(&presets(), &Value::Null), "none");
+}

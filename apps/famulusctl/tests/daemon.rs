@@ -345,3 +345,19 @@ fn an_unknown_device_or_setting_exits_1() {
     let why = daemon.fails(&["get", "superlight", "nope"], 1);
     assert!(why.contains("report_rate"), "lists the settings: {why}");
 }
+
+#[test]
+fn output_into_a_closed_pipe_stops_quietly() {
+    let daemon = Daemon::demo();
+    let mut probe = daemon
+        .ctl(&["probe"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Like `famulusctl probe | head -1`, but nothing is read at all.
+    drop(probe.stdout.take());
+    let out = probe.wait_with_output().unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!stderr.contains("panicked"), "{stderr}");
+}

@@ -283,3 +283,17 @@ fn notes_say_what_is_write_only_and_what_is_locked() {
     let presets = setting(&locked, "Presets");
     assert!(presets[0].contains("never written"), "{presets:?}");
 }
+
+#[test]
+fn an_action_has_no_value_to_note() {
+    let mut snapshot = snapshot(0);
+    snapshot
+        .settings
+        .push(SettingSpec::new("rainbow", "Rainbow", Kind::Action, Group::Lighting).write_only());
+    let shown = show(&snapshot);
+    let rainbow = setting(&shown, "Rainbow");
+    assert!(
+        !rainbow.iter().any(|l| l.contains("write-only")),
+        "{rainbow:?}"
+    );
+}

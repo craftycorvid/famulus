@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! How famulusctl prints things.
 
+use crate::values;
 use famulus_ipc::Event;
-use famulus_model::{Battery, DeviceKind, DeviceStatus, Snapshot};
+use famulus_model::{
+    Battery, Choice, DeviceKind, DeviceStatus, Group, Kind, SettingSpec, Snapshot,
+};
+use serde_json::Value;
 
 /// The `list` table: id, kind, online state, battery and name.
 pub fn table(devices: &[DeviceStatus]) -> String {
@@ -85,8 +89,186 @@ pub fn battery(battery: Option<&Battery>) -> String {
 /// `show`: the device, then its settings by group, each with its value,
 /// what it accepts and any notes.
 pub fn show(snapshot: &Snapshot) -> String {
-    let _ = snapshot;
-    todo!("output::show")
+    let status = &snapshot.status;
+    let mut out = format!("{}  {}\n", status.info.name, status.info.id);
+    let mut state = vec![
+        kind(status.info.kind).to_string(),
+        if status.online { "online" } else { "offline" }.into(),
+    ];
+    if let Some(battery) = &status.battery {
+        state.push(format!("battery {}", battery.summary()));
+    }
+    if let Some(via) = &status.info.via {
+        state.push(format!("via {via}"));
+    }
+    out += &state.join(", ");
+    out.push('\n');
+    for (label, value) in &snapshot.details {
+        out += &format!("{label}: {value}\n");
+    }
+    for group in GROUPS {
+        let settings: Vec<&SettingSpec> = snapshot
+            .settings
+            .iter()
+            .filter(|s| s.group == group)
+            .collect();
+        if settings.is_empty() {
+            continue;
+        }
+        out += &format!("\n{}\n", group_name(group));
+        for spec in settings {
+            let value = snapshot.values.get(&spec.id).unwrap_or(&Value::Null);
+            out += &format!("  {} ({}): {}\n", spec.label, spec.id, shown(spec, value));
+            out += &format!("      accepts {}\n", accepts(spec));
+            for note in notes(spec, snapshot) {
+                out += &format!("      {note}\n");
+            }
+            if !spec.description.is_empty() {
+                out += &format!("      {}\n", spec.description);
+            }
+        }
+    }
+    out
+}
+
+/// Groups in the order `show` prints them.
+const GROUPS: [Group; 6] = [
+    Group::Performance,
+    Group::Audio,
+    Group::Lighting,
+    Group::Power,
+    Group::Input,
+    Group::Other,
+];
+
+fn group_name(group: Group) -> &'static str {
+    match group {
+        Group::Performance => "Performance",
+        Group::Audio => "Audio",
+        Group::Lighting => "Lighting",
+        Group::Power => "Power",
+        Group::Input => "Buttons & Scrolling",
+        Group::Other => "Other",
+    }
+}
+
+/// A value for reading: the short form, a range's unit, and words for a
+/// value that isn't there.
+fn shown(spec: &SettingSpec, value: &Value) -> String {
+    match (spec.kind, value) {
+        (Kind::Action, _) => "an action".into(),
+        (Kind::Color, Value::Null) if spec.allow_off && !spec.readable => {
+            "off, or never written".into()
+        }
+        (Kind::Color, Value::Null) if spec.allow_off => "off".into(),
+        (_, Value::Null) if !spec.readable => "never written".into(),
+        (_, Value::Null) => "unknown".into(),
+        (Kind::Range, value) => format!("{}{}", values::text(spec, value), spec.unit),
+        (_, value) => values::text(spec, value),
+    }
+}
+
+/// What a setting accepts, in the forms `set` takes.
+pub fn accepts(spec: &SettingSpec) -> String {
+    match spec.kind {
+        Kind::Toggle => "on or off".into(),
+        Kind::Choice => format!("one of {}", choices(&spec.choices)),
+        Kind::Range => range(spec),
+        Kind::MultiRange => format!("key=value for {}; each {}", keys(spec), range(spec)),
+        Kind::ChoiceMap => {
+            let first = spec.key_choices.first().map(|(_, c)| c);
+            let each = if spec.key_choices.iter().all(|(_, c)| Some(c) == first) {
+                format!(
+                    "each one of {}",
+                    choices(first.map_or(&[][..], Vec::as_slice))
+                )
+            } else {
+                spec.key_choices
+                    .iter()
+                    .map(|(key, c)| format!("{} one of {}", values::plain(key), choices(c)))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            };
+            format!("key=value for {}; {each}", keys(spec))
+        }
+        Kind::DpiPresets => format!(
+            "1 to {} comma-separated values, each {}",
+            spec.max_items,
+            range(spec)
+        ),
+        Kind::Color if spec.allow_off => "#rrggbb, or off".into(),
+        Kind::Color => "#rrggbb".into(),
+        Kind::Action => "no value: setting it runs it".into(),
+        Kind::Text => "any text".into(),
+    }
+}
+
+fn range(spec: &SettingSpec) -> String {
+    let mut text = format!("{} to {}{}", spec.minimum, spec.maximum, spec.unit);
+    if spec.step > 1 {
+        text += &format!(", in steps of {}", spec.step);
+    }
+    text
+}
+
+fn keys(spec: &SettingSpec) -> String {
+    let keys: Vec<String> = spec
+        .keys
+        .iter()
+        .map(|(key, label)| {
+            let key = values::plain(key);
+            if *label == key {
+                key
+            } else {
+                format!("{key} ({label})")
+            }
+        })
+        .collect();
+    format!("keys {}", keys.join(", "))
+}
+
+/// Choices as `set` takes them: the label when it starts with the value,
+/// otherwise both. A long list is cut short.
+fn choices(choices: &[Choice]) -> String {
+    let items: Vec<String> = choices
+        .iter()
+        .map(|Choice(value, label)| {
+            let value = values::plain(value);
+            if label.starts_with(&value) {
+                label.clone()
+            } else {
+                format!("{value} ({label})")
+            }
+        })
+        .collect();
+    if items.len() <= 10 {
+        return items.join(", ");
+    }
+    format!(
+        "{}, …, {} ({} choices)",
+        items[..3].join(", "),
+        items[items.len() - 1],
+        items.len()
+    )
+}
+
+fn notes(spec: &SettingSpec, snapshot: &Snapshot) -> Vec<String> {
+    let mut notes = Vec::new();
+    if !spec.readable && spec.kind != Kind::Action {
+        notes.push("write-only: last written".into());
+    }
+    if let Some(owner) = &spec.locked_by
+        && let Some(held) = snapshot.values.get(owner)
+        && !spec.unlocked_values.contains(held)
+    {
+        let held = snapshot
+            .settings
+            .iter()
+            .find(|s| &s.id == owner)
+            .map_or_else(|| values::plain(held), |s| values::text(s, held));
+        notes.push(format!("locked by {owner} ({held})"));
+    }
+    notes
 }
 
 #[cfg(test)]

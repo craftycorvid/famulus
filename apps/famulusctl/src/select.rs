@@ -12,8 +12,22 @@ pub enum Miss<'a> {
 }
 
 pub fn select<'a>(devices: &'a [DeviceStatus], query: &str) -> Result<&'a DeviceStatus, Miss<'a>> {
-    let _ = (devices, query);
-    todo!("select")
+    if let Some(device) = devices.iter().find(|d| d.info.id == query) {
+        return Ok(device);
+    }
+    let lower = query.to_lowercase();
+    let rules: [&dyn Fn(&DeviceStatus) -> bool; 2] = [&|d| d.info.id.starts_with(query), &|d| {
+        d.info.name.to_lowercase().contains(&lower)
+    }];
+    for rule in rules {
+        let matches: Vec<&DeviceStatus> = devices.iter().filter(|d| rule(d)).collect();
+        match matches.as_slice() {
+            [] => continue,
+            [device] => return Ok(device),
+            _ => return Err(Miss::Ambiguous(matches)),
+        }
+    }
+    Err(Miss::Nothing)
 }
 
 #[cfg(test)]
