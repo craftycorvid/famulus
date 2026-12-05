@@ -209,11 +209,10 @@ device, and how SteelSeries device ids are formed.
   - If the daemon quits while a save is pending, the save goes out before the worker stops.
   - Nothing else sends it. Profile switches (M3) will need writes that don't schedule a save; P5
     forbids flash writes there.
-- **Probe.** The report holds:
+- **Probe.** Like every request, a probe goes to the active connection. The report holds:
   - the model's key and support level;
   - the source files;
-  - for each present connection: its USB ID and interface, and the raw battery and firmware
-    responses.
+  - that connection's USB ID and interface, and its raw battery and firmware responses.
 
 ### One device, two connections (device core changes)
 
