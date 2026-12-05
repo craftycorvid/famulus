@@ -14,9 +14,11 @@ mod store;
 mod tray;
 mod worker;
 
-use crate::backend::HidBackend;
-use crate::core::{Core, CoreEvent};
-use crate::store::Store;
+use crate::backend::{DemoBackend, HidBackend};
+use crate::core::{Backend, Core, CoreEvent};
+use crate::store::{Os, Store};
+use famulus_drivers::Driver;
+use famulus_hid::RECORDING_WARNING;
 use famulus_ipc::Endpoint;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -24,7 +26,12 @@ use std::process::ExitCode;
 use std::sync::OnceLock;
 use std::sync::mpsc;
 
-const USAGE: &str = "usage: famulusd [--no-tray] | --version | --help";
+const USAGE: &str = "usage: famulusd [--no-tray] [--demo | --record <dir>]
+       famulusd --version | --help";
+
+const OPTIONS: &str = "  --no-tray       run without a tray icon
+  --demo          serve three demo devices instead of HID devices
+  --record <dir>  record each claimed interface's HID traffic in <dir>";
 
 #[derive(Debug, PartialEq)]
 enum Args {
@@ -42,20 +49,35 @@ enum Args {
 fn parse(args: &[OsString]) -> Option<Args> {
     let args: Vec<&str> = args.iter().map(|a| a.to_str()).collect::<Option<_>>()?;
     match args.as_slice() {
-        [] => Some(Args::Run {
-            tray: true,
-            demo: false,
-            record: None,
-        }),
-        ["--no-tray"] => Some(Args::Run {
-            tray: false,
-            demo: false,
-            record: None,
-        }),
-        ["--version" | "-V"] => Some(Args::Version),
-        ["--help" | "-h"] => Some(Args::Help),
-        _ => None,
+        ["--version" | "-V"] => return Some(Args::Version),
+        ["--help" | "-h"] => return Some(Args::Help),
+        _ => {}
     }
+    let (mut no_tray, mut demo, mut record) = (None, None, None);
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
+        let repeated = match arg {
+            "--no-tray" => no_tray.replace(()).is_some(),
+            "--demo" => demo.replace(()).is_some(),
+            "--record" => {
+                let dir = args.next().filter(|dir| !dir.starts_with("--"))?;
+                record.replace(PathBuf::from(dir)).is_some()
+            }
+            _ => return None,
+        };
+        if repeated {
+            return None;
+        }
+    }
+    // The demo has no HID traffic to record.
+    if demo.is_some() && record.is_some() {
+        return None;
+    }
+    Some(Args::Run {
+        tray: no_tray.is_none(),
+        demo: demo.is_some(),
+        record,
+    })
 }
 
 fn main() -> ExitCode {
@@ -66,10 +88,10 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Some(Args::Help) => {
-            println!("{USAGE}");
+            println!("{USAGE}\n\n{OPTIONS}\n\n{RECORDING_WARNING}");
             ExitCode::SUCCESS
         }
-        Some(Args::Run { tray, .. }) => run(tray),
+        Some(Args::Run { tray, demo, record }) => run(tray, demo, record),
         None => {
             eprintln!("{USAGE}");
             ExitCode::from(2)
@@ -80,10 +102,16 @@ fn main() -> ExitCode {
 /// The socket file to remove when we exit (Unix only; named pipes vanish by themselves).
 static SOCKET_FILE: OnceLock<PathBuf> = OnceLock::new();
 
-fn run(with_tray: bool) -> ExitCode {
+fn run(with_tray: bool, demo: bool, record: Option<PathBuf>) -> ExitCode {
     // First, so every thread started below inherits it.
     if let Err(e) = priority::lower() {
         eprintln!("famulusd: can't lower priority: {e}");
+    }
+    if let Some(dir) = &record
+        && let Err(e) = std::fs::create_dir_all(dir)
+    {
+        eprintln!("famulusd: can't record to {}: {e}", dir.display());
+        return ExitCode::FAILURE;
     }
     let endpoint = match Endpoint::from_env() {
         Ok(endpoint) => endpoint,
@@ -105,11 +133,13 @@ fn run(with_tray: bool) -> ExitCode {
     }
 
     let (core_tx, core_rx) = mpsc::channel();
-    let hotplug = core_tx.clone();
-    if let Err(e) = famulus_hid::watch_hotplug(Box::new(move || {
-        let _ = hotplug.send(CoreEvent::Hotplug);
-    })) {
-        eprintln!("famulusd: no hotplug events ({e}); devices are only scanned at start-up");
+    if !demo {
+        let hotplug = core_tx.clone();
+        if let Err(e) = famulus_hid::watch_hotplug(Box::new(move || {
+            let _ = hotplug.send(CoreEvent::Hotplug);
+        })) {
+            eprintln!("famulusd: no hotplug events ({e}); devices are only scanned at start-up");
+        }
     }
     if let Err(e) = server::spawn(listener, core_tx.clone()) {
         eprintln!("famulusd: can't serve {endpoint}: {e}");
@@ -118,27 +148,60 @@ fn run(with_tray: bool) -> ExitCode {
 
     let (mailbox, inbox) = tray::mailbox();
     let to_tray = mailbox.clone();
-    let me = core_tx.clone();
-    let started = std::thread::Builder::new()
-        .name("core".into())
-        .spawn(move || {
-            priority::for_this_thread();
-            let core = Core::new(
-                HidBackend::default(),
-                famulus_drivers::all(),
-                Store::memory(),
-                me,
-                Box::new(move |n| to_tray.post(tray::ToUi::Count(n))),
-            );
-            crate::core::run(core, core_rx);
-            // The core has dropped every device handle; nothing else needs closing.
-            exit();
-        });
+    let on_count = Box::new(move |n| to_tray.post(tray::ToUi::Count(n)));
+    let store = open_store(demo);
+    let started = if demo {
+        let drivers: Vec<&'static dyn Driver> = vec![&famulus_drivers::demo::DEMO];
+        let core = Core::new(DemoBackend, drivers, store, core_tx.clone(), on_count);
+        spawn_core(core, core_rx)
+    } else {
+        let backend = HidBackend::new(record);
+        let core = Core::new(
+            backend,
+            famulus_drivers::all(),
+            store,
+            core_tx.clone(),
+            on_count,
+        );
+        spawn_core(core, core_rx)
+    };
     if let Err(e) = started {
         eprintln!("famulusd: can't start the core: {e}");
         return ExitCode::FAILURE;
     }
     tray::run(mailbox, inbox, with_tray, core_tx)
+}
+
+/// The device state file's store. The demo keeps its state in memory unless
+/// `FAMULUS_CONFIG_DIR` says where to put it, so trying it leaves nothing behind.
+fn open_store(demo: bool) -> Store {
+    let var = |name: &str| std::env::var_os(name);
+    let chosen = var("FAMULUS_CONFIG_DIR").is_some_and(|dir| !dir.is_empty());
+    if demo && !chosen {
+        return Store::memory();
+    }
+    match store::config_dir(Os::CURRENT, &var) {
+        Some(dir) => Store::open(&dir),
+        None => {
+            eprintln!("famulusd: no config directory; device state is kept in memory only");
+            Store::memory()
+        }
+    }
+}
+
+fn spawn_core<B: Backend + Send + 'static>(
+    core: Core<B>,
+    events: mpsc::Receiver<CoreEvent>,
+) -> std::io::Result<()> {
+    std::thread::Builder::new()
+        .name("core".into())
+        .spawn(move || {
+            priority::for_this_thread();
+            crate::core::run(core, events);
+            // Workers hold their own device handles; exiting closes them.
+            exit();
+        })
+        .map(drop)
 }
 
 fn exit() -> ! {

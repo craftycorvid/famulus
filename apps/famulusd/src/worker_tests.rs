@@ -86,6 +86,7 @@ fn start(timer: Option<Instant>) -> Rig {
     let (to_worker, inbox) = mpsc::channel();
     let (core, from_worker) = mpsc::channel();
     let link = CoreLink {
+        worker: 7,
         interface: "iface".into(),
         driver: "w",
         core,
@@ -100,15 +101,12 @@ fn start(timer: Option<Instant>) -> Rig {
     // Play the core's part of the handshake.
     match rig.next() {
         CoreEvent::Appeared {
-            interface,
+            worker,
             driver,
             desc,
             reply,
         } => {
-            assert_eq!(
-                (interface.as_str(), driver, desc.key.as_str()),
-                ("iface", "w", "k")
-            );
+            assert_eq!((worker, driver, desc.key.as_str()), (7, "w", "k"));
             reply
                 .send(Assigned {
                     info: DeviceInfo {
@@ -144,8 +142,8 @@ impl Rig {
 
     fn report(&mut self) -> Report {
         match self.next() {
-            CoreEvent::Worker { interface, report } => {
-                assert_eq!(interface, "iface");
+            CoreEvent::Worker { worker, report } => {
+                assert_eq!(worker, 7, "reports name their worker");
                 report
             }
             _ => panic!("expected a worker report"),

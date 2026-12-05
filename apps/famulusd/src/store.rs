@@ -7,8 +7,6 @@
 //! temporary file, then a rename) once changes have been quiet for a second,
 //! and once more on Quit.
 
-#![allow(dead_code)] // used by the device manager
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;

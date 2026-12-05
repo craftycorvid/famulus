@@ -9,8 +9,6 @@
 //! core gives devices their ids, keeps the store, routes requests, times them
 //! out and sends events.
 
-#![allow(dead_code)] // used by the workers
-
 use famulus_drivers::{Cx, DeviceDesc, DriverError, Session, SessionEvent};
 use famulus_hid::Transport;
 use famulus_ipc::{Event, RpcError, codes};

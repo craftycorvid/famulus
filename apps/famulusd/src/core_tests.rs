@@ -75,21 +75,15 @@ impl Backend for World {
     fn start(
         &mut self,
         found: &Found,
-        driver: &'static dyn Driver,
-        core: Sender<CoreEvent>,
+        session: Box<dyn Session>,
+        link: CoreLink,
     ) -> Result<worker::Inbox, String> {
         self.started.lock().unwrap().push(found.info.id.clone());
         if self.refuse.lock().unwrap().contains(&found.info.id) {
             return Err("permission denied".into());
         }
         let (tx, rx) = mpsc::channel();
-        let link = CoreLink {
-            interface: found.info.id.clone(),
-            driver: driver.name(),
-            core,
-        };
-        worker::spawn(Port::new(rx, None, None), driver.start(&found.info), link)
-            .map_err(|e| e.to_string())?;
+        worker::spawn(Port::new(rx, None, None), session, link).map_err(|e| e.to_string())?;
         Ok(tx)
     }
 }
@@ -487,6 +481,45 @@ fn a_removed_interfaces_devices_are_reported_gone() {
 }
 
 #[test]
+fn an_interface_that_comes_back_gets_its_id_back() {
+    let world = World::with(&[("a", 0xa)]);
+    let (alpha, gate) = fake_driver("alpha", &[0xa], false);
+    let mut rig = Rig::new(&world, vec![alpha], Store::memory());
+    rig.start(1);
+    let mut client = rig.connect(1);
+    // Keep the old worker busy, so it hears Stop only after the interface
+    // is back with a new worker.
+    let slow = json!({"device": "alpha:a", "setting": "slow", "value": 5});
+    rig.send(&client, 1, "setting.write", slow);
+    world.set(&[]);
+    rig.core.rescan();
+    assert!(rig.device_ids().is_empty(), "gone at once");
+    world.set(&[("a", 0xa)]);
+    rig.core.rescan();
+    rig.pump_until("the device back online", |rig| {
+        rig.core.devices.iter().any(|d| d.status.online)
+    });
+
+    // The old worker's last words name the same id; they must not touch
+    // the new worker's device.
+    gate.send(()).unwrap();
+    rig.settle();
+    assert_eq!(rig.world.started(), ["a", "a"]);
+    assert_eq!(rig.device_ids(), ["alpha:a"]);
+    assert!(rig.core.devices[0].status.online);
+    assert_eq!(
+        rig.request(
+            &mut client,
+            2,
+            "setting.read",
+            json!({"device": "alpha:a", "setting": "slow"})
+        ),
+        Ok(json!(0)),
+        "the new device, which was never written"
+    );
+}
+
+#[test]
 fn subscribers_hear_devices_come_and_go_and_bystanders_hear_nothing() {
     let world = World::with(&[]);
     let mut rig = Rig::new(&world, vec![driver("alpha", &[0xa])], Store::memory());
@@ -872,6 +905,54 @@ fn the_loop_times_requests_out_by_itself() {
     tx.send(CoreEvent::Line { client: 1, line }).unwrap();
     let reply = outbox.recv_timeout(PATIENCE).expect("the timeout answers");
     assert!(reply.contains("-32016"), "{reply}");
+    tx.send(CoreEvent::Quit).unwrap();
+    looping.join().unwrap();
+}
+
+#[test]
+fn a_flood_of_requests_doesnt_hold_back_a_timeout() {
+    let world = World::with(&[("a", 0xa)]);
+    let (stalling, _gate) = fake_driver("stall", &[0xa], false);
+    let mut rig = Rig::new(&world, vec![stalling], Store::memory());
+    rig.core.set_timeout(Duration::from_millis(50));
+    rig.start(1);
+    let (core, rx, tx) = (rig.core, rig.inbox, rig.tx);
+    let (out_tx, outbox) = mpsc::channel();
+    tx.send(CoreEvent::Connected {
+        client: 1,
+        outbox: out_tx,
+    })
+    .unwrap();
+    let line = |id: u64, method: &str, params: Value| CoreEvent::Line {
+        client: 1,
+        line: Message::Request {
+            id: json!(id),
+            method: method.into(),
+            params,
+        }
+        .to_line(),
+    };
+    let slow = json!({"device": "stall:a", "setting": "slow", "value": 1});
+    tx.send(line(0, "setting.write", slow)).unwrap();
+    // Far more than the core gets through in 50 ms: it is never idle long
+    // enough to time out while waiting for the next event.
+    const FLOOD: u64 = 100_000;
+    for n in 1..=FLOOD {
+        tx.send(line(n, "devices.list", Value::Null)).unwrap();
+    }
+    let looping = thread::spawn(move || run(core, rx));
+    let mut answered_first = 0;
+    loop {
+        let reply = outbox.recv_timeout(PATIENCE).expect("answered");
+        if reply.contains("-32016") {
+            break;
+        }
+        answered_first += 1;
+    }
+    assert!(
+        answered_first < FLOOD,
+        "the timeout waited for the whole flood"
+    );
     tx.send(CoreEvent::Quit).unwrap();
     looping.join().unwrap();
 }
