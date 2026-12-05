@@ -2,6 +2,9 @@
 # Memory is in KiB at the end of the window; CPU and wake-ups are totals over
 # the 10 s idle window, after 15 s to settle. Set from the M0 measurements with
 # headroom; docs/DESIGN.md (P4) has the measured numbers behind each.
+#
+# `famulus-budget --demo` checks the same limits, except that it allows no
+# wake-ups at all where they are counted: the demo's workers sit idle.
 
 [linux]
 # Measured 5.9 MiB resident / 1.2 MiB private with the tray and five interfaces

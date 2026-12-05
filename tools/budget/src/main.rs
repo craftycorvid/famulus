@@ -50,6 +50,7 @@ fn parse(args: Vec<String>) -> Option<Options> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--no-tray" => options.no_tray = true,
+            "--demo" => options.demo = true,
             "--label" => options.label = args.next()?,
             "--ui" => options.ui = Some(args.next()?.into()),
             "--budgets" => options.budgets = args.next()?.into(),
@@ -98,19 +99,10 @@ fn run(options: &Options) -> Result<bool, String> {
             parse_budgets(&text).map_err(|e| format!("{}: {e}", options.budgets.display()))
         })?;
     let os = std::env::consts::OS;
-    let limits = budgets
-        .for_os(os)
-        .ok_or_else(|| format!("no budget for {os}"))?
-        .clone();
+    let limits = limits(&budgets, os, options.demo).ok_or_else(|| format!("no budget for {os}"))?;
 
     let endpoint = private_endpoint();
-    let mut daemon = Command::new(&options.daemon);
-    daemon
-        .env(Endpoint::ENV, endpoint.path())
-        .stdin(Stdio::null());
-    if options.no_tray {
-        daemon.arg("--no-tray");
-    }
+    let mut daemon = daemon_command(options, &endpoint);
     let mut daemon = Running(
         daemon
             .spawn()
@@ -165,14 +157,26 @@ fn run(options: &Options) -> Result<bool, String> {
 /// The limits for `os`. The demo's are the same, except that it may make no
 /// wake-ups where they're counted: its workers sit idle.
 fn limits(budgets: &Budgets, os: &str, demo: bool) -> Option<Limits> {
-    let _ = (budgets, os, demo);
-    todo!("limits")
+    let mut limits = budgets.for_os(os)?.clone();
+    if demo {
+        limits.idle_wakeups = limits.idle_wakeups.map(|_| 0);
+    }
+    Some(limits)
 }
 
 /// famulusd as the options say, on `endpoint`.
 fn daemon_command(options: &Options, endpoint: &Endpoint) -> Command {
-    let _ = (options, endpoint);
-    todo!("daemon_command")
+    let mut daemon = Command::new(&options.daemon);
+    daemon
+        .env(Endpoint::ENV, endpoint.path())
+        .stdin(Stdio::null());
+    if options.no_tray {
+        daemon.arg("--no-tray");
+    }
+    if options.demo {
+        daemon.arg("--demo");
+    }
+    daemon
 }
 
 fn title(os: &str, settle: Duration, window: Duration) -> String {

@@ -70,6 +70,11 @@ jobs:
           exe=""
           if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
           "target/release/famulus-budget$exe" "target/release/famulusd$exe" --label "famulusd (CI, no devices)"
+      # The demo's three devices, each with a worker thread of its own, idle: the
+      # same limits, and no wake-ups at all. Linux is where wake-ups are counted.
+      - name: Measure an idle famulusd --demo
+        if: runner.os == 'Linux'
+        run: target/release/famulus-budget target/release/famulusd --demo --label "famulusd --demo (CI)"
 
   deny:
     name: deny (licences, bans, sources)
