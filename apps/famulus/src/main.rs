@@ -50,7 +50,7 @@ slint::slint! {
                 }
             }
             if root.connected && root.devices.length == 0: Text {
-                text: "No supported devices.";
+                text: "No devices.";
                 opacity: 0.7;
             }
             ListView {

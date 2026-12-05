@@ -7,7 +7,11 @@ use std::process::{Command, Output};
 
 fn budget(args: &[&str], env: &[(&str, &str)]) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_famulus-budget"));
-    command.args(args).env_remove("GITHUB_STEP_SUMMARY");
+    // The daemon inherits this: whatever it keeps stays in a temporary directory.
+    command
+        .args(args)
+        .env_remove("GITHUB_STEP_SUMMARY")
+        .env("FAMULUS_CONFIG_DIR", scratch("config"));
     for (key, value) in env {
         command.env(key, value);
     }

@@ -37,10 +37,17 @@ fn version_flags_print_name_and_version() {
 }
 
 #[test]
-fn help_prints_usage_to_stdout() {
+fn help_prints_usage_and_the_value_forms_to_stdout() {
     let out = run(&["--help"]);
     assert_eq!(out.status.code(), Some(0));
-    assert!(String::from_utf8_lossy(&out.stdout).starts_with("usage: famulusctl"));
+    let help = String::from_utf8_lossy(&out.stdout);
+    assert!(help.starts_with("usage: famulusctl"), "{help}");
+    for command in [
+        "status", "list", "show", "get", "set", "watch", "probe", "--json",
+    ] {
+        assert!(help.contains(command), "{command} in {help}");
+    }
+    assert!(help.contains("key=value"), "{help}");
 }
 
 #[test]
@@ -51,6 +58,8 @@ fn anything_else_is_a_usage_error() {
         &["--version", "extra"],
         &["list", "extra"],
         &["frobnicate"],
+        &["show"],
+        &["set", "rival", "color", "--json"],
     ] {
         let out = run(args);
         assert_eq!(out.status.code(), Some(2), "{args:?}: exit code");
@@ -64,16 +73,24 @@ fn anything_else_is_a_usage_error() {
 
 #[test]
 fn without_a_daemon_every_command_exits_1_with_one_line() {
-    for command in ["status", "list", "watch"] {
-        let out = run(&[command]);
-        assert_eq!(out.status.code(), Some(1), "{command}: exit code");
+    for command in [
+        &["status"][..],
+        &["list"],
+        &["watch"],
+        &["show", "rival"],
+        &["get", "rival", "color"],
+        &["set", "rival", "color", "#ff0000"],
+        &["probe"],
+    ] {
+        let out = run(command);
+        assert_eq!(out.status.code(), Some(1), "{command:?}: exit code");
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert_eq!(
             stderr.lines().count(),
             1,
-            "{command}: one line, got {stderr:?}"
+            "{command:?}: one line, got {stderr:?}"
         );
-        assert!(stderr.contains("isn't running"), "{command}: {stderr:?}");
-        assert!(out.stdout.is_empty(), "{command}: stdout should be empty");
+        assert!(stderr.contains("isn't running"), "{command:?}: {stderr:?}");
+        assert!(out.stdout.is_empty(), "{command:?}: stdout should be empty");
     }
 }

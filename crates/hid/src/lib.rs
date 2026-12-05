@@ -5,6 +5,10 @@
 //! and [`diff`]s, so one plug-in's burst of OS events costs one rescan.
 
 mod hotplug;
+mod port;
+mod record;
+pub mod testing;
+mod transport;
 
 use famulus_model::HidInterface;
 use std::collections::{HashMap, HashSet};
@@ -12,6 +16,9 @@ use std::ffi::CString;
 
 pub use hidapi::{HidDevice, HidError};
 pub use hotplug::{Notify, watch_hotplug};
+pub use port::{Inbound, Next, Port, Writer, forward_reports, hidapi_writer};
+pub use record::{Direction, RECORDING_WARNING, Recorder, recording_file_name};
+pub use transport::{NullTransport, Transport, TransportError, exchange, from_hex, to_hex};
 
 /// Logitech and SteelSeries.
 pub const SUPPORTED_VENDORS: [u16; 2] = [0x046D, 0x1038];

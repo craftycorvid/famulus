@@ -2,12 +2,13 @@
 //! A real client and server over a local socket (Unix socket or named pipe).
 
 use famulus_ipc::{
-    Call, Client, Connection, Endpoint, Event, HelloResult, LineReader, Message, PROTOCOL, connect,
-    listen, negotiate, parse_line,
+    Call, ClaimStatus, Client, ClientError, Connection, Endpoint, Event, HelloResult,
+    InterfaceStatus, LineReader, Message, PROTOCOL, RpcError, codes, connect, listen, negotiate,
+    parse_line,
 };
-use famulus_model::HidInterface;
+use famulus_model::{DeviceInfo, DeviceKind, DeviceStatus, HidInterface, Snapshot, SupportLevel};
 use interprocess::local_socket::traits::Listener as _;
-use serde_json::json;
+use serde_json::{Map, json};
 use std::io::{ErrorKind, Write};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread;
@@ -39,8 +40,41 @@ fn iface() -> HidInterface {
     }
 }
 
-/// Answers hello / devices.list / events.subscribe like a minimal daemon,
-/// then sends one event after the subscription.
+fn status() -> DeviceStatus {
+    DeviceStatus {
+        info: DeviceInfo {
+            id: "demo:mouse".into(),
+            name: "Demo mouse".into(),
+            kind: DeviceKind::Mouse,
+            driver: "demo".into(),
+            support: SupportLevel::Verified,
+            via: None,
+        },
+        online: true,
+        battery: None,
+    }
+}
+
+fn snapshot() -> Snapshot {
+    Snapshot {
+        status: status(),
+        details: vec![("Driver".into(), "demo".into())],
+        settings: Vec::new(),
+        values: Map::new(),
+    }
+}
+
+fn interfaces() -> Vec<InterfaceStatus> {
+    vec![InterfaceStatus {
+        interface: iface(),
+        status: ClaimStatus::Unclaimed,
+        driver: None,
+        error: None,
+    }]
+}
+
+/// Answers every protocol 1 request like a minimal daemon, then sends one
+/// event after the subscription. Writes to "locked" fail with -32013.
 fn serve_one_client(listener: interprocess::local_socket::Listener) {
     let mut tx = Connection::new(listener.accept().unwrap());
     let mut lines = LineReader::new(tx.clone());
@@ -58,7 +92,27 @@ fn serve_one_client(listener: interprocess::local_socket::Listener) {
                     protocol: PROTOCOL
                 })
             }
-            Call::DevicesList => json!([iface()]),
+            Call::DevicesList => json!([status()]),
+            Call::DeviceSnapshot(p) if p.device == "demo:mouse" => json!(snapshot()),
+            Call::DeviceSnapshot(_) => json!(null),
+            Call::SettingRead(p) => json!(format!("{}/{}", p.device, p.setting)),
+            Call::SettingWrite(p) if p.setting == "locked" => {
+                let err = RpcError::new(codes::LOCKED, "locked by onboard_profiles")
+                    .with_data(json!({"locked_by": "onboard_profiles", "value": 1}));
+                tx.write_all(
+                    Message::Response {
+                        id,
+                        result: Err(err),
+                    }
+                    .to_line()
+                    .as_bytes(),
+                )
+                .unwrap();
+                continue;
+            }
+            Call::SettingWrite(p) => p.value.clone(),
+            Call::DeviceProbe(p) => json!({"probed": p.device}),
+            Call::InterfacesList => json!(interfaces()),
             Call::EventsSubscribe => json!(true),
         };
         tx.write_all(
@@ -71,7 +125,9 @@ fn serve_one_client(listener: interprocess::local_socket::Listener) {
         )
         .unwrap();
         if call == Call::EventsSubscribe {
-            let event = Event::DeviceRemoved { id: iface().id };
+            let event = Event::DeviceRemoved {
+                device: "demo:mouse".into(),
+            };
             tx.write_all(event.to_message().to_line().as_bytes())
                 .unwrap();
         }
@@ -86,11 +142,40 @@ fn client_and_server_talk_over_a_local_socket() {
 
     let (mut client, hello) = Client::connect(&ep, "socket-test").unwrap();
     assert_eq!(hello.daemon, "test");
-    assert_eq!(client.devices().unwrap(), vec![iface()]);
+    assert_eq!(hello.protocol, PROTOCOL);
+    assert_eq!(client.devices().unwrap(), vec![status()]);
+    assert_eq!(client.snapshot("demo:mouse").unwrap(), snapshot());
+    assert_eq!(
+        client.read("demo:mouse", "report_rate").unwrap(),
+        json!("demo:mouse/report_rate")
+    );
+    assert_eq!(
+        client
+            .write("demo:mouse", "report_rate", json!(500))
+            .unwrap(),
+        json!(500)
+    );
+    match client.write("demo:mouse", "locked", json!(1)) {
+        Err(ClientError::Rpc(e)) => {
+            assert_eq!(e.code, codes::LOCKED);
+            assert_eq!(
+                e.data,
+                Some(json!({"locked_by": "onboard_profiles", "value": 1}))
+            );
+        }
+        other => panic!("expected the lock error, got {other:?}"),
+    }
+    assert_eq!(
+        client.probe("demo:mouse").unwrap(),
+        json!({"probed": "demo:mouse"})
+    );
+    assert_eq!(client.interfaces().unwrap(), interfaces());
     client.subscribe().unwrap();
     assert_eq!(
         client.next_event().unwrap(),
-        Event::DeviceRemoved { id: iface().id }
+        Event::DeviceRemoved {
+            device: "demo:mouse".into()
+        }
     );
 
     drop(client);

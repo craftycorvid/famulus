@@ -4,9 +4,13 @@
 use crate::endpoint::Endpoint;
 use crate::framing::LineReader;
 use crate::message::{Message, RpcError, parse_line};
-use crate::protocol::{Event, HelloParams, HelloResult, PROTOCOL, methods};
+use crate::protocol::{
+    Call, DeviceParams, Event, HelloParams, HelloResult, InterfaceStatus, PROTOCOL, SettingParams,
+    WriteParams, methods,
+};
 use crate::transport::{Connection, connect};
-use famulus_model::HidInterface;
+use famulus_model::{DeviceStatus, Snapshot};
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::fmt;
@@ -95,9 +99,58 @@ impl Client {
         }
     }
 
-    pub fn devices(&mut self) -> Result<Vec<HidInterface>, ClientError> {
-        let result = self.call(methods::DEVICES_LIST, Value::Null)?;
+    /// Sends a typed request.
+    pub fn request(&mut self, call: &Call) -> Result<Value, ClientError> {
+        let (method, params) = call.to_request();
+        self.call(method, params)
+    }
+
+    fn typed<T: DeserializeOwned>(&mut self, call: &Call) -> Result<T, ClientError> {
+        let result = self.request(call)?;
         serde_json::from_value(result).map_err(|e| ClientError::Protocol(e.to_string()))
+    }
+
+    pub fn devices(&mut self) -> Result<Vec<DeviceStatus>, ClientError> {
+        self.typed(&Call::DevicesList)
+    }
+
+    pub fn snapshot(&mut self, device: &str) -> Result<Snapshot, ClientError> {
+        self.typed(&Call::DeviceSnapshot(DeviceParams {
+            device: device.into(),
+        }))
+    }
+
+    /// A fresh read from the device (a write-only setting's last-written value).
+    pub fn read(&mut self, device: &str, setting: &str) -> Result<Value, ClientError> {
+        self.request(&Call::SettingRead(SettingParams {
+            device: device.into(),
+            setting: setting.into(),
+        }))
+    }
+
+    /// Writes a value; returns the value the device accepted.
+    pub fn write(
+        &mut self,
+        device: &str,
+        setting: &str,
+        value: Value,
+    ) -> Result<Value, ClientError> {
+        self.request(&Call::SettingWrite(WriteParams {
+            device: device.into(),
+            setting: setting.into(),
+            value,
+        }))
+    }
+
+    /// The driver's report on a device, as JSON.
+    pub fn probe(&mut self, device: &str) -> Result<Value, ClientError> {
+        self.request(&Call::DeviceProbe(DeviceParams {
+            device: device.into(),
+        }))
+    }
+
+    pub fn interfaces(&mut self) -> Result<Vec<InterfaceStatus>, ClientError> {
+        self.typed(&Call::InterfacesList)
     }
 
     /// Asks for events; read them with [`Client::next_event`].

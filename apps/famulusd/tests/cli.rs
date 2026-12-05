@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The daemon's command line: `--version` / `-V`, `--no-tray`, `--help`;
-//! anything else is a usage error. (With no arguments it runs the daemon,
-//! which tests/daemon.rs covers.)
+//! The daemon's command line: `--version` / `-V`, `--help`, and the run
+//! flags `--no-tray`, `--demo` and `--record <dir>`; anything else is a usage
+//! error. (Running the daemon is tests/daemon.rs's business.)
 
 use std::process::{Command, Output};
 
@@ -34,11 +34,24 @@ fn help_prints_usage_to_stdout() {
 }
 
 #[test]
+fn help_warns_that_recordings_can_contain_serial_numbers() {
+    let out = run(&["--help"]);
+    let help = String::from_utf8_lossy(&out.stdout);
+    for flag in ["--no-tray", "--demo", "--record"] {
+        assert!(help.contains(flag), "{flag} in {help}");
+    }
+    assert!(help.contains("serial numbers"), "{help}");
+}
+
+#[test]
 fn unknown_arguments_are_a_usage_error() {
     for args in [
         &["--bogus"][..],
         &["--version", "extra"],
         &["--no-tray", "x"],
+        &["--demo", "--demo"],
+        &["--record"],
+        &["--demo", "--record", "x"],
     ] {
         let out = run(args);
         assert_eq!(out.status.code(), Some(2), "{args:?}: exit code");

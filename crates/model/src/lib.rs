@@ -6,8 +6,10 @@
 //! compared directly. Setting values are arbitrary JSON: each driver decides
 //! what its values look like.
 
+mod validate;
+
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 /// How a setting is edited.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -19,9 +21,9 @@ pub enum Kind {
     Choice,
     /// An integer in `minimum..=maximum` by `step`.
     Range,
-    /// `{key: int}`, such as EQ bands; all keys share `minimum` and `maximum`.
+    /// `[[key, int], …]`, such as EQ bands; all keys share `minimum`, `maximum` and `step`.
     MultiRange,
-    /// `{key: choice}`, such as DPI X / Y / lift-off distance.
+    /// `[[key, choice value], …]`, such as DPI X / Y / lift-off distance.
     ChoiceMap,
     /// A list of 1..=`max_items` DPI stages.
     DpiPresets,
@@ -50,6 +52,25 @@ pub enum Group {
 /// Serialized as `[value, label]`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Choice(pub Value, pub String);
+
+/// What happens to a value once the device accepts it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Persistence {
+    /// Nothing more: the value lasts until the device forgets it.
+    #[default]
+    Volatile,
+    /// Nothing more: the device keeps it in its own memory.
+    Flash,
+    /// The daemon stores it and re-applies it whenever the device comes online.
+    Host,
+}
+
+impl Persistence {
+    pub fn is_volatile(&self) -> bool {
+        *self == Persistence::Volatile
+    }
+}
 
 /// The description of one setting, enough for a UI to render and edit it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -80,6 +101,110 @@ pub struct SettingSpec {
     /// Another setting that overrides this one while it holds a value outside `unlocked_values`.
     pub locked_by: Option<String>,
     pub unlocked_values: Vec<Value>,
+    /// Left out of the JSON when `Volatile`, so the prototype's specs round-trip unchanged.
+    #[serde(default, skip_serializing_if = "Persistence::is_volatile")]
+    pub persistence: Persistence,
+    /// What the setting means, for quick controls and profiles: `dpi`, `polling_rate`,
+    /// `onboard_profiles`, `sidetone`, `equalizer`, `sleep_timer` or `lighting`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+}
+
+impl SettingSpec {
+    /// A setting with the prototype's defaults: a 0..=100 range by 1, one item,
+    /// readable, unlocked and volatile. The builder methods below fill in the rest.
+    pub fn new(id: &str, label: &str, kind: Kind, group: Group) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            kind,
+            group,
+            description: String::new(),
+            choices: Vec::new(),
+            minimum: 0,
+            maximum: 100,
+            step: 1,
+            unit: String::new(),
+            keys: Vec::new(),
+            key_choices: Vec::new(),
+            max_items: 1,
+            allow_off: false,
+            readable: true,
+            locked_by: None,
+            unlocked_values: Vec::new(),
+            persistence: Persistence::Volatile,
+            role: None,
+        }
+    }
+
+    pub fn description(mut self, text: &str) -> Self {
+        self.description = text.into();
+        self
+    }
+
+    pub fn choices(mut self, choices: Vec<Choice>) -> Self {
+        self.choices = choices;
+        self
+    }
+
+    pub fn range(mut self, minimum: i64, maximum: i64, step: i64) -> Self {
+        (self.minimum, self.maximum, self.step) = (minimum, maximum, step);
+        self
+    }
+
+    pub fn unit(mut self, unit: &str) -> Self {
+        self.unit = unit.into();
+        self
+    }
+
+    pub fn keys(mut self, keys: Vec<(Value, String)>) -> Self {
+        self.keys = keys;
+        self
+    }
+
+    pub fn key_choices(mut self, key_choices: Vec<(Value, Vec<Choice>)>) -> Self {
+        self.key_choices = key_choices;
+        self
+    }
+
+    pub fn max_items(mut self, max_items: i64) -> Self {
+        self.max_items = max_items;
+        self
+    }
+
+    pub fn allow_off(mut self) -> Self {
+        self.allow_off = true;
+        self
+    }
+
+    pub fn write_only(mut self) -> Self {
+        self.readable = false;
+        self
+    }
+
+    pub fn locked_by(mut self, owner: &str, unlocked_values: Vec<Value>) -> Self {
+        self.locked_by = Some(owner.into());
+        self.unlocked_values = unlocked_values;
+        self
+    }
+
+    pub fn persistence(mut self, persistence: Persistence) -> Self {
+        self.persistence = persistence;
+        self
+    }
+
+    pub fn role(mut self, role: &str) -> Self {
+        self.role = Some(role.into());
+        self
+    }
+
+    /// The label of `value` among `choices`, if it is one.
+    pub fn choice_label(&self, value: &Value) -> Option<&str> {
+        self.choices
+            .iter()
+            .find(|c| c.0 == *value)
+            .map(|c| c.1.as_str())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -100,6 +225,25 @@ pub struct Battery {
     pub voltage_mv: Option<u32>,
 }
 
+impl Battery {
+    /// A short description for lists: `73%`, `73% charging`, `100% full`,
+    /// or the state or voltage when there's no percentage.
+    pub fn summary(&self) -> String {
+        let state = match self.state {
+            BatteryState::Charging => "charging",
+            BatteryState::Full => "full",
+            BatteryState::Discharging | BatteryState::Unknown => "",
+        };
+        match (self.level, self.voltage_mv) {
+            (Some(level), _) if state.is_empty() => format!("{level}%"),
+            (Some(level), _) => format!("{level}% {state}"),
+            (None, _) if !state.is_empty() => state.into(),
+            (None, Some(mv)) => format!("{mv} mV"),
+            (None, None) => "unknown".into(),
+        }
+    }
+}
+
 /// One HID interface of a supported device, as the daemon reports it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct HidInterface {
@@ -113,4 +257,63 @@ pub struct HidInterface {
     pub usage: u16,
     pub manufacturer: String,
     pub product: String,
+}
+
+/// What kind of device this is, as a user sees it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceKind {
+    Mouse,
+    Keyboard,
+    Headset,
+    Receiver,
+    Other,
+}
+
+/// How far support for a device has been checked (DESIGN section 10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SupportLevel {
+    /// Tested by the maintainers on the hardware.
+    Verified,
+    /// Reported working by someone with the hardware.
+    Reported,
+    /// Expected to work, never tried.
+    Untested,
+}
+
+/// One device as a user thinks of it: a mouse, a headset, a receiver.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceInfo {
+    /// `<driver>:<key>`, plus `#2`, `#3`… for a second identical device.
+    pub id: String,
+    pub name: String,
+    pub kind: DeviceKind,
+    pub driver: String,
+    pub support: SupportLevel,
+    /// The id of the receiver this device is connected through, if any.
+    pub via: Option<String>,
+}
+
+/// A device and its state: one item of `devices.list`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceStatus {
+    #[serde(flatten)]
+    pub info: DeviceInfo,
+    pub online: bool,
+    /// Unknown (null) while the device is offline or doesn't report it.
+    pub battery: Option<Battery>,
+}
+
+/// Everything about one device: the result of `device.snapshot`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Snapshot {
+    #[serde(flatten)]
+    pub status: DeviceStatus,
+    /// Label/value pairs such as serial number, firmware and protocol, in display order.
+    pub details: Vec<(String, String)>,
+    pub settings: Vec<SettingSpec>,
+    /// Current values by setting id. A write-only setting has its last-written value,
+    /// or null if it was never written.
+    pub values: Map<String, Value>,
 }

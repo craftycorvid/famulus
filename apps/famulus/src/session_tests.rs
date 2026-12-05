@@ -3,7 +3,7 @@
 
 use super::*;
 use famulus_ipc::{Event, LineReader, Message, parse_line};
-use famulus_model::HidInterface;
+use famulus_model::{Battery, BatteryState, DeviceInfo, DeviceKind, DeviceStatus, SupportLevel};
 use interprocess::local_socket::traits::Listener as _;
 use serde_json::json;
 use std::io::Write;
@@ -26,21 +26,31 @@ fn private_endpoint() -> Endpoint {
     })
 }
 
-fn iface(id: &str) -> HidInterface {
-    HidInterface {
-        id: id.into(),
-        vendor_id: 0x1038,
-        product_id: 0x1858,
-        interface_number: 3,
-        usage_page: 0xffc0,
-        usage: 1,
-        manufacturer: "SteelSeries".into(),
-        product: "Aerox 9 Wireless".into(),
+fn device(id: &str) -> DeviceStatus {
+    DeviceStatus {
+        info: DeviceInfo {
+            id: id.into(),
+            name: "Aerox 9 Wireless".into(),
+            kind: DeviceKind::Mouse,
+            driver: "steelseries".into(),
+            support: SupportLevel::Verified,
+            via: None,
+        },
+        online: true,
+        battery: None,
+    }
+}
+
+fn battery() -> Battery {
+    Battery {
+        level: Some(40),
+        state: BatteryState::Charging,
+        voltage_mv: None,
     }
 }
 
 /// Answers hello, events.subscribe and devices.list for one client, then
-/// sends one added and one removed event and hangs up.
+/// sends every kind of event and hangs up.
 fn fake_daemon(endpoint: &Endpoint) -> std::thread::JoinHandle<Vec<String>> {
     let listener = famulus_ipc::listen(endpoint).unwrap();
     std::thread::spawn(move || {
@@ -55,9 +65,9 @@ fn fake_daemon(endpoint: &Endpoint) -> std::thread::JoinHandle<Vec<String>> {
                 panic!("expected a request");
             };
             let result = match method.as_str() {
-                "hello" => json!({"daemon": "famulusd", "version": "9.9.9", "protocol": 0}),
+                "hello" => json!({"daemon": "famulusd", "version": "9.9.9", "protocol": 1}),
                 "events.subscribe" => json!(true),
-                "devices.list" => json!([iface("a")]),
+                "devices.list" => json!([device("a")]),
                 other => panic!("unexpected {other}"),
             };
             out.write_all(
@@ -72,8 +82,22 @@ fn fake_daemon(endpoint: &Endpoint) -> std::thread::JoinHandle<Vec<String>> {
             methods.push(method);
         }
         for event in [
-            Event::DeviceAdded(iface("b")),
-            Event::DeviceRemoved { id: "a".into() },
+            Event::DeviceAdded(device("b")),
+            Event::DeviceOnline {
+                device: "b".into(),
+                online: false,
+            },
+            Event::BatteryChanged {
+                device: "b".into(),
+                battery: Some(battery()),
+            },
+            // Settings aren't shown yet (M2's device pages), so this is skipped.
+            Event::SettingChanged {
+                device: "b".into(),
+                setting: "dpi".into(),
+                value: json!(800),
+            },
+            Event::DeviceRemoved { device: "a".into() },
         ] {
             out.write_all(event.to_message().to_line().as_bytes())
                 .unwrap();
@@ -109,8 +133,16 @@ fn a_session_subscribes_before_listing_and_follows_events_until_the_daemon_goes(
                 daemon: "famulusd".into(),
                 version: "9.9.9".into()
             },
-            Update::Devices(vec![iface("a")]),
-            Update::Added(iface("b")),
+            Update::Devices(vec![device("a")]),
+            Update::Added(device("b")),
+            Update::Online {
+                device: "b".into(),
+                online: false
+            },
+            Update::Battery {
+                device: "b".into(),
+                battery: Some(battery())
+            },
             Update::Removed("a".into()),
             Update::Disconnected("famulusd stopped".into()),
         ]
