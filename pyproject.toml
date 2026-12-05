@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77"]  # PEP 639 licence fields
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "famulus"
+version = "0.1.0"
+description = "Cross-brand gaming peripheral configurator (prototype) built on Solaar and rivalcfg"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+# PyGObject, GTK 4, libadwaita and hidapi are expected from the system package manager.
+dependencies = ["PyGObject", "hidapi", "solaar", "rivalcfg"]
+
+[project.scripts]
+famulus = "famulus.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["famulus*"]

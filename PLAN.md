@@ -1,0 +1,536 @@
+# Famulus: decisions and plan
+
+*Draft, 2026-12-04. README.md describes the Python prototype; this document describes the full app.*
+
+## 1. Summary
+
+Famulus configures gaming peripherals across brands: DPI, polling rate, sidetone, EQ, battery,
+sleep timers and onboard profiles, with profiles that switch automatically per game.
+
+The Python/GTK prototype in this repository proved the approach on real Logitech and SteelSeries
+hardware. The full app keeps the prototype's shape: one service owns all device access, and the UI
+only renders generic setting descriptions. It is rebuilt in Rust as three programs:
+
+- **famulusd**, a small daemon that always runs.
+- **famulus**, a Slint UI that runs only while its window is open.
+- **famulusctl**, a command-line client.
+
+Releases come to Linux first, then macOS (signed), then Windows.
+
+## 2. Goals and non-goals
+
+**Goals**
+
+- Configure the non-RGB settings of mice, headsets and keyboards from the most common brands,
+  starting with brands that already have open-source implementations.
+- Per-game profiles that switch automatically.
+- The same features on Linux, macOS and Windows.
+- Stay running in the background without affecting games: a few MB of memory, no CPU use when
+  idle, and no device traffic during gameplay apart from profile switches.
+
+**Deferred:** RGB lighting, game controllers, Windows code signing.
+
+**Out of scope by policy:** firmware updates; reading, hooking or injecting into game processes;
+synthetic input such as software macros (anti-cheat risk).
+
+## 3. Decisions
+
+### Decided (2026-12-04)
+
+**D1. Licence: GPL-3.0-or-later.**
+- This lets us port code from:
+  - Solaar, OpenRazer and OpenRGB (GPL-2.0-or-later)
+  - HeadsetControl (GPL-3.0)
+  - libratbag (MIT)
+  - rivalcfg (WTFPL)
+  - MPL-2.0 SDKs
+- Code from GPL-2.0-only projects can't be ported. As far as we checked, that includes ckb-next,
+  so those protocols get reimplemented from documentation and observed device behaviour.
+- Some binaries end up GPL-3.0 in practice, and that's fine:
+  - files ported from GPL-3.0-only sources (HeadsetControl);
+  - the UI, which links Slint under its GPL-3.0-only option.
+
+  Our own files stay GPL-3.0-or-later.
+- Every ported file keeps its original copyright notice and says where it came from.
+- `LICENSE` and SPDX headers are added in M0.
+- This is a reading of the licences, not legal advice.
+
+**D2. Stack: Rust for the daemon, CLI and UI; Slint for the UI.**
+- Rust gives the smallest resident footprint (no garbage collector or VM) and good cross-platform
+  HID access (hidapi), in one language across all components.
+- Slint draws its own widgets, so the UI looks and behaves the same on all three OSes. It is light,
+  Rust-native, and its GPL-3.0 option fits D1.
+- Because the UI is a separate process, the toolkit can be swapped later without touching the daemon.
+
+**D3. Scope: RGB lighting and game controllers are deferred.**
+- Lighting may later come through OpenRGB's SDK server rather than our own drivers.
+
+**D4. Platform order: Linux, then macOS, then Windows.**
+- Linux is the development platform, and the reference hardware is on it.
+- macOS builds are signed and notarized from the first release; an Apple Developer account is available.
+- Windows ships unsigned at first. SmartScreen will warn on first run, which is accepted for now.
+- Windows still builds and runs tests in CI from M0, so platform abstractions don't quietly become
+  Linux-specific.
+
+**D5. Architecture: always-on daemon, on-demand UI, CLI, all talking over a local socket.**
+- Section 5 has the details.
+
+### Proposed defaults (to confirm when they become relevant)
+
+- **P1. IPC:** JSON-RPC 2.0, one message per line, over a Unix socket (Linux/macOS) or named pipe
+  (Windows), accessible only to the current user. This keeps the prototype's message shapes and is
+  easy to debug and script.
+- **P2. Driver model:** native Rust drivers for complex protocols, plus declarative device
+  definitions (TOML, compiled into the binary) for simple ones (section 7.3).
+- **P3. Prototype:** moves to `prototype/` in M0. It is frozen except for generating golden test
+  vectors and serving as a reference while porting.
+- **P4. Resource budget:** the Linux daemon stays at or under 10 MB resident memory with 0% CPU when
+  idle. The macOS and Windows budgets are set from M0 measurements. CI enforces all of them.
+- **P5. Device safety:**
+  - Never write to device flash during profile switches.
+  - Only send commands defined for that exact device.
+  - Back up onboard profiles before editing them.
+  - No firmware updates.
+- **P6. No telemetry.** Device probe reports are generated locally and shared only if the user chooses to.
+- **P7. Own configuration:** TOML files in each OS's standard config directory. Settings from Solaar
+  and rivalcfg can be imported once. Famulus never writes to their files; the prototype did, through
+  Solaar's config.
+- **P8. Identifiers:** a reverse-DNS app ID and macOS bundle ID are needed before the first signed
+  macOS build in M0. Still to be chosen.
+
+## 4. Baseline (measured 2026-12-04, CachyOS, Linux 7.3)
+
+| What | Resident memory | Notes |
+|---|---|---|
+| Prototype UI (Python, GTK 4) | 83 MB | 30 MB of it private to the process, 20 threads |
+| Prototype device service (Python, Solaar, rivalcfg) | 90 MB | 58 MB private. Solaar's library loads GTK 3 libraries when imported |
+| Native idle loop (C, hidapi + libudev) | **3.1 MB** | 0.66 MB private, 1 thread, 0.0% CPU, with 9 Logitech/SteelSeries vendor interfaces open, blocked waiting for hotplug events |
+
+- The dev machine's Wayland compositor (umbriel) exposes `zwlr_foreign_toplevel_manager_v1`, which
+  reports the focused window, and `ext_foreign_toplevel_list_v1`. Focus-based game detection works there.
+- Appendix B describes how these numbers were measured.
+
+## 5. Architecture
+
+```
+famulusd   (always running; Linux target ≤ 10 MB, 0% CPU when idle)
+ ├─ HID transport: hidapi on all three OSes; native hotplug events on each OS
+ ├─ device manager: discovery, "is it really online?" checks, state cache, re-apply on reconnect
+ ├─ drivers: native (HID++, headsets, Razer…) + declarative device definitions
+ ├─ profile engine + game detection (one adapter per OS / desktop)
+ ├─ tray / menu-bar icon, low-battery notifications, start at login
+ └─ IPC server: local socket, JSON-RPC 2.0, pushes events to subscribers
+famulus      Slint UI. Started from the tray or menu; exits when its window closes.
+famulusctl   CLI: list, show, get/set, watch, probe. Also the main tool for hardware testing.
+```
+
+### 5.1 Proposed workspace layout
+
+```
+Cargo.toml              workspace
+crates/
+  model/                setting kinds, devices, battery, profiles (serde types)
+  ipc/                  protocol types, JSON-RPC framing, socket / named-pipe transport
+  hid/                  hidapi transport, per-OS hotplug, fake and replay transports for tests
+  devicedb/             declarative device definitions (TOML) compiled into the binary
+  drivers/              logitech/ (HID++), steelseries/, headsets/, … + engine for devicedb devices
+  profiles/             profile store and rule engine
+  focus/                per-OS foreground-app and game detection
+apps/
+  famulusd/             daemon, tray, notifications, autostart
+  famulusctl/           CLI
+  famulus/              Slint UI
+tools/
+  rivalcfg-import/      converts rivalcfg device profiles into devicedb TOML
+  golden/               produces golden byte vectors from reference implementations
+prototype/              the current Python/GTK prototype (reference only)
+```
+
+### 5.2 Settings model (carried over from the prototype)
+
+- **Setting kinds:** `toggle`, `choice`, `range`, `multi_range` (EQ bands), `choice_map` (DPI X/Y
+  and lift-off distance), `dpi_presets`, `color`, `action`, `text`.
+- **Groups:** Performance, Audio, Lighting, Power, Buttons & Scrolling, Other.
+- **`readable`:** false when the device can't report the value back (SteelSeries mice). The UI then
+  shows the last value written and says so.
+- **`locked_by` / `unlocked_values`:** another setting currently overrides this one. Example: an
+  active Logitech onboard profile locks DPI and report rate.
+- **New: `persistence`:** whether a write is `volatile` (device RAM), `flash` (survives power-off)
+  or `host` (Famulus re-applies it on reconnect). Profile switching uses this (section 8).
+- **New: `role`:** a semantic tag such as `dpi`, `polling_rate`, `sidetone` or `battery`, for views
+  across devices and for quick controls in the tray.
+
+### 5.3 IPC sketch
+
+- **Requests:** `devices.list`, `device.snapshot`, `setting.read`, `setting.write`, `profiles.*`,
+  `rules.*`, `events.subscribe`.
+- **Events:** `device.added`, `device.removed`, `device.online`, `battery.changed`,
+  `setting.changed`, `profile.activated`.
+- **Versioning:** the first message is a version handshake.
+- **Endpoints:**
+  - Linux: `$XDG_RUNTIME_DIR/famulus/famulusd.sock`, in a directory only the user can access (mode 0700).
+  - macOS: a socket in the per-user `$TMPDIR`.
+  - Windows: `\\.\pipe\famulusd-<user SID>`, with an access list limited to that user.
+
+## 6. Memory and game performance
+
+The daemon is the only part that stays resident, so it carries the budget. Rules:
+
+1. **React to events; don't poll.**
+   - Hotplug: a udev netlink monitor (Linux), `CM_Register_Notification` (Windows), IOHIDManager
+     matching callbacks (macOS).
+   - Focus changes and device notifications (HID++ connection and battery events) are also events.
+   - The only timer is a battery check every few minutes, for devices that don't report battery themselves.
+2. **Keep device traffic out of gameplay.**
+   - While a game has focus, only the profile switch talks to devices.
+   - Battery checks are postponed until the game loses focus, unless the device pushes updates itself.
+3. **No flash wear.** Profile switches use volatile writes, or switch between onboard profile slots.
+   They never save to device memory.
+4. **Low priority.** The daemon runs at reduced priority on each OS:
+   - Linux: nice level.
+   - Windows: `BELOW_NORMAL` priority plus EcoQoS power throttling.
+   - macOS: the utility QoS class.
+
+   It also lets the OS group its wake-ups together (timer coalescing).
+5. **Nothing heavy in the daemon:** no GUI toolkit or web view. The device database is compact
+   static data, and driver state exists only for devices that are plugged in.
+6. **Running in the background is optional.** The daemon is only needed for game profiles, battery
+   alerts and re-applying `host` settings. Users who need none of these can turn it off.
+7. **Measured, not assumed.** A CI test on each OS starts the daemon with fake devices, connects a
+   client, idles, and fails if memory or CPU use exceeds the budget. macOS will be higher than Linux,
+   because a menu-bar item needs AppKit.
+
+## 7. Device support
+
+### 7.1 Open-source sources (checked 2026-12-04)
+
+| Project | Licence (how verified) | Covers | Use in Famulus |
+|---|---|---|---|
+| Solaar | GPL-2.0-or-later (source headers) | Logitech HID++ 1.0/2.0: receivers, mice, keyboards, newer headsets (including the "Centurion" protocol) | Port the HID++ core |
+| libratbag | MIT (GitHub) | Gaming mice; device files: Logitech 76, ASUS 23, SteelSeries 10, Sinowealth 4, Glorious 3, Roccat 3, others | Port drivers; reuse device data |
+| rivalcfg | WTFPL (package metadata) | SteelSeries mice, 76 USB IDs | Convert automatically into devicedb |
+| HeadsetControl | GPL-3.0 (README, LICENSE) | Headsets; device files: Logitech 16, SteelSeries 13, HyperX 7, Corsair 4, Sony 4, Jabra 4, Audeze 3, Roccat 2, Plantronics 2, EPOS/Sennheiser 2, Razer 1, others | Port per device family |
+| OpenRazer | GPL-2.0-or-later (SPDX headers) | Razer, 284 device configs | Port the protocol (DPI, polling, battery, idle) |
+| OpenRGB | GPL-2.0+ (GitLab metadata; check headers before porting) | Lighting for very many devices | Deferred (D3); possible SDK interop later |
+| ckb-next | GPL-2.0 (LICENSE; no "or later" grant in the sources checked) | Corsair keyboards and mice | Reimplement; do not port |
+| Wooting SDKs | MPL-2.0 | Wooting analog keyboards | Use or port |
+| vial-gui | GPL-2.0 (GitHub; headers not checked) | VIA/Vial keyboard protocol | Implement the protocol; check headers before porting |
+| dualsensectl | GPL-2.0 (GitHub) | DualSense | Deferred (controllers) |
+
+Device counts are files in each project's device directory. One file can cover several models.
+
+### 7.2 Rollout
+
+| Wave | Brands / families | Main source |
+|---|---|---|
+| M1 | Logitech mice, receivers and HID++ headsets; SteelSeries mice | Solaar, libratbag, rivalcfg |
+| 1 | Headsets: SteelSeries Arctis, HyperX, Corsair, Sony, Jabra, Audeze, Roccat, EPOS… | HeadsetControl |
+| 2 | Razer | OpenRazer |
+| 3 | ASUS ROG, Glorious/Sinowealth, Roccat mice | libratbag |
+| 4 | Wooting; VIA/Vial keyboards | Wooting SDKs, VIA protocol |
+| 5 | Corsair keyboards and mice | Reimplementation |
+
+Generic fallbacks that cover devices from any brand:
+
+- Battery for any Bluetooth device through the standard Bluetooth Battery Service.
+- Sidetone on many USB headsets, which expose it as a plain "mic playback" audio mixer control.
+
+Brands with no open implementation:
+
+- Many newer brands configure devices from a web page (WebHID), so the protocol is visible in the
+  page's JavaScript.
+- The rest need USB captures of the vendor's software.
+
+### 7.3 Declarative device definitions
+
+Many devices are just "send these bytes, encode the value like this". That is exactly how rivalcfg
+describes its mice, so those devices become data instead of code. Encoding and decoding ("codecs")
+are implemented once in Rust and referenced by name. For example, generated from rivalcfg's Aerox 9
+profile:
+
+```toml
+# Source: rivalcfg devices/aerox9_wireless_wired.py (WTFPL)
+[[device]]
+name = "SteelSeries Aerox 9 Wireless (wired mode)"
+match = [{ vendor_id = 0x1038, product_id = 0x185A, interface = 3 }]
+support = "untested"            # verified | reported | untested
+save_command = [0x11, 0x00]     # writes to flash; never used by profile switching
+
+[device.battery]
+command = [0x92]
+response_length = 2
+codec = "steelseries.battery_v1"   # level = ((b[1] & 0x7F) - 1) * 5; charging = b[1] & 0x80
+
+[[device.setting]]
+id = "polling_rate"
+label = "Polling rate"
+kind = "choice"
+group = "performance"
+role = "polling_rate"
+readable = false
+command = [0x2B]
+choices = [
+  { value = 125,  bytes = [0x03] },
+  { value = 250,  bytes = [0x02] },
+  { value = 500,  bytes = [0x01] },
+  { value = 1000, bytes = [0x00] },
+]
+# The 2.4 GHz variant (1038:1858) is the same definition with command[0] |= 0x40
+# and a 64-byte readback after each write.
+```
+
+Protocols that need discovery or state get native drivers: HID++ (features are discovered at
+runtime, receivers, notifications), Razer, and most headset protocols.
+
+### 7.4 Brand notes learned from the prototype
+
+**Logitech**
+- Use our own HID++ software ID, so replies aren't confused with Solaar's or G Hub's.
+- A device counts as online only after a real feature request succeeds. A headset's USB dongle
+  answers pings while the headset itself is off.
+- If a device was probed while unreachable, rebuild its state from scratch when it comes back.
+  Solaar caches feature tables, and a probe that fails leaves its device object unusable.
+- In On-Board mode, gaming mice reject host DPI and report-rate writes. The PRO X 2 DEX returned
+  HID++ errors 2 and 5. Model this with `locked_by` and explain it in the UI.
+- Save a value only after the device accepts it. Solaar records the attempted value first.
+
+**SteelSeries**
+- Mouse settings can't be read back; keep a last-written cache and say so in the UI.
+- A wireless mouse returns no battery level while asleep. Treat that as unknown, not 0%.
+- The save command writes to flash. Debounce it in the UI and never use it for profile switches.
+
+## 8. Game-specific profiles
+
+### 8.1 Model
+
+- A **profile** stores only the device settings it changes, layered over a base profile.
+- **Device identity:** devices are keyed by a stable ID (brand, model and serial where available).
+  Without a serial, the profile applies to every device of that model.
+- **Rules** map a game to a profile, matching on any of:
+  - Steam app ID
+  - executable name or path
+  - window app ID or class
+- **Precedence:**
+  - Rules have priorities.
+  - A default profile applies when nothing matches.
+  - The tray can pin a profile manually, which overrides rules.
+
+```toml
+[[profile]]
+name = "Souls games"
+
+[profile.settings."logitech:40B8:<serial>"]
+onboard_profiles = 0                 # host mode, so DPI is not locked by the onboard profile
+dpi_extended = { X = 1600, Y = 1600 }
+
+[profile.settings."steelseries:1038:1858"]
+polling_rate = 1000
+
+[[rule]]
+profile = "Souls games"
+when = { steam_app_id = 1245620 }    # ELDEN RING
+priority = 10
+```
+
+### 8.2 Applying a profile
+
+- **Diff-based:** only values that differ from the device's current state are written.
+- **Debounced:** a profile applies after about 0.5 s of stable focus, so alt-tab, overlays and
+  launcher windows don't cause flicker.
+- **Revert:** when the game loses focus, the previous profile can be restored. This is configurable
+  per profile.
+- **Storage:** settings marked `persistence = flash` are applied as volatile writes where the device
+  supports that, or by switching onboard profile slots. If neither is possible, the UI warns that
+  this setting can't follow profiles.
+
+### 8.3 Detecting the game
+
+| Platform | Focus detection | Launch fallback |
+|---|---|---|
+| Windows | `SetWinEventHook(EVENT_SYSTEM_FOREGROUND, WINEVENT_OUTOFCONTEXT)`, then the process path via `QueryFullProcessImageNameW`. If anti-cheat blocks that, a process snapshot gives the exe name | Steam's `RunningAppID` registry value, watched with `RegNotifyChangeKeyValue` |
+| macOS | `NSWorkspace.didActivateApplicationNotification` | Steam's registry file (to verify on macOS) |
+| Linux: wlroots-style compositors (umbriel, sway, Hyprland, labwc…) | `zwlr_foreign_toplevel_manager_v1` activated state | Steam `registry.vdf` (`RunningAppID`) via inotify; GameMode D-Bus signals |
+| Linux: KDE Plasma | Small KWin script that reports window activation over D-Bus | Same as above |
+| Linux: GNOME | Needs a GNOME Shell extension; Solaar ships one for the same reason | Same as above |
+| Linux: X11 | `_NET_ACTIVE_WINDOW` property-change events | Same as above |
+
+- Steam games under Proton/XWayland typically report the window class `steam_app_<AppID>`, which
+  maps straight to the Steam library.
+- **Game picker:** read installed-game lists so users choose a game instead of an executable:
+  - Steam (`libraryfolders.vdf`, `appmanifest_*.acf`) first.
+  - Then Heroic and Lutris (Linux), and Epic and GOG.
+- **Anti-cheat safety:**
+  - No injection and no synthetic input.
+  - No reading game memory.
+  - No process handles beyond "query limited information".
+  - Windows hooks are out-of-context only.
+
+## 9. Platform integration
+
+| Concern | Linux | macOS | Windows |
+|---|---|---|---|
+| Device access | hidraw; udev rules generated from devicedb (`TAG+="uaccess"`) | IOHIDManager via hidapi. Keyboard-class devices may trigger the Input Monitoring permission prompt | Vendor HID collections (the OS blocks mouse/keyboard input collections, which we don't need) |
+| Hotplug | udev netlink monitor | IOHIDManager callbacks | `CM_Register_Notification` |
+| Tray | StatusNotifierItem over D-Bus. GNOME needs the AppIndicator extension; fallback is notifications plus the UI | `NSStatusItem` | `Shell_NotifyIcon` |
+| Notifications | `org.freedesktop.Notifications` | `UNUserNotificationCenter` | Windows toast notifications |
+| Start at login | systemd user unit or XDG autostart | `SMAppService` (login item) | `HKCU\…\Run` |
+| Packaging | AUR first; then .deb/.rpm, AppImage, Flatpak (users install the udev rules separately) | Signed and notarized universal DMG; Homebrew cask | Unsigned zip / installer at first |
+| Updates | Package manager | In-app updater (signed) | Later |
+
+Candidate crates, to confirm in M0: `hidapi`, `udev`, `zbus`, `ksni` (Linux tray),
+`tray-icon` (macOS/Windows tray), `objc2` with AppKit bindings, `windows`, `interprocess`,
+`notify-rust`, `serde`/`toml`, `slint`.
+
+Vendor software (G Hub, Synapse, iCUE, SteelSeries GG) can overwrite our settings. The daemon
+detects these programs and warns instead of fighting them.
+
+## 10. Testing and safety
+
+- **Golden byte tests.**
+  - rivalcfg's dry-run mode records the exact bytes it would send. `tools/golden` runs it for every
+    device and setting, and our drivers must produce identical bytes.
+  - Solaar's and HeadsetControl's test suites and fake devices are mined the same way.
+- **Fake and replay transports:** the UI and daemon can be tested without hardware, like the
+  prototype's `--demo` mode. Recorded traffic from real devices becomes regression tests.
+- **CI on Linux, macOS and Windows:** build, lint, tests, and the memory/CPU budget test (section 6).
+- **Hardware coverage:** `famulusctl probe` writes a report (descriptors, discovered features,
+  responses) that users can attach to an issue. Each devicedb entry carries a support level:
+  `verified`, `reported` or `untested`. Untested devices sit behind an "experimental" switch.
+- **Safety policy:** see P5.
+
+## 11. Roadmap
+
+Effort assumes one experienced developer working full time. Ranges are rough.
+
+### M0: Foundations (1–2 weeks)
+- Move the prototype to `prototype/`. Add `LICENSE` (GPL-3.0) and SPDX headers. Create the Cargo workspace.
+- CI on all three OSes.
+- IPC v0 types, derived from the prototype's `famulus/wire.py`.
+- Spike:
+  - Daemon skeleton with hidapi enumeration, hotplug and tray icon on Linux and macOS, with memory measured.
+  - Windows compiles, with hotplug working.
+  - A Slint window on all three OSes.
+  - Choose the app ID (P8) and dry-run the macOS signing and notarization pipeline.
+- **Exit criteria:**
+  - Budgets set from real measurements.
+  - CI green on three OSes.
+  - A signed, notarized macOS test build.
+
+### M1: Core daemon, Logitech and SteelSeries (6–10 weeks)
+- **Device manager:** hotplug, the online check, state cache, re-applying `host` settings, event push.
+- **Logitech HID++:**
+  - Unifying, Bolt and Lightspeed receivers.
+  - Feature discovery.
+  - Battery.
+  - DPI and report rate, including the extended variants.
+  - Onboard-profile mode and slot switching.
+  - Headset sidetone, EQ and auto-off.
+  - Connection and battery notifications.
+- **SteelSeries:** the devicedb engine, the rivalcfg import (all 76 USB IDs), battery, and the last-written cache.
+- **famulusctl:** `list`, `show`, `get`, `set`, `watch`, `probe`.
+- Golden tests against rivalcfg and Solaar.
+- **Exit criteria:**
+  - Everything the prototype does works through famulusctl on Linux and macOS with the reference hardware.
+  - Windows builds and passes tests.
+
+### M2: UI and desktop integration (4–6 weeks)
+- **Slint UI:** device list, pages generated from setting kinds, locks, write-only notes, battery.
+  Ships its own icons, because icon themes name battery icons differently.
+- Tray / menu-bar icon, low-battery notifications, start at login.
+- **Packaging:**
+  - AUR package with the generated udev rules.
+  - Signed and notarized DMG.
+  - Unsigned Windows zip.
+- **Exit criteria:** release 0.1 (preview).
+
+### M3: Game profiles (4–6 weeks)
+- Profile store, rule engine, diff-based apply, debounce, revert, manual pin from the tray.
+- **Focus adapters, in this order:**
+  1. wlr-foreign-toplevel (the dev machine)
+  2. macOS
+  3. X11
+  4. KDE
+  5. Windows
+  6. GNOME extension
+- **Launch fallbacks:** Steam `RunningAppID`, GameMode.
+- **Game library import:** Steam first, then Heroic/Lutris, Epic and GOG.
+- **UI:** profile and rule editors.
+- **Exit criteria:** release 0.2.
+
+### M4 onward: brand waves (about 2–4 weeks each)
+Run the waves in section 7.2 in order. Add the generic Bluetooth battery and USB sidetone fallbacks
+along the way.
+
+### Later
+- RGB through OpenRGB interop.
+- Game controllers.
+- Windows code signing and auto-update.
+- Flatpak.
+- Logitech receiver pairing.
+- Onboard profile and button-mapping editors.
+
+### Timeline
+
+| Release | Approximate time from start |
+|---|---|
+| 0.1: Logitech + SteelSeries, Linux and macOS, Windows unsigned | 3–4.5 months |
+| 0.2: plus game profiles | 4–6 months |
+| Broad brand coverage | 9–12+ months |
+
+Contributors can add simple devices as data (section 7.3), which should speed up the long tail.
+
+## 12. Risks and open questions
+
+- **Wayland focus detection** differs per compositor. GNOME needs an extension, and a Flatpak
+  sandbox would restrict it further. Launch-based fallbacks reduce the impact.
+- **Vendor software** may overwrite settings. We detect it and warn.
+- **macOS permissions:** Input Monitoring prompts for keyboard-class devices; the hardened runtime
+  is required for notarization.
+- **Unsigned Windows builds** get SmartScreen warnings, and possibly antivirus false positives, for
+  a background program that watches the foreground window.
+- **Bluetooth:** access to vendor HID interfaces over Bluetooth on macOS and Windows is unverified.
+  Test in M1 if a Bluetooth-capable reference device is available.
+- **Hardware we don't own** depends on community probe reports and support levels.
+- **Licensing details:** check each file's header before porting. OpenRGB was checked only through
+  GitLab metadata; vial-gui and dualsensectl only through GitHub metadata.
+- **Logitech's newer headset protocol ("Centurion",** present in Solaar 1.1.20): decide whether it
+  belongs in M1 or in headset wave 1.
+- **Identifiers (P8)** must be decided before the first signed macOS build.
+
+## Appendix A: Reference hardware on the dev machine
+
+| Device | Connection | Notes |
+|---|---|---|
+| Logitech PRO X 2 DEX | Lightspeed receiver (046d:c54d), HID++ 4.2 | Extended DPI (0x2202), extended report rate (0x8061), onboard profiles (0x8100), unified battery (0x1004). Ships in On-Board mode, which locks DPI and report rate |
+| Logitech PRO X Wireless Gaming Headset | USB dongle (046d:0aba), HID++ 4.2 | Equalizer (0x8310), sidetone (0x8300), ADC measurement (0x1F20: battery voltage and auto-off). The dongle answers pings while the headset is off |
+| SteelSeries Aerox 9 Wireless | 2.4 GHz dongle (1038:1858); wired mode 1038:185a | rivalcfg profile; settings are write-only; battery is readable |
+
+Also connected, for when scope widens (D3): a Glorious GMMK V2 96 keyboard (320f:504b) and a Valve
+Steam Controller puck (28de:1304).
+
+## Appendix B: How the baseline was measured
+
+- **Prototype:** `python -m famulus` was run against real hardware in a headless GTK display
+  (Broadway). `VmRSS` and `RssAnon` were read from `/proc/<pid>/status` after about 12 seconds.
+- **Native idle loop:** a C program linked against `libhidapi-hidraw` and `libudev`:
+  - opens every Logitech and SteelSeries interface with a vendor-defined usage page;
+  - subscribes to `hidraw` udev events;
+  - blocks in `poll()`.
+
+  Its memory was read the same way after 3 seconds. CPU was sampled with `ps` after 8 seconds.
+  The program is read-only and sends nothing to the devices.
+- **Compositor protocols:** listed from the Wayland registry with `WAYLAND_DEBUG=1`.
+
+## Appendix C: Sources
+
+- Solaar: https://github.com/pwr-Solaar/Solaar
+- libratbag: https://github.com/libratbag/libratbag
+- rivalcfg: https://github.com/flozz/rivalcfg
+- HeadsetControl: https://github.com/Sapd/HeadsetControl
+- OpenRazer: https://github.com/openrazer/openrazer
+- OpenRGB: https://gitlab.com/CalcProgrammer1/OpenRGB
+- ckb-next: https://github.com/ckb-next/ckb-next
+- Wooting analog SDK: https://github.com/WootingKb/wooting-analog-sdk
+- Vial: https://github.com/vial-kb/vial-gui
+- dualsensectl: https://github.com/nowrep/dualsensectl
+- Slint (licence options): https://github.com/slint-ui/slint/blob/master/LICENSE.md
