@@ -1,6 +1,6 @@
 # Famulus: decisions and plan
 
-*Draft, 2026-12-04. README.md describes the Python prototype; this document describes the full app.*
+*Draft, 2026-12-04. `prototype/README.md` describes the Python prototype; this document describes the full app.*
 
 ## 1. Summary
 
@@ -52,7 +52,7 @@ synthetic input such as software macros (anti-cheat risk).
 
   Our own files stay GPL-3.0-or-later.
 - Every ported file keeps its original copyright notice and says where it came from.
-- `LICENSE` and SPDX headers are added in M0.
+- `LICENSE` and SPDX headers were added in M0.
 - This is a reading of the licences, not legal advice.
 
 **D2. Stack: Rust for the daemon, CLI and UI; Slint for the UI.**
@@ -82,7 +82,7 @@ synthetic input such as software macros (anti-cheat risk).
   easy to debug and script.
 - **P2. Driver model:** native Rust drivers for complex protocols, plus declarative device
   definitions (TOML, compiled into the binary) for simple ones (section 7.3).
-- **P3. Prototype:** moves to `prototype/` in M0. It is frozen except for generating golden test
+- **P3. Prototype:** lives in `prototype/` (moved there in M0). It is frozen except for generating golden test
   vectors and serving as a reference while porting.
 - **P4. Resource budget:** the Linux daemon stays at or under 10 MB resident memory with 0% CPU when
   idle. The macOS and Windows budgets are set from M0 measurements. CI enforces all of them.
@@ -403,6 +403,12 @@ detects these programs and warns instead of fighting them.
 Effort assumes one experienced developer working full time. Ranges are rough.
 
 ### M0: Foundations (1–2 weeks)
+M0 is delivered as three specs:
+1. Repository, Rust workspace and CI on three OSes:
+   [specs/2026-12-05-m0-repo-workspace-ci.md](specs/2026-12-05-m0-repo-workspace-ci.md).
+2. Runtime spike: daemon, hotplug, tray, IPC v0, a Slint window, and budgets from measurements.
+3. macOS release pipeline: app ID, app bundle, Developer ID signing and notarization.
+
 - Move the prototype to `prototype/`. Add `LICENSE` (GPL-3.0) and SPDX headers. Create the Cargo workspace.
 - CI on all three OSes.
 - IPC v0 types, derived from the prototype's `famulus/wire.py`.

@@ -1,4 +1,4 @@
-# Famulus
+# Famulus prototype (Python/GTK)
 
 A cross-brand configurator for gaming peripherals: DPI, polling rate, sidetone,
 EQ, battery, lighting, sleep timers. Think OpenRGB, but for everything that isn't RGB.
@@ -16,11 +16,13 @@ Needs Python ≥ 3.10, GTK 4, libadwaita ≥ 1.6, PyGObject, hidapi, `solaar` an
 On Arch: `pacman -S python-gobject libadwaita python-hidapi solaar` plus `rivalcfg` from the AUR.
 Install the udev rules that ship with Solaar and rivalcfg so your user can open `/dev/hidraw*`.
 
+Run these from this directory (`prototype/`):
+
 ```sh
 python -m famulus            # real hardware
 python -m famulus --demo     # fake devices, no hardware needed
 python -m famulus --debug    # verbose logs from UI + device service
-python -m unittest tests.test_wire
+python -m unittest tests.test_wire tests.test_logitech_recovery
 ```
 
 ## Architecture
@@ -77,13 +79,9 @@ with `battery()`, `settings()`, `read()` and `write()`.
 
 This prototype is the reference for the full app. That app is a Rust daemon with a Slint UI,
 licensed GPL-3.0-or-later, adding per-game profiles and more brands on Linux, macOS and Windows.
-The decisions, architecture and roadmap are in [PLAN.md](PLAN.md).
+The decisions, architecture and roadmap are in [docs/DESIGN.md](../docs/DESIGN.md).
 
 ## Licence
 
-Copyright © 2026 the Famulus contributors.
-
-Famulus is free software: you can redistribute it and/or modify it under the terms of the
-GNU General Public License as published by the Free Software Foundation, either version 3
-of the License, or (at your option) any later version (`GPL-3.0-or-later`). It is distributed
-WITHOUT ANY WARRANTY; see [LICENSE](LICENSE) for the full text.
+GPL-3.0-or-later, like the rest of the repository: see the [notice](../README.md#licence)
+and [LICENSE](../LICENSE).
