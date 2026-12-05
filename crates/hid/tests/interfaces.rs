@@ -125,3 +125,25 @@ fn diff_reports_added_and_removed_by_id() {
 fn the_hotplug_watcher_starts() {
     famulus_hid::watch_hotplug(Box::new(|| {})).expect("hotplug watcher");
 }
+
+#[test]
+fn collections_sharing_a_path_are_one_interface() {
+    // Linux (hidraw) and macOS list every top-level collection of an
+    // interface separately, all with the interface's one path. One path is
+    // one thing to open, so it is reported once, as its first vendor collection.
+    let found = describe(vec![
+        raw(0x046d, 0xc54d, 2, 0x0001, 0x0080, "/dev/hidraw1"),
+        raw(0x046d, 0xc54d, 2, 0xff00, 1, "/dev/hidraw1"),
+        raw(0x046d, 0xc54d, 2, 0xff00, 2, "/dev/hidraw1"),
+        raw(0x046d, 0x0aba, 3, 0xff43, 0x0202, "/dev/hidraw4"),
+        raw(0x046d, 0x0aba, 3, 0xff00, 1, "/dev/hidraw4"),
+    ]);
+    let summary: Vec<(&str, u16, u16)> = found
+        .iter()
+        .map(|f| (f.info.id.as_str(), f.info.usage_page, f.info.usage))
+        .collect();
+    assert_eq!(
+        summary,
+        [("046d:c54d:2", 0xff00, 1), ("046d:0aba:3", 0xff43, 0x0202)]
+    );
+}
