@@ -121,7 +121,7 @@ device, and how SteelSeries device ids are formed.
     connection, and the Kinzu v2 has two wired USB IDs (two hardware revisions under one name).
 - **Keys.** A model's key comes from its name:
   - "SteelSeries " is dropped;
-  - "+" becomes "plus", so the Prime+ doesn't collide with the Prime;
+  - "+" becomes the word "plus", so the Prime+ (`prime-plus`) doesn't collide with the Prime;
   - the rest is lowercased, with each run of other characters becoming one "-".
 
   So device ids look like `steelseries:aerox-9-wireless`. They're names, not USB IDs, because a
