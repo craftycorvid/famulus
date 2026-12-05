@@ -1118,10 +1118,14 @@ fn one_mouse_over_two_connections_is_one_device() {
     let world = World::with(&[("wired", 0xd), ("dongle", 0xd)]);
     let mut rig = Rig::new(&world, vec![dual_driver("dual", &[0xd])], Store::memory());
     rig.core.rescan();
+    // Each route's battery follows its online event: wait for both.
     rig.pump_until("both connections online", |rig| {
         rig.core.devices.len() == 1
-            && rig.core.devices[0].routes.iter().all(|r| r.online)
             && rig.core.devices[0].routes.len() == 2
+            && rig.core.devices[0]
+                .routes
+                .iter()
+                .all(|r| r.online && r.battery.is_some())
     });
     assert_eq!(rig.device_ids(), ["dual:mouse"]);
     assert_eq!(
