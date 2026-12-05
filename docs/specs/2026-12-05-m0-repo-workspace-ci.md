@@ -137,14 +137,15 @@ Every later piece needs three things:
 
 - **Repository:**
   - A public `famulus` repository on the user's GitHub account, created with
-    `gh repo create --public --source . --push`.
+    `gh repo create --public --source . --remote origin`, then pushed over SSH.
   - Description: "Configure gaming peripherals across brands: DPI, polling rate, sidetone,
     battery and per-game profiles."
   - Default branch: `main`.
   - Commits use the user's global git identity, as the user chose.
-- **Before the first push:** check which protocol the remote uses. If it is HTTPS with gh's
-  token, the user must first run `gh auth refresh -s workflow`. The token currently lacks the
-  `workflow` scope, so GitHub would reject the push that adds `.github/workflows/`.
+- **Pushing:** the `origin` remote uses SSH (`git@github.com:…`), which already authenticates on
+  the development machine. Pushing over HTTPS with gh's token would first need
+  `gh auth refresh -s workflow`: the token lacks the `workflow` scope, so GitHub would reject the
+  push that adds `.github/workflows/`.
 - **`.github/workflows/ci.yml`:**
   - **Triggers:** pushes to `main`, pull requests, and `workflow_dispatch`.
   - **`permissions: contents: read`.**
