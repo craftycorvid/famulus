@@ -594,7 +594,7 @@ fn a_busy_write_is_resent_every_100_ms_until_the_dongle_takes_it() {
 }
 
 #[test]
-fn a_write_still_busy_after_2_seconds_is_refused_and_not_saved() {
+fn a_write_still_busy_after_3_seconds_is_refused_and_not_saved() {
     let mut rig = Rig::started(AEROX9_DONGLE, &[(DONGLE_BATTERY, &[SEVENTY])]);
     let poll = rig.session.next_timer().unwrap();
     for _ in 0..tries() {
@@ -606,6 +606,11 @@ fn a_write_still_busy_after_2_seconds_is_refused_and_not_saved() {
     }
     let sent = &rig.io.sent;
     assert_eq!(sent.last().unwrap().0 - sent[0].0, BUSY_FOR);
+    assert_eq!(
+        BUSY_FOR,
+        Duration::from_secs(3),
+        "the Aerox 9's dongle was busy for up to 1.8 s"
+    );
     assert_eq!(rig.session.next_timer(), Some(poll), "no save");
     assert_eq!(rig.done(), [], "still online: the dongle answered");
 }
