@@ -21,7 +21,6 @@ pub enum WorkerMsg {
         op: Op,
     },
     /// A value accepted through another of the device's connections.
-    #[allow(dead_code)] // until the core merges connections (the next step)
     Stored {
         device: String,
         setting: String,

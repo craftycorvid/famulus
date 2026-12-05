@@ -132,14 +132,22 @@ impl Store {
 
     /// Whether the device has an entry, even one with no values.
     pub fn has(&self, id: &str) -> bool {
-        let _ = id;
-        todo!("seen devices")
+        self.devices.contains_key(id)
     }
 
     /// Records a device as seen, with no values, if it isn't already.
     pub fn touch(&mut self, id: &str, name: &str, now: Instant) {
-        let _ = (id, name, now);
-        todo!("seen devices")
+        if self.has(id) {
+            return;
+        }
+        self.devices.insert(
+            id.into(),
+            Entry {
+                name: name.into(),
+                values: Map::new(),
+            },
+        );
+        self.changed = Some(now);
     }
 
     /// Stores a value. The write waits until changes have been quiet for [`QUIET`].
