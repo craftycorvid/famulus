@@ -216,8 +216,8 @@ fn buttons_come_from_rivalcfgs_strings_and_dicts() {
         ),
         (json!("default"), rival3_buttons(&[])),
         (
-            json!({"buttons": {"button1": "mute", "scrolldown": "scrolldn"}}),
-            rival3_buttons(&[("button1", "mute")]),
+            json!({"buttons": {"button1": "MUTE", "button3": "Disable"}}),
+            rival3_buttons(&[("button1", "mute"), ("button3", "disabled")]),
         ),
     ];
     for (stored, expected) in cases {
@@ -238,6 +238,8 @@ fn buttons_rivalcfg_would_refuse_are_dropped() {
         json!("buttons(button1=nothing)"),
         json!("buttons(button1=a; layout=azerty)"),
         json!("buttons(button1"),
+        // This mouse has no scroll-down action, so no alias for one.
+        json!({"buttons": {"scrolldown": "scrolldn"}}),
     ] {
         let dir = TempDir::new();
         dir.settings(RIVAL3_GEN2_FILE, json!({ "buttons_mapping": stored }));

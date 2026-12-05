@@ -18,8 +18,10 @@ use crate::backend::{DemoBackend, HidBackend};
 use crate::core::{Backend, Core, CoreEvent, Importer};
 use crate::store::{Os, Store};
 use famulus_drivers::Driver;
+use famulus_drivers::steelseries::{STEELSERIES, import};
 use famulus_hid::RECORDING_WARNING;
 use famulus_ipc::Endpoint;
+use serde_json::Map;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -158,18 +160,19 @@ fn run(with_tray: bool, demo: bool, record: Option<PathBuf>) -> ExitCode {
             store,
             core_tx.clone(),
             on_count,
-            Box::new(|_, _| Default::default()),
+            importer(true, None),
         );
         spawn_core(core, core_rx)
     } else {
         let backend = HidBackend::new(record);
+        let rivalcfg = import::rivalcfg_dir(&|name| std::env::var_os(name));
         let core = Core::new(
             backend,
             famulus_drivers::all(),
             store,
             core_tx.clone(),
             on_count,
-            Box::new(|_, _| Default::default()),
+            importer(false, rivalcfg),
         );
         spawn_core(core, core_rx)
     };
@@ -183,10 +186,20 @@ fn run(with_tray: bool, demo: bool, record: Option<PathBuf>) -> ExitCode {
 /// What the core imports for a device it sees for the first time: rivalcfg's
 /// last-written values for a SteelSeries mouse, from `rivalcfg` (its settings
 /// directory), with a log line for each value dropped. Nothing in the demo.
-#[cfg_attr(not(test), allow(dead_code))] // run() uses it from the next commit
 fn importer(demo: bool, rivalcfg: Option<PathBuf>) -> Importer {
-    let _ = (demo, rivalcfg);
-    todo!("the importer")
+    let Some(dir) = rivalcfg.filter(|_| !demo) else {
+        return Box::new(|_, _| Map::new());
+    };
+    Box::new(move |driver, desc| {
+        if driver != STEELSERIES.name() {
+            return Map::new();
+        }
+        let imported = import::import(&dir, &desc.key);
+        for warning in imported.warnings {
+            eprintln!("famulusd: {warning}");
+        }
+        imported.values
+    })
 }
 
 /// The device state file's store. The demo keeps its state in memory unless
