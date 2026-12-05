@@ -374,6 +374,10 @@ dependencies = [
 [[package]]
 name = "famulusctl"
 version = "0.1.0-dev"
+dependencies = [
+ "famulus-ipc",
+ "famulus-model",
+]
 
 [[package]]
 name = "famulusd"

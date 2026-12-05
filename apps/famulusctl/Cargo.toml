@@ -1,12 +1,16 @@
 [package]
 name = "famulusctl"
-description = "Famulus command-line client (stub)"
+description = "Famulus command-line client"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
+
+[dependencies]
+famulus-ipc.workspace = true
+famulus-model.workspace = true
 
 [lints]
 workspace = true
