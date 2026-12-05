@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Logitech backend: HID++ 1.0 / 2.0 via Solaar's `logitech_receiver` package.
 
 Solaar already knows how to talk to receivers (Unifying, Bolt, Lightspeed),

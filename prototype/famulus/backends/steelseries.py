@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """SteelSeries backend: mice via rivalcfg.
 
 rivalcfg describes each mouse with a declarative profile (command bytes plus a

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Device service: owns every backend and all HID I/O.
 
 Runs in its own process (`python -m famulus.service`). That keeps hardware

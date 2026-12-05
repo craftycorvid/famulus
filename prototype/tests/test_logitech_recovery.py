@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """A Logitech device probed while switched off must recover once it's switched on."""
 
 import unittest

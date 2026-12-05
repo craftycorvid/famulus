@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Round-trip tests for the service <-> UI encoding, using Solaar's real NamedInt types."""
 
 import json

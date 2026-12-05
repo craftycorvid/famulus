@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """UI-side proxy for the device service subprocess."""
 
 from __future__ import annotations

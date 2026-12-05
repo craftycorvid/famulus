@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """JSON encoding of specs and values between the device service and the UI.
 
 Backends use rich objects (Solaar's NamedInt choices and keys, tuples...). On

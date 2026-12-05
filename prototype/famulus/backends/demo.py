@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """In-memory fake devices so the UI can be explored without hardware (`--demo`)."""
 
 from __future__ import annotations

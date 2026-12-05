@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Vendor-neutral device model.
 
 Every backend (Logitech via Solaar, SteelSeries via rivalcfg, ...) translates

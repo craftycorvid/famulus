@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Widgets for each SettingSpec kind.
 
 Each `Binding` owns one or more rows, knows how to display a value without
