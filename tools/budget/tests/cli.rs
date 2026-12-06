@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! famulus-budget end to end, against the real famulusd that `cargo test
 //! --workspace` builds next to it, with a short window to keep tests quick.
+//! The daemon always runs as `--demo`: in real mode it would open whatever
+//! devices are plugged in, and tests never touch hardware.
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -68,18 +70,20 @@ fn it_measures_the_daemon_and_writes_the_step_summary() {
     let summary = scratch("summary.md");
     let _ = std::fs::remove_file(&summary);
     // Limits nothing can reach: this test is about the table and the summary.
-    // A debug daemon measured from its first second isn't what budgets.toml is
+    // A debug daemon measured from its first seconds isn't what budgets.toml is
     // for (that's the release daemon, settled; CI's `budget` job checks it).
+    // The demo may make no wake-ups at all, so it settles for a second first.
     let budgets = scratch("roomy.toml");
     std::fs::write(&budgets, roomy_budgets()).unwrap();
     let out = budget(
         &[
             &famulusd(),
             "--no-tray",
+            "--demo",
             "--label",
             "famulusd (test)",
             "--settle",
-            "0",
+            "1",
             "--window",
             "1",
             "--budgets",
@@ -93,7 +97,7 @@ fn it_measures_the_daemon_and_writes_the_step_summary() {
     assert!(stdout.contains("| Process | Resident |"), "{stdout}");
     assert!(stdout.contains("| famulusd (test) | "), "{stdout}");
     assert!(
-        stdout.contains("0 s to settle, then a 1 s window"),
+        stdout.contains("1 s to settle, then a 1 s window"),
         "{stdout}"
     );
     assert_eq!(
@@ -118,6 +122,7 @@ fn going_over_budget_fails_and_says_why() {
         &[
             &famulusd(),
             "--no-tray",
+            "--demo",
             "--settle",
             "0",
             "--window",
