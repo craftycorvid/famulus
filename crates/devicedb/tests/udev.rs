@@ -54,7 +54,8 @@ fn there_is_one_rule_per_usb_id_and_nothing_else() {
         .map(|usb| usb.to_string())
         .collect();
     assert_eq!(found, defined);
-    assert_eq!(rules.len(), 76 + 25 + 35 + 28);
+    // Logitech devices with a USB ID: 35 descriptors and the DEX over its cable.
+    assert_eq!(rules.len(), 76 + 25 + 36 + 28);
 }
 
 #[test]

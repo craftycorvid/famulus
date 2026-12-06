@@ -172,6 +172,9 @@ fn claims_receivers_and_usb_devices_from_the_tables_only() {
     // Solaar's wired range, on interface 2 only.
     assert!(LOGITECH.claims(&interface((0xC07F, 2))));
     assert!(!LOGITECH.claims(&interface((0xC07F, 0))));
+    // The DEX over its cable, listed by Famulus, on interface 2 only.
+    assert!(LOGITECH.claims(&interface((0xC0A0, 2))));
+    assert!(!LOGITECH.claims(&interface((0xC0A0, 0))));
     // A receiver's other interfaces.
     assert!(!LOGITECH.claims(&interface((0xC54D, 0))));
     // The kernel's node for the DEX behind its receiver has HID++
@@ -1745,6 +1748,30 @@ fn haptic_play_is_never_reapplied_and_the_haptic_level_is() {
     assert_eq!(play.persistence, Persistence::Volatile);
     assert!(!play.readable);
     assert_eq!(setting(desc, "haptic-level").persistence, Persistence::Host);
+}
+
+#[test]
+fn the_dex_over_its_cable_has_the_key_it_has_behind_its_receiver() {
+    // Over its cable, in a model of its own: its settings aren't the point.
+    const CABLE_MODEL: Model = Model {
+        features: &[(0x0001, 0, 2), (0x0005, 0, 0)],
+        name: "PRO X 2 DEX",
+        kind: 3,
+    };
+    let mut rig = Rig::new((0xC0A0, 2));
+    // Famulus's entry gives no protocol: a ping.
+    rig.expect(ping(hidpp::DIRECT, 1, 4, 2));
+    discovery(&mut rig, hidpp::DIRECT, &CABLE_MODEL);
+    let events = rig.start();
+    let desc = appeared(&events)[0];
+    // The key the receiver gives it, so the core makes one device with two
+    // connections.
+    assert_eq!(desc.key, DEX);
+    assert_eq!(desc.kind, DeviceKind::Mouse);
+    assert_eq!(desc.connection, Some(Connection::Wired));
+    assert_eq!(desc.support, SupportLevel::Verified);
+    assert_eq!(detail(desc, "USB ID"), Some("046d:c0a0"));
+    assert_eq!(events.last(), Some(&online(DEX)), "{events:?}");
 }
 
 #[test]

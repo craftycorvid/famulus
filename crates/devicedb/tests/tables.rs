@@ -540,7 +540,11 @@ mod logitech {
         let dex = logitech().by_wpid(0x40b8).expect("the DEX");
         assert_eq!(dex.name, "PRO X 2 DEX");
         assert_eq!(dex.kind, DeviceType::Mouse);
-        assert!(dex.usb.is_none());
+        // Its cable, found at the spec's criterion 11.
+        assert_eq!(
+            dex.usb.map(|(usb, interface)| (usb.to_string(), interface)),
+            Some(("046d:c0a0".to_string(), 2))
+        );
     }
 
     #[test]
@@ -619,6 +623,21 @@ mod logitech {
                 .chain(logitech().devices.iter().map(|d| d.support))
                 .all(|s| matches!(s, SupportLevel::Verified | SupportLevel::Reported))
         );
+    }
+
+    #[test]
+    fn the_dex_is_one_entry_behind_its_receiver_and_over_its_cable() {
+        let Some(UsbDevice::Known(cable)) = logitech().usb_device(0x046d, 0xc0a0, 2) else {
+            panic!("the DEX over its cable")
+        };
+        let behind = logitech()
+            .by_wpid(0x40b8)
+            .expect("the DEX behind its receiver");
+        assert!(std::ptr::eq(cable, behind), "{cable:?}");
+        assert_eq!(cable.name, "PRO X 2 DEX");
+        assert_eq!(cable.support, SupportLevel::Verified);
+        // HID++ is on interface 2 only.
+        assert!(logitech().usb_device(0x046d, 0xc0a0, 0).is_none());
     }
 
     #[test]
