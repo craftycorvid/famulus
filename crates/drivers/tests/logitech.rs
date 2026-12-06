@@ -1673,3 +1673,35 @@ fn a_backlight_level_change_on_the_device_is_reported() {
     rig.input(&long(1, &[BACKLIGHT, 0x00, 0x01, 0x07]));
     assert_eq!(rig.done(), []);
 }
+
+#[test]
+fn a_probe_names_the_features_that_gave_no_settings() {
+    // Onboard profiles and smart shift; no root, name or firmware is named.
+    const PROBED_MODEL: Model = Model {
+        features: &[
+            (0x0001, 0, 0),
+            (0x0005, 0, 0),
+            (0x8100, 0, 0),
+            (0x2110, 0, 0),
+        ],
+        name: "PRO X 2 DEX",
+        kind: 3,
+    };
+    const SHIFT: u8 = 4;
+    let mut rig = dex_with(&PROBED_MODEL);
+    // One profile, disabled: no onboard profiles setting.
+    rig.expect(call(
+        1,
+        ONBOARD,
+        5,
+        &[0, 0, 0, 0],
+        &[0x00, 0x01, 0x00, 0x00],
+    ));
+    rig.expect(call(1, ONBOARD, 5, &[0, 0, 0, 4], &[0xFF, 0xFF]));
+    rig.expect(call(1, SHIFT, 0, &[], &[0x02, 0x10]));
+    rig.expect(call(1, SHIFT, 0, &[], &[0x02, 0x10]));
+    comes_online(&mut rig);
+    let probe = rig.probe(DEX);
+    assert_eq!(probe["settings"], json!(["scroll-ratchet", "smart-shift"]));
+    assert_eq!(probe["features_without_settings"], json!(["8100"]));
+}
