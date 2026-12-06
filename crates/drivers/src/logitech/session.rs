@@ -433,7 +433,7 @@ impl Hidpp {
             let _ = ch.register(0x81, 0x00, &[]);
             if !dev.discovered {
                 let names = dev.descriptor.map_or(&[][..], |d| d.settings);
-                dev.settings = settings::build(&mut ch, true, names, "").ok()?;
+                dev.settings = settings::build(&mut ch, true, names, &host_name()).ok()?;
                 dev.discovered = true;
             }
         } else if dev.discovered {
@@ -633,7 +633,7 @@ impl Session for Hidpp {
             let (settings, mut ch) = self.wire(cx, i);
             let setting = &mut settings[s];
             setting.write(&mut ch, value).and_then(|()| {
-                if setting.spec().readable {
+                if setting.reads_back() {
                     setting.read(&mut ch)
                 } else {
                     Ok(value.clone())
@@ -745,8 +745,13 @@ fn discover(ch: &mut dyn Channel) -> Result<Found, Error> {
         name: discovery::name(ch)?,
         kind: discovery::kind(ch)?,
         firmware: discovery::firmware(ch)?,
-        settings: settings::build(ch, false, &[], "")?,
+        settings: settings::build(ch, false, &[], &host_name())?,
     })
+}
+
+/// This computer's name, which labels the host it's on.
+fn host_name() -> String {
+    gethostname::gethostname().to_string_lossy().into_owned()
 }
 
 /// Whether a wpid has a descriptor.

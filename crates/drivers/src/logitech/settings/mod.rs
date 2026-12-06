@@ -9,6 +9,7 @@
 //! GPL-2.0-or-later.
 
 mod audio;
+mod input;
 mod performance;
 pub mod solaar;
 mod table;
@@ -40,20 +41,26 @@ enum Imp {
 trait Custom: Send {
     fn read(&mut self, ch: &mut dyn Channel) -> Result<Value, Error>;
     fn write(&mut self, ch: &mut dyn Channel, value: &Value) -> Result<(), Error>;
+    /// Whether a write is read back: not if the device leaves without
+    /// answering it.
+    fn reads_back(&self) -> bool {
+        true
+    }
 }
 
 /// A class built by code of its own: its feature, the version it needs,
-/// and its build step, which gives no setting when the device has nothing
-/// to offer.
+/// and its build step, given this computer's name. That gives no setting
+/// when the device has nothing to offer, and more than one where Famulus
+/// splits Solaar's setting, or Solaar builds several.
 struct Complex {
     class: &'static str,
     feature: u16,
     min_version: u8,
-    build: fn(&mut dyn Channel) -> Result<Option<Setting>, Error>,
+    build: fn(&mut dyn Channel, &str) -> Result<Vec<Setting>, Error>,
 }
 
 /// The classes with code of their own.
-const COMPLEX: &[&[Complex]] = &[performance::CLASSES, audio::CLASSES];
+const COMPLEX: &[&[Complex]] = &[performance::CLASSES, audio::CLASSES, input::CLASSES];
 
 fn complex(class: &str) -> Option<&'static Complex> {
     COMPLEX
@@ -156,6 +163,16 @@ impl Setting {
         }
     }
 
+    /// Whether a write to it is read back: if it's readable, and the device
+    /// stays to answer.
+    pub fn reads_back(&self) -> bool {
+        self.spec.readable
+            && match &self.imp {
+                Imp::Row(_) => true,
+                Imp::Custom(imp) => imp.reads_back(),
+            }
+    }
+
     fn row(&self) -> Option<&State> {
         match &self.imp {
             Imp::Row(state) => Some(state),
@@ -178,7 +195,7 @@ pub fn build(
     ch: &mut dyn Channel,
     hidpp10: bool,
     registers: &[&str],
-    _host: &str,
+    host: &str,
 ) -> Result<Vec<Setting>, Error> {
     if hidpp10 {
         return Ok(registers
@@ -210,16 +227,17 @@ pub fn build(
         {
             continue;
         }
-        let setting = match (table::row(class.class), complex(class.class)) {
-            (Some(row), _) => {
-                table::builds(ch, row).map(|ok| ok.then(|| Setting::from_row(State::new(row))))
-            }
-            (None, Some(complex)) => (complex.build)(ch),
+        let settings = match (table::row(class.class), complex(class.class)) {
+            (Some(row), _) => table::builds(ch, row).map(|ok| {
+                ok.then(|| Setting::from_row(State::new(row)))
+                    .into_iter()
+                    .collect()
+            }),
+            (None, Some(complex)) => (complex.build)(ch, host),
             (None, None) => unreachable!("checked above"),
         };
-        match setting {
-            Ok(Some(setting)) => built.push(setting),
-            Ok(None) => {}
+        match settings {
+            Ok(settings) => built.extend(settings),
             Err(Error::Refused(name)) if name == logitech_error => {
                 return Err(Error::Refused(name));
             }

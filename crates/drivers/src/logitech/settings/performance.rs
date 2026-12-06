@@ -116,17 +116,17 @@ struct AdjustableDpi {
     list: Vec<i64>,
 }
 
-fn adjustable_dpi(ch: &mut dyn Channel) -> Result<Option<Setting>, Error> {
+fn adjustable_dpi(ch: &mut dyn Channel, _host: &str) -> Result<Vec<Setting>, Error> {
     let list = dpi_list(ch, ADJUSTABLE_DPI, 1, 1, 0)?;
     if list.is_empty() {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     let spec = spec("dpi", DPI_LABEL, DPI_TEXT, Kind::Choice).choices(dpi_choices(&list));
-    Ok(Some(Setting::custom(
+    Ok(vec![Setting::custom(
         "AdjustableDpi",
         spec,
         AdjustableDpi { list },
-    )))
+    )])
 }
 
 impl Custom for AdjustableDpi {
@@ -169,7 +169,7 @@ const X: i64 = 0;
 const Y: i64 = 1;
 const LOD: i64 = 2;
 
-fn extended_dpi(ch: &mut dyn Channel) -> Result<Option<Setting>, Error> {
+fn extended_dpi(ch: &mut dyn Channel, _host: &str) -> Result<Vec<Setting>, Error> {
     let flags = at(&ch.feature(EXTENDED_DPI, 1, &[0x00])?, 2);
     let x = dpi_list(ch, EXTENDED_DPI, 2, 3, 0)?;
     let y = if flags & 0x01 != 0 {
@@ -191,11 +191,11 @@ fn extended_dpi(ch: &mut dyn Channel) -> Result<Option<Setting>, Error> {
     let spec = spec("dpi_extended", DPI_LABEL, DPI_TEXT, Kind::ChoiceMap)
         .keys(keys)
         .key_choices(key_choices);
-    Ok(Some(Setting::custom(
+    Ok(vec![Setting::custom(
         "ExtendedAdjustableDpi",
         spec,
         ExtendedDpi { x, y, lift_off },
-    )))
+    )])
 }
 
 impl ExtendedDpi {
@@ -301,7 +301,7 @@ fn rate_setting(class: &'static str, name: &str, rate: Rate) -> Option<Setting> 
     Some(Setting::custom(class, spec, rate))
 }
 
-fn report_rate(ch: &mut dyn Channel) -> Result<Option<Setting>, Error> {
+fn report_rate(ch: &mut dyn Channel, _host: &str) -> Result<Vec<Setting>, Error> {
     let flags = at(&ch.feature(REPORT_RATE, 0, &[])?, 0);
     let rates = (0..8)
         .filter(|i| flags >> i & 0x01 != 0)
@@ -313,10 +313,12 @@ fn report_rate(ch: &mut dyn Channel) -> Result<Option<Setting>, Error> {
         write: 2,
         rates,
     };
-    Ok(rate_setting("ReportRate", "report_rate", rate))
+    Ok(rate_setting("ReportRate", "report_rate", rate)
+        .into_iter()
+        .collect())
 }
 
-fn extended_report_rate(ch: &mut dyn Channel) -> Result<Option<Setting>, Error> {
+fn extended_report_rate(ch: &mut dyn Channel, _host: &str) -> Result<Vec<Setting>, Error> {
     let flags = word(&ch.feature(EXTENDED_REPORT_RATE, 1, &[])?, 0);
     let rates = (0..7)
         .filter(|i| flags >> i & 0x01 != 0)
@@ -328,11 +330,11 @@ fn extended_report_rate(ch: &mut dyn Channel) -> Result<Option<Setting>, Error> 
         write: 3,
         rates,
     };
-    Ok(rate_setting(
-        "ExtendedReportRate",
-        "report_rate_extended",
-        rate,
-    ))
+    Ok(
+        rate_setting("ExtendedReportRate", "report_rate_extended", rate)
+            .into_iter()
+            .collect(),
+    )
 }
 
 impl Custom for Rate {
@@ -403,7 +405,7 @@ fn profile_label(sector: i64) -> Option<String> {
     }
 }
 
-fn onboard_profiles(ch: &mut dyn Channel) -> Result<Option<Setting>, Error> {
+fn onboard_profiles(ch: &mut dyn Channel, _host: &str) -> Result<Vec<Setting>, Error> {
     let mut profiles = vec![(0, "Disabled".to_string())];
     for (sector, enabled) in profile_headers(ch)? {
         if let Some(label) = profile_label(sector).filter(|_| enabled) {
@@ -411,7 +413,7 @@ fn onboard_profiles(ch: &mut dyn Channel) -> Result<Option<Setting>, Error> {
         }
     }
     if profiles.len() < 2 {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     let spec = spec(
         "onboard_profiles",
@@ -421,11 +423,11 @@ fn onboard_profiles(ch: &mut dyn Channel) -> Result<Option<Setting>, Error> {
     )
     .choices(choices(profiles.iter().map(|(v, l)| (*v, l.as_str()))));
     let profiles = profiles.into_iter().map(|(v, _)| v).collect();
-    Ok(Some(Setting::custom(
+    Ok(vec![Setting::custom(
         "OnboardProfiles",
         spec,
         Onboard { profiles },
-    )))
+    )])
 }
 
 impl Custom for Onboard {

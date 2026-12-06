@@ -32,10 +32,10 @@ struct Equalizer {
 /// What precedes the gains in a write.
 const WRITE_PREFIX: u8 = 0x02;
 
-fn equalizer(ch: &mut dyn Channel) -> Result<Option<Setting>, Error> {
+fn equalizer(ch: &mut dyn Channel, _host: &str) -> Result<Vec<Setting>, Error> {
     let info = ch.feature(EQUALIZER, 0, &[])?;
     if info.is_empty() {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     let bands = usize::from(at(&info, 0));
     let range = i64::from(at(&info, 1));
@@ -70,11 +70,11 @@ fn equalizer(ch: &mut dyn Channel) -> Result<Option<Setting>, Error> {
     )
     .keys(keys)
     .range(min, max, 1);
-    Ok(Some(Setting::custom(
+    Ok(vec![Setting::custom(
         "Equalizer",
         spec,
         Equalizer { bands, min, max },
-    )))
+    )])
 }
 
 impl Custom for Equalizer {

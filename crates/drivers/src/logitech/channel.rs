@@ -109,8 +109,14 @@ impl Channel for Wire<'_, '_> {
         hidpp::request(self.cx, self.clock, &request)
     }
 
-    fn send(&mut self, _feature: u16, _function: u8, _params: &[u8]) -> Result<(), Error> {
-        todo!()
+    fn send(&mut self, feature: u16, function: u8, params: &[u8]) -> Result<(), Error> {
+        let Some(found) = self.table.get(feature) else {
+            return Err(Error::Refused(format!(
+                "the device has no feature {feature:04X}"
+            )));
+        };
+        let request = Request::feature(self.index, found.index, function, params, self.long);
+        self.cx.io.write(&request.frame()).map_err(Error::from)
     }
 
     fn register(&mut self, sub_id: u8, address: u8, params: &[u8]) -> Result<Vec<u8>, Error> {
