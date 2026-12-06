@@ -6,7 +6,7 @@
 //! `get_name`, `get_kind`, `get_firmware`). Solaar: Copyright (C) 2012-2013
 //! Daniel Pavel, and contributors; GPL-2.0-or-later.
 
-use super::channel::{Channel, FEATURE_SET, Feature, ROOT};
+use super::channel::{Channel, FEATURE_SET, Feature, ROOT, soft};
 use super::hidpp::Error;
 use famulus_devicedb::logitech::DeviceType;
 use famulus_model::DeviceKind;
@@ -164,9 +164,36 @@ pub fn firmware(ch: &mut dyn Channel) -> Result<Vec<Firmware>, Error> {
 
 /// HID++ 1.0 firmware, from register 0xF1: what a receiver reports.
 pub fn register_firmware(ch: &mut dyn Channel) -> Result<Vec<Firmware>, Error> {
-    let _ = ch;
-    todo!("m1-logitech: receiver firmware")
+    // Ported from Solaar 1.1.20's hidpp10.py, `get_firmware`.
+    let mut read = |item: u8| -> Result<Option<Vec<u8>>, Error> {
+        Ok(soft(ch.register(0x81, FIRMWARE_REGISTER, &[item]))?.filter(|r| r.len() >= 3))
+    };
+    let version = |r: &[u8]| format!("{:02X}.{:02X}", r[1], r[2]);
+    let Some(main) = read(0x01)? else {
+        return Ok(Vec::new());
+    };
+    let mut firmware = version(&main);
+    if let Some(build) = read(0x02)? {
+        firmware += &format!(".B{:02X}{:02X}", build[1], build[2]);
+    }
+    let layer = |kind, version| Firmware {
+        kind,
+        name: String::new(),
+        version,
+        extras: None,
+    };
+    let mut layers = vec![layer(FirmwareKind::Firmware, firmware)];
+    if let Some(bootloader) = read(0x04)? {
+        layers.push(layer(FirmwareKind::Bootloader, version(&bootloader)));
+    }
+    if let Some(other) = read(0x03)? {
+        layers.push(layer(FirmwareKind::Other, version(&other)));
+    }
+    Ok(layers)
 }
+
+/// The HID++ 1.0 firmware register.
+const FIRMWARE_REGISTER: u8 = 0xF1;
 
 /// A device's key: its model name, without a leading "Logitech ", in
 /// lowercase, with every run of other characters than a–z and 0–9 one `-`.

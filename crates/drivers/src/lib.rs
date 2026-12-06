@@ -19,10 +19,9 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 /// Every driver for real hardware, in the order they're asked to claim an
-/// interface. The first that claims it gets it. (Logitech arrives with M1's
-/// next spec.)
+/// interface. The first that claims it gets it.
 pub fn all() -> Vec<&'static dyn Driver> {
-    vec![&steelseries::STEELSERIES]
+    vec![&steelseries::STEELSERIES, &logitech::LOGITECH]
 }
 
 pub trait Driver: Send + Sync {

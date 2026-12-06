@@ -9,7 +9,7 @@
 //! Solaar: Copyright (C) 2012-2013 Daniel Pavel, and contributors;
 //! GPL-2.0-or-later.
 
-use super::channel::Channel;
+use super::channel::{Channel, soft};
 use super::hidpp::Error;
 use famulus_devicedb::logitech::ReceiverFamily;
 
@@ -241,16 +241,6 @@ const BOLT_DEVICE_NAME: u8 = 0x60;
 const WIRELESS: u32 = 0x00_0100;
 const SOFTWARE_PRESENT: u32 = 0x00_0800;
 const CONNECT_DEVICES: u8 = 0x02;
-
-/// Solaar reads a failed request as no answer; only a receiver that's gone
-/// stops what's under way.
-fn soft(result: Result<Vec<u8>, Error>) -> Result<Option<Vec<u8>>, Error> {
-    match result {
-        Ok(reply) => Ok(Some(reply)),
-        Err(e @ (Error::Gone | Error::Io(_))) => Err(e),
-        Err(Error::Unreachable | Error::Refused(_) | Error::Timeout) => Ok(None),
-    }
-}
 
 /// A receiver information read, as the 16 bytes a long reply has.
 fn long_read(ch: &mut dyn Channel, params: &[u8]) -> Result<Option<Vec<u8>>, Error> {

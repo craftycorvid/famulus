@@ -11,9 +11,11 @@ pub mod channel;
 pub mod discovery;
 pub mod hidpp;
 pub mod receiver;
+mod session;
 
 use crate::clock::{Clock, SystemClock};
 use crate::{Driver, Session};
+use famulus_devicedb::logitech::tables;
 use famulus_model::HidInterface;
 use std::time::Duration;
 
@@ -31,8 +33,18 @@ impl Driver for Logitech {
     }
 
     fn claims(&self, interface: &HidInterface) -> bool {
-        let _ = interface;
-        todo!("m1-logitech: the session")
+        // Windows gives a HID++ interface's short and long collections a
+        // path each, and HID++ needs both: not handled yet.
+        if cfg!(windows) {
+            return false;
+        }
+        let (vendor, product, number) = (
+            interface.vendor_id,
+            interface.product_id,
+            interface.interface_number,
+        );
+        tables().receiver(vendor, product, number).is_some()
+            || tables().usb_device(vendor, product, number).is_some()
     }
 
     fn start(&self, interface: &HidInterface) -> Box<dyn Session> {
@@ -43,7 +55,6 @@ impl Driver for Logitech {
 impl Logitech {
     /// A session that takes its time from `clock`.
     pub fn start_with(&self, interface: &HidInterface, clock: Box<dyn Clock>) -> Box<dyn Session> {
-        let _ = (interface, clock);
-        todo!("m1-logitech: the session")
+        Box::new(session::Hidpp::new(interface, clock))
     }
 }

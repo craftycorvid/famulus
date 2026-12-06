@@ -158,8 +158,8 @@ fn claims_receivers_and_usb_devices_from_the_tables_only() {
     assert!(LOGITECH.claims(&interface(HEADSET)));
     assert!(LOGITECH.claims(&interface(EX100)));
     // Solaar's wired range, on interface 2 only.
-    assert!(LOGITECH.claims(&interface((0xC07D, 2))));
-    assert!(!LOGITECH.claims(&interface((0xC07D, 0))));
+    assert!(LOGITECH.claims(&interface((0xC07F, 2))));
+    assert!(!LOGITECH.claims(&interface((0xC07F, 0))));
     // A receiver's other interfaces.
     assert!(!LOGITECH.claims(&interface((0xC54D, 0))));
     // The kernel's node for the DEX behind its receiver has HID++

@@ -4,7 +4,9 @@
 //! are written against [`Channel`], so the golden tests can drive them
 //! straight from Solaar's vectors; the session's channel frames the requests.
 
-use super::hidpp::Error;
+use super::hidpp::{self, Error, Request};
+use crate::Cx;
+use crate::clock::Clock;
 
 pub const ROOT: u16 = 0x0000;
 pub const FEATURE_SET: u16 = 0x0001;
@@ -78,4 +80,52 @@ pub trait Channel {
     fn register(&mut self, sub_id: u8, address: u8, params: &[u8]) -> Result<Vec<u8>, Error>;
     fn table(&self) -> &FeatureTable;
     fn table_mut(&mut self) -> &mut FeatureTable;
+}
+
+/// The session's channel to one device, or to the receiver: requests framed
+/// for `index`, through the interface and the session's clock.
+pub struct Wire<'a, 'b> {
+    pub cx: &'a mut Cx<'b>,
+    pub clock: &'a dyn Clock,
+    pub index: u8,
+    /// Long reports even for parameters that fit a short one.
+    pub long: bool,
+    pub table: &'a mut FeatureTable,
+}
+
+impl Channel for Wire<'_, '_> {
+    fn feature(&mut self, feature: u16, function: u8, params: &[u8]) -> Result<Vec<u8>, Error> {
+        // Solaar sends nothing for a feature the device doesn't have.
+        let Some(found) = self.table.get(feature) else {
+            return Err(Error::Refused(format!(
+                "the device has no feature {feature:04X}"
+            )));
+        };
+        let request = Request::feature(self.index, found.index, function, params, self.long);
+        hidpp::request(self.cx, self.clock, &request)
+    }
+
+    fn register(&mut self, sub_id: u8, address: u8, params: &[u8]) -> Result<Vec<u8>, Error> {
+        let mut request = Request::register(self.index, sub_id, address, params);
+        request.long = self.long;
+        hidpp::request(self.cx, self.clock, &request)
+    }
+
+    fn table(&self) -> &FeatureTable {
+        self.table
+    }
+
+    fn table_mut(&mut self) -> &mut FeatureTable {
+        self.table
+    }
+}
+
+/// Solaar reads a failed request as no answer; only an interface that's
+/// gone stops what's under way.
+pub(crate) fn soft(result: Result<Vec<u8>, Error>) -> Result<Option<Vec<u8>>, Error> {
+    match result {
+        Ok(reply) => Ok(Some(reply)),
+        Err(e @ (Error::Gone | Error::Io(_))) => Err(e),
+        Err(Error::Unreachable | Error::Refused(_) | Error::Timeout) => Ok(None),
+    }
 }
