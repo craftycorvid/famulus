@@ -201,8 +201,9 @@ pub struct SettingSpec {
     /// current value; famulusctl merges a map's missing keys from it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
-    /// `Effect`: the effects to choose from, each with its parameters.
-    #[serde(default)]
+    /// `Effect`: the effects to choose from, each with its parameters. Left out
+    /// of the JSON when empty, so the prototype's specs round-trip unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<EffectSpec>,
 }
 

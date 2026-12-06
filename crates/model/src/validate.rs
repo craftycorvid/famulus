@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Checks a value against its setting's spec before any driver sees it.
 
-use crate::{Choice, Kind, SettingSpec};
-use serde_json::Value;
+use crate::{Choice, EffectSpec, Kind, ParamKind, ParamSpec, SettingSpec};
+use serde_json::{Map, Value};
 
 impl SettingSpec {
     /// The value, normalized (map pairs in key order, colours in lowercase), or
@@ -30,8 +30,7 @@ impl SettingSpec {
                     .key_choices
                     .iter()
                     .find(|(k, _)| k == key)
-                    .map(|(_, choices)| choices.as_slice())
-                    .unwrap_or_default();
+                    .map_or(self.choices.as_slice(), |(_, choices)| choices.as_slice());
                 if choices.iter().any(|c| c.0 == *item) {
                     Ok(item.clone())
                 } else {
@@ -67,7 +66,7 @@ impl SettingSpec {
                 _ => Err(format!("an action takes no value, not {value}")),
             },
             Kind::Gradient => self.gradient(value),
-            Kind::Effect => todo!("m1-logitech: effects"),
+            Kind::Effect => self.effect(value),
             Kind::Text => match value {
                 Value::String(_) => Ok(value.clone()),
                 _ => Err(format!("expected text, not {value}")),
@@ -133,6 +132,45 @@ impl SettingSpec {
         let mut out = serde_json::Map::new();
         out.insert("duration".into(), Value::from(duration));
         out.insert("stops".into(), Value::Array(normalized));
+        Ok(Value::Object(out))
+    }
+
+    /// One of `effects`, with exactly the parameters it takes, each checked
+    /// (see [`Kind::Effect`]).
+    fn effect(&self, value: &Value) -> Result<Value, String> {
+        let Value::Object(object) = value else {
+            return Err(format!(
+                "expected {{\"effect\": …}} with its parameters, not {value}"
+            ));
+        };
+        let id = object
+            .get("effect")
+            .ok_or("an effect's value needs \"effect\": which effect it is")?;
+        let Some(effect) = self.effects.iter().find(|e| e.value == *id) else {
+            return Err(format!(
+                "{id} isn't one of the effects: {}",
+                list_effects(&self.effects)
+            ));
+        };
+        let known = |key: &str| key == "effect" || effect.params.iter().any(|p| p.key == key);
+        if let Some(extra) = object.keys().find(|k| !known(k)) {
+            return Err(format!(
+                "{} takes {}, not {extra:?}",
+                effect.label,
+                takes(effect)
+            ));
+        }
+        let mut out = Map::new();
+        out.insert("effect".into(), id.clone());
+        for param in &effect.params {
+            let given = object
+                .get(&param.key)
+                .ok_or_else(|| format!("{} needs {}", effect.label, param.key))?;
+            let checked = param
+                .check(given)
+                .map_err(|e| format!("{}: {e}", param.label))?;
+            out.insert(param.key.clone(), checked);
+        }
         Ok(Value::Object(out))
     }
 
@@ -202,6 +240,60 @@ impl SettingSpec {
             .collect::<Vec<_>>()
             .join(", ")
     }
+}
+
+impl ParamSpec {
+    /// The parameter's value, normalized, or why it doesn't fit.
+    fn check(&self, value: &Value) -> Result<Value, String> {
+        match self.kind {
+            ParamKind::Color => match value {
+                Value::String(colour) => rrggbb(colour).map(Value::String),
+                _ => Err(format!("expected a colour as #rrggbb, not {value}")),
+            },
+            ParamKind::Range => {
+                let Some(n) = value.as_i64() else {
+                    return Err(format!("expected an integer, not {value}"));
+                };
+                let (min, max) = (self.minimum, self.maximum);
+                if n < min || n > max {
+                    return Err(format!("{n} is outside {min} to {max}"));
+                }
+                Ok(Value::from(n))
+            }
+            ParamKind::Choice => {
+                if self.choices.iter().any(|c| c.0 == *value) {
+                    Ok(value.clone())
+                } else {
+                    Err(format!(
+                        "{value} isn't one of the choices: {}",
+                        list_choices(&self.choices)
+                    ))
+                }
+            }
+        }
+    }
+}
+
+/// `0 (Disabled), 1 (Static), …`.
+fn list_effects(effects: &[EffectSpec]) -> String {
+    effects
+        .iter()
+        .map(|e| format!("{} ({})", e.value, e.label))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// What an effect takes: `no parameters`, or its parameters' keys.
+fn takes(effect: &EffectSpec) -> String {
+    if effect.params.is_empty() {
+        return "no parameters".into();
+    }
+    effect
+        .params
+        .iter()
+        .map(|p| p.key.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn list_choices(choices: &[Choice]) -> String {
