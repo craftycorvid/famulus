@@ -40,11 +40,12 @@ pub fn feature_table(ch: &mut dyn Channel) -> Result<(), Error> {
         // No feature set: only the root is known.
         return Ok(());
     }
+    let set_version = byte(&found, 2)?;
     ch.table_mut().insert(Feature {
         id: FEATURE_SET,
         index: set,
         flags: byte(&found, 1)?,
-        version: byte(&found, 2)?,
+        version: set_version,
     });
     // The count leaves out the root.
     let count = u16::from(byte(&ch.feature(FEATURE_SET, 0, &[])?, 0)?) + 1;
@@ -54,11 +55,19 @@ pub fn feature_table(ch: &mut dyn Channel) -> Result<(), Error> {
             continue;
         }
         let entry = ch.feature(FEATURE_SET, 1, &[index])?;
+        let id = u16::from_be_bytes([byte(&entry, 0)?, byte(&entry, 1)?]);
+        // A version 0 feature set reports no versions. The root does, as
+        // Solaar's lookups by ID get them.
+        let version = if set_version == 0 {
+            byte(&ch.feature(ROOT, 0, &id.to_be_bytes())?, 2)?
+        } else {
+            byte(&entry, 3)?
+        };
         ch.table_mut().insert(Feature {
-            id: u16::from_be_bytes([byte(&entry, 0)?, byte(&entry, 1)?]),
+            id,
             index,
             flags: byte(&entry, 2)?,
-            version: byte(&entry, 3)?,
+            version,
         });
     }
     Ok(())
