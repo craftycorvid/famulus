@@ -18,6 +18,8 @@ use std::fmt;
 
 include!(concat!(env!("OUT_DIR"), "/tables.rs"));
 
+pub mod logitech;
+
 /// One definition file: the models it covers, how each connection is
 /// reached, and the settings they share.
 #[derive(Debug)]

@@ -1,0 +1,40 @@
+# Hand-written Logitech devices for devicedb's own tests, in the format
+# tools/solaar-import writes. Not real devices: the IDs are made up.
+
+sources = ["logitech_receiver/descriptors.py", "logitech_receiver/settings_templates.py"]
+
+# Wired devices that name themselves, on interface 2.
+wired = ["046d:ff10", "046d:ff11"]
+
+[[device]]
+name = "Fixture Gaming Mouse"
+kind = "mouse"
+protocol = 4.5
+wpids = ["ff20", "FF21"]
+usb = "046d:ff12"
+interface = 1
+support = "verified"
+
+[[device]]
+name = "Fixture Headset"
+kind = "headset"
+protocol = 2.0
+usb = "046d:ff13"
+interface = 3
+support = "reported"
+
+[[device]]
+name = "Fixture Old Keyboard"
+kind = "keyboard"
+protocol = 1.0
+wpids = ["ff22"]
+registers = [0x07]
+settings = ["fn-swap", "hand-detection"]
+support = "reported"
+
+[[device]]
+name = "Fixture New Mouse"
+kind = "mouse"
+wpids = ["ff23"]
+support = "verified"
+famulus = true
