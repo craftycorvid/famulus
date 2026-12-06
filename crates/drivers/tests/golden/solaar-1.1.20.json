@@ -15593,6 +15593,1406 @@
    "writes": []
   }
  ],
+ "lighting": [
+  {
+   "case": "a keyboard backlight: automatic and manual, its level and delays",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1982",
+     2,
+     0,
+     3
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "1982",
+     "function": 0,
+     "params": "",
+     "reply": "011d2803000406000c00180000000000"
+    },
+    {
+     "feature": "1982",
+     "function": 2,
+     "params": "",
+     "reply": "08000000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "Backlight2",
+     "id": "backlight",
+     "label": "Backlight",
+     "description": "Illumination level on keyboard.  Changes made are only applied in Manual mode.",
+     "kind": "choice",
+     "choices": [
+      [
+       1,
+       "Automatic"
+      ],
+      [
+       3,
+       "Manual"
+      ],
+      [
+       255,
+       "Disabled"
+      ]
+     ]
+    },
+    {
+     "class": "Backlight2Level",
+     "id": "backlight_level",
+     "label": "Backlight Level",
+     "description": "Illumination level on keyboard when in Manual mode.",
+     "kind": "range",
+     "minimum": 0,
+     "maximum": 7
+    },
+    {
+     "class": "Backlight2DurationHandsOut",
+     "id": "backlight_duration_hands_out",
+     "label": "Backlight Delay Hands Out",
+     "description": "Delay in seconds until backlight fades out with hands away from keyboard.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 600
+    },
+    {
+     "class": "Backlight2DurationHandsIn",
+     "id": "backlight_duration_hands_in",
+     "label": "Backlight Delay Hands In",
+     "description": "Delay in seconds until backlight fades out with hands near keyboard.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 600
+    },
+    {
+     "class": "Backlight2DurationPowered",
+     "id": "backlight_duration_powered",
+     "label": "Backlight Delay Powered",
+     "description": "Delay in seconds until backlight fades out with external power.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 600
+    }
+   ],
+   "reads": [
+    {
+     "setting": "backlight",
+     "value": 3,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_level",
+     "value": 4,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_hands_out",
+     "value": 30,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_hands_in",
+     "value": 60,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_powered",
+     "value": 120,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "backlight",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "010dff0006000c001800",
+       "reply": "010dff0006000c001800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight",
+     "value": 3,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "011dff0406000c001800",
+       "reply": "011dff0406000c001800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight",
+     "value": 255,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "001dff0406000c001800",
+       "reply": "001dff0406000c001800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_level",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "011dff0006000c001800",
+       "reply": "011dff0006000c001800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_level",
+     "value": 7,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "011dff0706000c001800",
+       "reply": "011dff0706000c001800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_level",
+     "value": 3,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "011dff0306000c001800",
+       "reply": "011dff0306000c001800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_level",
+     "value": 4,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_hands_out",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "011dff0401000c001800",
+       "reply": "011dff0401000c001800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_hands_out",
+     "value": 600,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "011dff0478000c001800",
+       "reply": "011dff0478000c001800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_hands_out",
+     "value": 300,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "011dff043c000c001800",
+       "reply": "011dff043c000c001800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_hands_out",
+     "value": 30,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_hands_in",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "011dff04060001001800",
+       "reply": "011dff04060001001800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_hands_in",
+     "value": 600,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "011dff04060078001800",
+       "reply": "011dff04060078001800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_hands_in",
+     "value": 300,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "011dff0406003c001800",
+       "reply": "011dff0406003c001800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_hands_in",
+     "value": 60,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_powered",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "011dff0406000c000100",
+       "reply": "011dff0406000c000100000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_powered",
+     "value": 600,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "011dff0406000c007800",
+       "reply": "011dff0406000c007800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_powered",
+     "value": 300,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "011dff0406000c003c00",
+       "reply": "011dff0406000c003c00000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_powered",
+     "value": 120,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "011d2803000406000c00180000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "a keyboard backlight, version 2: on or off",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1982",
+     2,
+     0,
+     2
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "1982",
+     "function": 0,
+     "params": "",
+     "reply": "00050003000006000c00180000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "Backlight2",
+     "id": "backlight",
+     "label": "Backlight",
+     "description": "Illumination level on keyboard.  Changes made are only applied in Manual mode.",
+     "kind": "choice",
+     "choices": [
+      [
+       0,
+       "Enabled"
+      ],
+      [
+       255,
+       "Disabled"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "backlight",
+     "value": 255,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "00050003000006000c00180000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "backlight",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "00050003000006000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "0105ff0006000c001800",
+       "reply": "0105ff0006000c001800000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight",
+     "value": 255,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "00050003000006000c00180000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "0005ff0006000c001800",
+       "reply": "0005ff0006000c001800000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "a keyboard backlight: one level, delays out of range, and a mode it can't offer",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1982",
+     2,
+     0,
+     3
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "1982",
+     "function": 0,
+     "params": "",
+     "reply": "0115180300000000c800780000000000"
+    },
+    {
+     "feature": "1982",
+     "function": 2,
+     "params": "",
+     "reply": "01000000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "Backlight2",
+     "id": "backlight",
+     "label": "Backlight",
+     "description": "Illumination level on keyboard.  Changes made are only applied in Manual mode.",
+     "kind": "choice",
+     "choices": [
+      [
+       1,
+       "Automatic"
+      ],
+      [
+       255,
+       "Disabled"
+      ]
+     ]
+    },
+    {
+     "class": "Backlight2DurationHandsOut",
+     "id": "backlight_duration_hands_out",
+     "label": "Backlight Delay Hands Out",
+     "description": "Delay in seconds until backlight fades out with hands away from keyboard.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 600
+    },
+    {
+     "class": "Backlight2DurationHandsIn",
+     "id": "backlight_duration_hands_in",
+     "label": "Backlight Delay Hands In",
+     "description": "Delay in seconds until backlight fades out with hands near keyboard.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 600
+    },
+    {
+     "class": "Backlight2DurationPowered",
+     "id": "backlight_duration_powered",
+     "label": "Backlight Delay Powered",
+     "description": "Delay in seconds until backlight fades out with external power.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 600
+    }
+   ],
+   "reads": [
+    {
+     "setting": "backlight",
+     "error": true,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "0115180300000000c800780000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_hands_out",
+     "error": true,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "0115180300000000c800780000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_hands_in",
+     "error": true,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "0115180300000000c800780000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_powered",
+     "value": 600,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "0115180300000000c800780000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "backlight_duration_powered",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "0115180300000000c800780000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "0115ff000000c8000100",
+       "reply": "0115ff000000c8000100000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_powered",
+     "value": 600,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "0115180300000000c800780000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight_duration_powered",
+     "value": 300,
+     "exchanges": [
+      {
+       "feature": "1982",
+       "function": 0,
+       "params": "",
+       "reply": "0115180300000000c800780000000000"
+      },
+      {
+       "feature": "1982",
+       "function": 1,
+       "params": "0115ff000000c8003c00",
+       "reply": "0115ff000000c8003c00000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "a keyboard's timed backlight",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1983",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "Backlight3",
+     "id": "backlight-timed",
+     "label": "Backlight (Seconds)",
+     "description": "Set illumination time for keyboard.",
+     "kind": "range",
+     "minimum": 0,
+     "maximum": 1000
+    }
+   ],
+   "reads": [
+    {
+     "setting": "backlight-timed",
+     "value": 300,
+     "exchanges": [
+      {
+       "feature": "1983",
+       "function": 1,
+       "params": "",
+       "reply": "012c0000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "backlight-timed",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "1983",
+       "function": 1,
+       "params": "",
+       "reply": "012c0000000000000000000000000000"
+      },
+      {
+       "feature": "1983",
+       "function": 2,
+       "params": "000009",
+       "reply": "00000900000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight-timed",
+     "value": 1000,
+     "exchanges": [
+      {
+       "feature": "1983",
+       "function": 1,
+       "params": "",
+       "reply": "012c0000000000000000000000000000"
+      },
+      {
+       "feature": "1983",
+       "function": 2,
+       "params": "03e809",
+       "reply": "03e80900000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight-timed",
+     "value": 500,
+     "exchanges": [
+      {
+       "feature": "1983",
+       "function": 1,
+       "params": "",
+       "reply": "012c0000000000000000000000000000"
+      },
+      {
+       "feature": "1983",
+       "function": 2,
+       "params": "01f409",
+       "reply": "01f40900000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "backlight-timed",
+     "value": 300,
+     "exchanges": [
+      {
+       "feature": "1983",
+       "function": 1,
+       "params": "",
+       "reply": "012c0000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "brightness: on and off, in halving steps",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8040",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8040",
+     "function": 0,
+     "params": "",
+     "reply": "00640504000a00000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "BrightnessControl",
+     "id": "brightness_control",
+     "label": "Brightness Control",
+     "description": "Control overall brightness",
+     "kind": "range",
+     "minimum": 0,
+     "maximum": 100
+    }
+   ],
+   "reads": [
+    {
+     "setting": "brightness_control",
+     "value": 55,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 3,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "00370000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "brightness_control",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 3,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "00370000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 4,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "brightness_control",
+     "value": 100,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 3,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "00370000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 4,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 2,
+       "params": "0064",
+       "reply": "00640000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "brightness_control",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 3,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "00370000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 4,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 2,
+       "params": "0032",
+       "reply": "00320000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "brightness_control",
+     "value": 55,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 3,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "00370000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 4,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 2,
+       "params": "0032",
+       "reply": "00320000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "brightness: off",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8040",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8040",
+     "function": 0,
+     "params": "",
+     "reply": "00640504000a00000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "BrightnessControl",
+     "id": "brightness_control",
+     "label": "Brightness Control",
+     "description": "Control overall brightness",
+     "kind": "range",
+     "minimum": 0,
+     "maximum": 100
+    }
+   ],
+   "reads": [
+    {
+     "setting": "brightness_control",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 3,
+       "params": "",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "brightness_control",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 3,
+       "params": "",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "brightness_control",
+     "value": 100,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 3,
+       "params": "",
+       "reply": "00000000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 4,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 2,
+       "params": "0064",
+       "reply": "00640000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "brightness_control",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 3,
+       "params": "",
+       "reply": "00000000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 4,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 2,
+       "params": "0032",
+       "reply": "00320000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "brightness: in halving steps, always on",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8040",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8040",
+     "function": 0,
+     "params": "",
+     "reply": "00640500000a00000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "BrightnessControl",
+     "id": "brightness_control",
+     "label": "Brightness Control",
+     "description": "Control overall brightness",
+     "kind": "range",
+     "minimum": 10,
+     "maximum": 100
+    }
+   ],
+   "reads": [
+    {
+     "setting": "brightness_control",
+     "value": 30,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "001e0000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "brightness_control",
+     "value": 10,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "001e0000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 2,
+       "params": "000d",
+       "reply": "000d0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "brightness_control",
+     "value": 100,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "001e0000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 2,
+       "params": "0064",
+       "reply": "00640000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "brightness_control",
+     "value": 55,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "001e0000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 2,
+       "params": "0032",
+       "reply": "00320000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "brightness_control",
+     "value": 30,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "001e0000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 2,
+       "params": "0019",
+       "reply": "00190000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "brightness: no steps",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8040",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8040",
+     "function": 0,
+     "params": "",
+     "reply": "00c80000000a00000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "BrightnessControl",
+     "id": "brightness_control",
+     "label": "Brightness Control",
+     "description": "Control overall brightness",
+     "kind": "range",
+     "minimum": 10,
+     "maximum": 200
+    }
+   ],
+   "reads": [
+    {
+     "setting": "brightness_control",
+     "value": 120,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "00780000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "brightness_control",
+     "value": 10,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "00780000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 2,
+       "params": "000a",
+       "reply": "000a0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "brightness_control",
+     "value": 200,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "00780000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 2,
+       "params": "00c8",
+       "reply": "00c80000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "brightness_control",
+     "value": 105,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "00780000000000000000000000000000"
+      },
+      {
+       "feature": "8040",
+       "function": 2,
+       "params": "0069",
+       "reply": "00690000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "brightness_control",
+     "value": 120,
+     "exchanges": [
+      {
+       "feature": "8040",
+       "function": 1,
+       "params": "",
+       "reply": "00780000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  }
+ ],
  "choice_tables": {
   "KEYS_KEYS_CONSUMER": [
    [

@@ -740,12 +740,18 @@ def forget(built, reading=False):
     """Clears Solaar's cached values. Famulus keeps none: a setting that needs
     another's value (the ratchet torque its ratchet's) reads it every time.
 
-    Solaar keeps what a key is mapped to: a reprogrammable key asks again, and
+    Solaar keeps a backlight's state, and what a key is mapped to: the
+    backlight is read again, a reprogrammable key asks again, and
     before a read, the persistent keys are queried again in full, as Solaar
     does on first use. Famulus knows its keys from the build, and so writes
     without asking first."""
     for setting in built:
         setting._value = None
+        # Solaar reads a backlight's state once and keeps it; Famulus reads
+        # it for each read and write.
+        device = getattr(setting, "_device", None)
+        if device is not None:
+            device._backlight = None
         if isinstance(setting, settings_templates.ReprogrammableKeys):
             for key in setting._device.keys.keys:
                 if key is not None:
@@ -1612,6 +1618,90 @@ def gestures():
     return [feature_case(*case) for case in GESTURES]
 
 
+BACKLIGHT2, BACKLIGHT3, BRIGHTNESS_CONTROL = 0x1982, 0x1983, 0x8040
+
+
+def backlight(enabled, mode, supported, level, levels, durations, low_bits=0x05):
+    """0x1982's replies: its state (enabled, options with the mode in bits
+    3 and 4, what it supports, its effects, level and three delays in
+    5-second units), and how many levels it has."""
+    dho, dhi, dpow = durations
+    state = struct.pack("<BBBHBHHH", enabled, (mode << 3) | low_bits, supported, 0x0003, level, dho, dhi, dpow)
+    return {
+        (BACKLIGHT2, 0): state,
+        (BACKLIGHT2, 1): echo,
+        (BACKLIGHT2, 2): bytes([levels]),
+    }
+
+
+#: Backlight2's support bits.
+AUTO, TEMPORARY, PERMANENT = 0x08, 0x10, 0x20
+
+
+def brightness(maximum, steps, caps, minimum, on, value):
+    """0x8040's replies: its range, steps and capabilities, whether it's on,
+    and its brightness."""
+    return {
+        (BRIGHTNESS_CONTROL, 0): struct.pack("!HBBH", maximum, steps, caps, minimum),
+        (BRIGHTNESS_CONTROL, 1): struct.pack("!H", value),
+        (BRIGHTNESS_CONTROL, 2): echo,
+        (BRIGHTNESS_CONTROL, 3): bytes([on]),
+        (BRIGHTNESS_CONTROL, 4): echo,
+    }
+
+
+#: Brightness Control's capability: it can be switched off and on.
+ON_OFF_CAPABLE = 0x04
+
+#: (case, features, replies): backlights and brightness.
+LIGHTING = [
+    (
+        "a keyboard backlight: automatic and manual, its level and delays",
+        [(BACKLIGHT2, 0, 3)],
+        backlight(1, 3, AUTO | PERMANENT, 4, 8, (6, 12, 24)),
+    ),
+    (
+        "a keyboard backlight, version 2: on or off",
+        [(BACKLIGHT2, 0, 2)],
+        backlight(0, 0, 0, 0, 8, (6, 12, 24)),
+    ),
+    (
+        "a keyboard backlight: one level, delays out of range, and a mode it can't offer",
+        [(BACKLIGHT2, 0, 3)],
+        backlight(1, 2, AUTO | TEMPORARY, 0, 1, (0, 200, 120)),
+    ),
+    (
+        "a keyboard's timed backlight",
+        [(BACKLIGHT3, 0, 0)],
+        {(BACKLIGHT3, 1): struct.pack("!H", 300), (BACKLIGHT3, 2): echo},
+    ),
+    (
+        "brightness: on and off, in halving steps",
+        [(BRIGHTNESS_CONTROL, 0, 0)],
+        brightness(100, 5, ON_OFF_CAPABLE, 10, 1, 55),
+    ),
+    (
+        "brightness: off",
+        [(BRIGHTNESS_CONTROL, 0, 0)],
+        brightness(100, 5, ON_OFF_CAPABLE, 10, 0, 55),
+    ),
+    (
+        "brightness: in halving steps, always on",
+        [(BRIGHTNESS_CONTROL, 0, 0)],
+        brightness(100, 5, 0, 10, 1, 30),
+    ),
+    (
+        "brightness: no steps",
+        [(BRIGHTNESS_CONTROL, 0, 0)],
+        brightness(200, 0, 0, 10, 1, 120),
+    ),
+]
+
+
+def lighting():
+    return [feature_case(*case) for case in LIGHTING]
+
+
 # Receivers
 
 #: What every receiver below answers alike: the configuration-pending,
@@ -1945,6 +2035,7 @@ def main():
         "input": input_settings(),
         "keys": keys(),
         "gestures": gestures(),
+        "lighting": lighting(),
         "choice_tables": TABLES,
         "receivers": receivers(),
         "receiver_firmware": receiver_firmware(),

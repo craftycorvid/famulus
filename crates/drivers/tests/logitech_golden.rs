@@ -793,3 +793,23 @@ fn gestures_and_their_parameters_as_solaar_does_them() {
         "every gesture class has a vector"
     );
 }
+
+#[test]
+fn backlights_and_brightness_as_solaar_does_them() {
+    let mut classes = settings_group("lighting");
+    classes.sort();
+    classes.dedup();
+    assert_eq!(
+        classes,
+        [
+            "Backlight2",
+            "Backlight2DurationHandsIn",
+            "Backlight2DurationHandsOut",
+            "Backlight2DurationPowered",
+            "Backlight2Level",
+            "Backlight3",
+            "BrightnessControl",
+        ],
+        "every backlight and brightness class has a vector"
+    );
+}
