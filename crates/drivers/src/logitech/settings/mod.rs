@@ -8,6 +8,7 @@
 //! Solaar: Copyright (C) 2012-2013 Daniel Pavel, and contributors;
 //! GPL-2.0-or-later.
 
+mod performance;
 pub mod solaar;
 mod table;
 
@@ -25,10 +26,70 @@ const INTERNAL: u8 = 0x20;
 pub struct Setting {
     class: &'static str,
     spec: SettingSpec,
-    state: State,
+    imp: Imp,
+}
+
+/// How a setting reads and writes the device.
+enum Imp {
+    Row(State),
+    Custom(Box<dyn Custom>),
+}
+
+/// A setting class with code of its own.
+trait Custom: Send {
+    fn read(&mut self, ch: &mut dyn Channel) -> Result<Value, Error>;
+    fn write(&mut self, ch: &mut dyn Channel, value: &Value) -> Result<(), Error>;
+}
+
+/// A class built by code of its own: its feature, the version it needs,
+/// and its build step, which gives no setting when the device has nothing
+/// to offer.
+struct Complex {
+    class: &'static str,
+    feature: u16,
+    min_version: u8,
+    build: fn(&mut dyn Channel) -> Result<Option<Setting>, Error>,
+}
+
+/// The classes with code of their own.
+const COMPLEX: &[&[Complex]] = &[performance::CLASSES];
+
+fn complex(class: &str) -> Option<&'static Complex> {
+    COMPLEX
+        .iter()
+        .flat_map(|c| c.iter())
+        .find(|c| c.class == class)
+}
+
+/// A spec with Solaar's name, label and description, and Famulus's group,
+/// role and persistence for it.
+fn spec(name: &str, label: &str, description: &str, kind: Kind) -> SettingSpec {
+    let mut spec = SettingSpec::new(name, label, kind, group(name))
+        .description(description)
+        .persistence(persistence(name));
+    if let Some(role) = role(name) {
+        spec = spec.role(role);
+    }
+    spec
+}
+
+/// `[value, label]` choices.
+fn choices<'a>(pairs: impl IntoIterator<Item = (i64, &'a str)>) -> Vec<Choice> {
+    pairs
+        .into_iter()
+        .map(|(value, label)| Choice(json!(value), label.into()))
+        .collect()
 }
 
 impl Setting {
+    fn custom(class: &'static str, spec: SettingSpec, imp: impl Custom + 'static) -> Self {
+        Self {
+            class,
+            spec,
+            imp: Imp::Custom(Box::new(imp)),
+        }
+    }
+
     fn from_row(state: State) -> Self {
         let row = state.row;
         let kind = match row.codec {
@@ -36,23 +97,13 @@ impl Setting {
             Codec::Choice { .. } => Kind::Choice,
             Codec::Range { .. } => Kind::Range,
         };
-        let mut spec = SettingSpec::new(row.name, row.label, kind, group(row.name))
-            .description(row.description)
-            .persistence(persistence(row.name));
+        let mut spec = spec(row.name, row.label, row.description, kind);
         match row.codec {
-            Codec::Choice { choices, .. } => {
-                spec = spec.choices(
-                    choices
-                        .iter()
-                        .map(|(value, label)| Choice(json!(value), (*label).into()))
-                        .collect(),
-                );
+            Codec::Choice { choices: list, .. } => {
+                spec = spec.choices(choices(list.iter().copied()));
             }
             Codec::Range { min, max, .. } => spec = spec.range(min, max, 1),
             Codec::Toggle { .. } => {}
-        }
-        if let Some(role) = role(row.name) {
-            spec = spec.role(role);
         }
         if !state.readable() {
             spec = spec.write_only();
@@ -60,7 +111,7 @@ impl Setting {
         Self {
             class: row.class,
             spec,
-            state,
+            imp: Imp::Row(state),
         }
     }
 
@@ -75,13 +126,26 @@ impl Setting {
 
     /// Reads its value from the device.
     pub fn read(&mut self, ch: &mut dyn Channel) -> Result<Value, Error> {
-        self.state.read(ch)
+        match &mut self.imp {
+            Imp::Row(state) => state.read(ch),
+            Imp::Custom(imp) => imp.read(ch),
+        }
     }
 
     /// Writes `value` as Solaar does: nothing is sent when the device
     /// already holds it, as far as a read before the write shows.
     pub fn write(&mut self, ch: &mut dyn Channel, value: &Value) -> Result<(), Error> {
-        self.state.write(ch, value)
+        match &mut self.imp {
+            Imp::Row(state) => state.write(ch, value),
+            Imp::Custom(imp) => imp.write(ch, value),
+        }
+    }
+
+    fn row(&self) -> Option<&State> {
+        match &self.imp {
+            Imp::Row(state) => Some(state),
+            Imp::Custom(_) => None,
+        }
     }
 }
 
@@ -113,18 +177,31 @@ pub fn build(
         {
             continue;
         }
-        let Some(row) = table::row(class.class) else {
-            continue;
+        let (feature, min_version) = match (table::row(class.class), complex(class.class)) {
+            (Some(row), _) => match row.at {
+                At::Feature { id, .. } => (id, 0),
+                At::Register(_) => continue,
+            },
+            (None, Some(complex)) => (complex.feature, complex.min_version),
+            (None, None) => continue,
         };
-        let At::Feature { id, .. } = row.at else {
-            continue;
-        };
-        if !ch.table().get(id).is_some_and(|f| f.flags & INTERNAL == 0) {
+        if !ch
+            .table()
+            .get(feature)
+            .is_some_and(|f| f.version >= min_version && f.flags & INTERNAL == 0)
+        {
             continue;
         }
-        match table::builds(ch, row) {
-            Ok(true) => built.push(Setting::from_row(State::new(row))),
-            Ok(false) => {}
+        let setting = match (table::row(class.class), complex(class.class)) {
+            (Some(row), _) => {
+                table::builds(ch, row).map(|ok| ok.then(|| Setting::from_row(State::new(row))))
+            }
+            (None, Some(complex)) => (complex.build)(ch),
+            (None, None) => unreachable!("checked above"),
+        };
+        match setting {
+            Ok(Some(setting)) => built.push(setting),
+            Ok(None) => {}
             Err(Error::Refused(name)) if name == logitech_error => {
                 return Err(Error::Refused(name));
             }
@@ -137,14 +214,32 @@ pub fn build(
     let ratchet = built
         .iter()
         .find(|s| s.spec.id == "scroll-ratchet")
-        .map(|s| s.state.row);
+        .and_then(|s| s.row())
+        .map(|state| state.row);
     for setting in &mut built {
-        if setting.state.row.quirk == table::Quirk::Torque {
-            setting.state.ratchet = ratchet;
+        if let Imp::Row(state) = &mut setting.imp
+            && state.row.quirk == table::Quirk::Torque
+        {
+            state.ratchet = ratchet;
+        }
+    }
+    // An onboard profile holds DPI and report rate, so the host's are
+    // refused while one is active.
+    if built.iter().any(|s| s.spec.id == ONBOARD_PROFILES) {
+        for setting in &mut built {
+            if LOCKED_BY_ONBOARD.contains(&setting.spec.id.as_str()) {
+                setting.spec = setting
+                    .spec
+                    .clone()
+                    .locked_by(ONBOARD_PROFILES, vec![json!(0)]);
+            }
         }
     }
     Ok(built)
 }
+
+const ONBOARD_PROFILES: &str = "onboard_profiles";
+const LOCKED_BY_ONBOARD: &[&str] = &["dpi", "dpi_extended", "report_rate", "report_rate_extended"];
 
 /// The prototype's group rules for Solaar's names (with `hires` added to
 /// the input pattern).
