@@ -76,6 +76,10 @@ pub trait Channel {
     /// Calls `function` of `feature`, found in the table, with `params`:
     /// the reply's data.
     fn feature(&mut self, feature: u16, function: u8, params: &[u8]) -> Result<Vec<u8>, Error>;
+    /// Sends `function` of `feature` with `params`, and doesn't wait for a
+    /// reply: for a request the device leaves without answering, such as a
+    /// switch to another host.
+    fn send(&mut self, feature: u16, function: u8, params: &[u8]) -> Result<(), Error>;
     /// A HID++ 1.0 register request: sub-ID 0x80–0x83 and the register.
     fn register(&mut self, sub_id: u8, address: u8, params: &[u8]) -> Result<Vec<u8>, Error>;
     fn table(&self) -> &FeatureTable;
@@ -103,6 +107,10 @@ impl Channel for Wire<'_, '_> {
         };
         let request = Request::feature(self.index, found.index, function, params, self.long);
         hidpp::request(self.cx, self.clock, &request)
+    }
+
+    fn send(&mut self, _feature: u16, _function: u8, _params: &[u8]) -> Result<(), Error> {
+        todo!()
     }
 
     fn register(&mut self, sub_id: u8, address: u8, params: &[u8]) -> Result<Vec<u8>, Error> {

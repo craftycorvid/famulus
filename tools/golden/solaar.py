@@ -22,6 +22,7 @@ copies none of it.
 """
 
 import os
+import socket
 import tempfile
 
 # Solaar translates its names when imported: read them untranslated.
@@ -49,6 +50,11 @@ from solaar import configuration  # noqa: E402
 # part. It's falsy, so Solaar never writes to it, but its settings check can
 # still ask it what it holds.
 configuration.persister = lambda device: {}
+
+#: The computer's name, as change-host sees it: a fixed one, so the vectors
+#: never carry the real one.
+HOST_NAME = "famulus-host"
+socket.gethostname = lambda: HOST_NAME + ".example"
 
 EXPECTED_VERSION = "1.1.20"
 VERSION = importlib.metadata.version("solaar")
@@ -122,10 +128,14 @@ class FakeDevice:
                 return i
         return None
 
-    def feature_call(self, index, function, params):
+    def feature_call(self, index, function, params, no_reply=False):
         if index >= len(self.table):
             raise Script(f"feature index {index} is past the table")
         feature, _flags, _version = self.table[index]
+        if no_reply:
+            # Sent, and not waited for.
+            self.log.append({"feature": f"{feature:04x}", "function": function, "params": hexs(params), "no_reply": True})
+            return None
         if feature == ROOT_FEATURE and function == 0:
             wanted = struct.unpack("!H", params[:2])[0]
             at = self.index(wanted)
@@ -165,7 +175,7 @@ class FakeLowLevel:
         data = b"".join(struct.pack("B", p) if isinstance(p, int) else bytes(p) for p in params)
         if request_id >= 0x8000:
             return self.devices[devnumber].register_call(request_id >> 8, request_id & 0xFF, data, return_error)
-        return self.devices[devnumber].feature_call(request_id >> 8, (request_id >> 4) & 0x0F, data)
+        return self.devices[devnumber].feature_call(request_id >> 8, (request_id >> 4) & 0x0F, data, no_reply)
 
     def find_paired_node(self, receiver_path, index, timeout):
         return None
@@ -576,7 +586,15 @@ KINDS = {
     settings_validator.Kind.RANGE: "range",
     settings_validator.Kind.MAP_CHOICE: "choice_map",
     settings_validator.Kind.PACKED_RANGE: "multi_range",
+    settings_validator.Kind.MULTIPLE_TOGGLE: "choice_map",
 }
+
+#: Solaar's settings that aren't instances of their class: the class that
+#: builds them.
+BUILT_BY = {"_AnalogButtonSetting": "AnalogButtonTuning"}
+
+#: A map of toggles: each key's choices.
+ON_OFF = [[True, "On"], [False, "Off"]]
 
 #: Report rates are in Hz in Famulus, by Solaar's choices: intervals in ms,
 #: and for the extended rates 8 ms down to 125 us.
@@ -596,8 +614,9 @@ def choice_json(setting, choice):
 
 def spec_json(setting):
     """A setting's spec, in Famulus form, as far as Solaar says it."""
+    name = getattr(setting, "solaar_class", type(setting).__name__)
     spec = {
-        "class": type(setting).__name__,
+        "class": BUILT_BY.get(name, name),
         "id": setting.name,
         "label": setting.label,
         "description": description(setting.description),
@@ -615,6 +634,9 @@ def spec_json(setting):
         validator = setting._validator
         spec["keys"] = [[int(k), str(k)] for k in validator.keys]
         spec["minimum"], spec["maximum"] = validator.min_value, validator.max_value
+    if setting.kind == settings_validator.Kind.MULTIPLE_TOGGLE:
+        spec["keys"] = [[int(k), str(k)] for k in setting._validator.options]
+        spec["choices"] = ON_OFF
     return spec
 
 
@@ -624,7 +646,7 @@ def value_json(value, setting=None):
     if isinstance(value, bool) or value is None:
         return value
     if isinstance(value, dict):
-        return [[int(k), int(v)] for k, v in sorted(value.items())]
+        return [[int(k), v if isinstance(v, bool) else int(v)] for k, v in sorted(value.items())]
     if setting is not None and setting.name in REPORT_RATES:
         return REPORT_RATES[setting.name][int(value)]
     return int(value)
@@ -641,6 +663,9 @@ def writes_for(setting, current):
         return [True, False]
     if setting.kind == settings_validator.Kind.CHOICE:
         return [int(c) for c in setting.choices]
+    if setting.kind == settings_validator.Kind.MULTIPLE_TOGGLE:
+        # Each key in turn switched; the rest stay.
+        return [{**current, int(k): not current.get(int(k), False)} for k in setting._validator.options]
     if setting.kind == settings_validator.Kind.PACKED_RANGE:
         # Every band at its bounds, and one band moved.
         validator = setting._validator
@@ -672,6 +697,49 @@ def forget(built):
         setting._value = None
 
 
+class Part:
+    """One button of Solaar's force-sensing setting, which Famulus splits into
+    a range per button.
+
+    With more than one button, Solaar 1.1.20 checks a write with a method its
+    buttons don't have (acceptable_current_key), and fails. A part checks it
+    as Solaar does for a single button (acceptable_current)."""
+
+    solaar_class = "ForceSensing"
+    kind = settings_validator.Kind.RANGE
+
+    def __init__(self, setting, key, name, label):
+        button = setting._device_object[key]
+        self.setting, self.key = setting, key
+        self.name, self.label, self.description = name, label, setting.description
+        self.range = (button.min_value, button.max_value)
+        self._value = None
+
+    def read(self, cached=False):
+        self.setting._value = {}
+        return self.setting.read_key(self.key, cached=False)
+
+    def write(self, value, save=False):
+        self.setting._value = {}
+        self.setting.acceptable = "acceptable_current"
+        return self.setting.write_key_value(self.key, value, save=False)
+
+
+def split(built):
+    """Solaar's settings as Famulus has them: force-sensing a range per
+    button, where there's more than one. Getting a button's range reads it."""
+    out = []
+    for setting in built:
+        if not isinstance(setting, settings_templates.ForceSensing):
+            out.append(setting)
+        elif len(setting._device_object) == 1:
+            out.append(Part(setting, 0, setting.name, setting.label))
+        else:
+            for key in setting._device_object:
+                out.append(Part(setting, key, f"{setting.name}-{key}", f"Force Sensing Button {key + 1}"))
+    return out
+
+
 def exercise(fake, built):
     """Reads each setting, then writes it: the requests, and what Solaar
     makes of each."""
@@ -683,7 +751,7 @@ def exercise(fake, built):
             value = setting.read(cached=False)
             read = {"setting": setting.name, "value": value_json(value, setting)}
             if isinstance(value, dict):
-                value = {int(k): int(v) for k, v in value.items()}
+                value = {int(k): v if isinstance(v, bool) else int(v) for k, v in value.items()}
         except Exception:  # an answer that isn't a value: Solaar's assertion
             value = None
             read = {"setting": setting.name, "error": True}
@@ -711,7 +779,10 @@ def feature_case(case, features, replies):
     fake = FakeDevice((4, 5), [(FEATURE_SET, 0, 0)] + features, replies)
     device = paired(fake)
     device.online = True
-    built = [s for s in device.settings if not excluded(type(s))]
+    # When a class's build fails, Solaar 1.1.20 appends the setting before it
+    # again: check_feature_settings keeps `setting` from its last pass. The
+    # device has it once.
+    built = split(list(dict.fromkeys(s for s in device.settings if not excluded(type(s)))))
     vector = {
         "case": case,
         "protocol": "4.5",
@@ -1087,6 +1158,144 @@ def audio():
     return [feature_case(*case) for case in AUDIO]
 
 
+CHANGE_HOST, HOSTS_INFO, MULTIPLATFORM = 0x1814, 0x1815, 0x4531
+MKEYS, KEYBOARD_DISABLE_KEYS, HAPTIC = 0x8020, 0x4521, 0x19B0
+FORCE_SENSING_BUTTON, ANALOG_BUTTONS = 0x19C0, 0x1B0C
+
+
+def host_names(current, *hosts):
+    """0x1815's replies: each host's (paired, name), 14 bytes of name a read."""
+
+    def info(params):
+        paired, name = hosts[params[0]]
+        return bytes([params[0], paired, 0, 0, len(name.encode()), 32])
+
+    def name(params):
+        text = hosts[params[0]][1].encode()
+        return bytes(params[:2]) + text[params[1] : params[1] + 14]
+
+    return {
+        (HOSTS_INFO, 0): bytes([0x01, 0, len(hosts), current]),
+        (HOSTS_INFO, 1): info,
+        (HOSTS_INFO, 3): name,
+    }
+
+
+def platforms(flags, *descriptors):
+    """0x4531's replies: whether a platform can be set, the current one, and
+    each (platform, OS bits, lowest version, highest version)."""
+
+    def descriptor(params):
+        platform, os_bits, low, high = descriptors[params[0]]
+        return struct.pack("!BBHHH", platform, 0, os_bits, low, high)
+
+    return lambda current: {
+        (MULTIPLATFORM, 0): bytes([flags, 0, len(descriptors), 0, 0, 0, current]),
+        (MULTIPLATFORM, 1): descriptor,
+        (MULTIPLATFORM, 3): echo,
+    }
+
+
+def force_buttons(*buttons):
+    """0x19C0's replies: each (changeable, default, maximum, minimum, current)."""
+    return {
+        (FORCE_SENSING_BUTTON, 0): bytes([len(buttons)]),
+        (FORCE_SENSING_BUTTON, 1): lambda params: struct.pack("!HHHH", *buttons[params[0]][:4]),
+        (FORCE_SENSING_BUTTON, 2): lambda params: struct.pack("!H", buttons[params[0]][4]),
+        (FORCE_SENSING_BUTTON, 3): echo,
+    }
+
+
+def analog_buttons(count, maxima, *buttons):
+    """0x1B0C's replies: the button count and maxima, then each button's
+    actuation, rapid trigger (with its flag) and haptics, 2 bits up."""
+    actuation, rapid, haptics = maxima
+
+    def current(params):
+        a, r, flag, h = buttons[params[0]]
+        return bytes([params[0], a << 2, (r << 2) | flag, h << 2])
+
+    return {
+        (ANALOG_BUTTONS, 0): bytes([0, count, actuation << 2, rapid << 2, haptics << 2]),
+        (ANALOG_BUTTONS, 2): current,
+        (ANALOG_BUTTONS, 1): echo,
+    }
+
+
+#: Waveforms 0, 5, 6 and 8: sharp state change, happy and angry alerts, square.
+WAVEFORMS = bytes(4) + struct.pack("!I", 0x0161)
+
+#: (case, features, replies): the input settings with code of their own.
+INPUT = [
+    (
+        "change-host: three hosts, no names",
+        [(CHANGE_HOST, 0, 0)],
+        {(CHANGE_HOST, 0): bytes([3, 1])},
+    ),
+    (
+        "change-host: the device's names, chunked, and this computer's",
+        [(CHANGE_HOST, 0, 0), (HOSTS_INFO, 0, 0)],
+        {
+            (CHANGE_HOST, 0): bytes([3, 1]),
+            **host_names(1, (1, "a-laptop-with-a-long-name"), (1, HOST_NAME), (0, "")),
+        },
+    ),
+    ("change-host: one host", [(CHANGE_HOST, 0, 0)], {(CHANGE_HOST, 0): bytes([1, 0])}),
+    (
+        "multiplatform",
+        [(MULTIPLATFORM, 0, 0)],
+        platforms(0x02, (0, 0x0500, 0, 0), (1, 0x2000, 0x0A04, 0x0B00), (2, 0x4000, 0, 0))(1),
+    ),
+    (
+        "multiplatform: a platform already named",
+        [(MULTIPLATFORM, 0, 0)],
+        platforms(0x02, (0, 0x0400, 0, 0), (1, 0x0400, 0, 0), (2, 0x0100, 0x0600, 0x0A00))(2),
+    ),
+    ("multiplatform: can't be set", [(MULTIPLATFORM, 0, 0)], platforms(0x01, (0, 0x0400, 0, 0))(0)),
+    ("m-key leds", [(MKEYS, 0, 0)], {(MKEYS, 0): b"\x03", (MKEYS, 1): echo}),
+    (
+        "disable keys",
+        [(KEYBOARD_DISABLE_KEYS, 0, 0)],
+        {
+            (KEYBOARD_DISABLE_KEYS, 0): b"\x1b",
+            (KEYBOARD_DISABLE_KEYS, 1): b"\x02",
+            (KEYBOARD_DISABLE_KEYS, 2): echo,
+        },
+    ),
+    (
+        "haptics: four levels, and waveforms",
+        [(HAPTIC, 0, 0)],
+        {(HAPTIC, 0): WAVEFORMS, (HAPTIC, 1): bytes([0x01, 50, 0x01]), (HAPTIC, 2): echo, (HAPTIC, 4): echo},
+    ),
+    (
+        "haptics: any level, and one waveform",
+        [(HAPTIC, 0, 0)],
+        {(HAPTIC, 0): bytes(4) + struct.pack("!I", 1), (HAPTIC, 1): bytes([0x01, 40, 0x00]), (HAPTIC, 2): echo},
+    ),
+    (
+        "haptics: off",
+        [(HAPTIC, 0, 0)],
+        {(HAPTIC, 0): WAVEFORMS, (HAPTIC, 1): bytes([0x00, 30, 0x00]), (HAPTIC, 2): echo, (HAPTIC, 4): echo},
+    ),
+    ("force sensing: one button", [(FORCE_SENSING_BUTTON, 0, 0)], force_buttons((1, 0x100, 0x200, 0x80, 0x150))),
+    (
+        "force sensing: two buttons",
+        [(FORCE_SENSING_BUTTON, 0, 0)],
+        force_buttons((1, 0x100, 0x200, 0x80, 0x100), (0, 0x120, 0x300, 0x40, 0x2F0)),
+    ),
+    (
+        "analog buttons: two of three",
+        [(ANALOG_BUTTONS, 0, 0)],
+        analog_buttons(3, (10, 5, 5), (5, 3, 1, 2), (7, 2, 0, 0)),
+    ),
+    ("analog buttons: none", [(ANALOG_BUTTONS, 0, 0)], analog_buttons(0, (10, 5, 5))),
+]
+
+
+def input_settings():
+    return [feature_case(*case) for case in INPUT]
+
+
 # Receivers
 
 #: What every receiver below answers alike: the configuration-pending,
@@ -1416,6 +1625,8 @@ def main():
         "simple": simple(),
         "performance": performance(),
         "audio": audio(),
+        "host_name": HOST_NAME,
+        "input": input_settings(),
         "receivers": receivers(),
         "receiver_firmware": receiver_firmware(),
         "connections": connections(),

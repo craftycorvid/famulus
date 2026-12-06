@@ -433,7 +433,7 @@ impl Hidpp {
             let _ = ch.register(0x81, 0x00, &[]);
             if !dev.discovered {
                 let names = dev.descriptor.map_or(&[][..], |d| d.settings);
-                dev.settings = settings::build(&mut ch, true, names).ok()?;
+                dev.settings = settings::build(&mut ch, true, names, "").ok()?;
                 dev.discovered = true;
             }
         } else if dev.discovered {
@@ -745,7 +745,7 @@ fn discover(ch: &mut dyn Channel) -> Result<Found, Error> {
         name: discovery::name(ch)?,
         kind: discovery::kind(ch)?,
         firmware: discovery::firmware(ch)?,
-        settings: settings::build(ch, false, &[])?,
+        settings: settings::build(ch, false, &[], "")?,
     })
 }
 

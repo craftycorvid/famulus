@@ -42,6 +42,11 @@ impl Channel for Failing {
         Err(self.error.clone())
     }
 
+    fn send(&mut self, _: u16, _: u8, _: &[u8]) -> Result<(), Error> {
+        self.sent += 1;
+        Err(self.error.clone())
+    }
+
     fn register(&mut self, _: u8, _: u8, _: &[u8]) -> Result<Vec<u8>, Error> {
         self.sent += 1;
         Err(self.error.clone())
@@ -862,6 +867,41 @@ fn the_headsets_sidetone_equalizer_and_auto_off_have_their_roles() {
                 ("adc_power_management", json!(30)),
             ]),
         }
+    );
+}
+
+/// The DEX, as if it could switch between hosts.
+const HOSTS_MODEL: Model = Model {
+    features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x1814, 0, 0)],
+    name: "PRO X 2 DEX",
+    kind: 3,
+};
+const CHANGE_HOST: u8 = 3;
+
+#[test]
+fn change_host_is_sent_without_waiting_and_not_read_back() {
+    let mut rig = dex_paired();
+    rig.input(&link(1, DEX_WPID, true));
+    rig.expect(ping(1, 1, 4, 2));
+    discovery(&mut rig, 1, &HOSTS_MODEL);
+    // Three hosts; this is the second. Then its value.
+    rig.expect(call(1, CHANGE_HOST, 0, &[], &[3, 1]));
+    rig.expect(call(1, CHANGE_HOST, 0, &[], &[3, 1]));
+    let events = rig.done();
+    let desc = described(&events);
+    let spec = setting(desc, "change-host");
+    assert_eq!(spec.persistence, Persistence::Volatile);
+    assert!(spec.readable);
+    // The device names no hosts: this one gets the computer's name.
+    let labels: Vec<&str> = spec.choices.iter().map(|c| c.1.as_str()).collect();
+    assert_eq!((labels[0], labels[2]), ("1", "3"), "{labels:?}");
+    assert!(labels[1].starts_with('2'), "{labels:?}");
+
+    // Off to the first host: no reply, and nothing to read back.
+    rig.silent(call(1, CHANGE_HOST, 1, &[0], &[]));
+    assert_eq!(
+        rig.write(DEX, "change-host", json!(0)),
+        (Ok(json!(0)), vec![])
     );
 }
 

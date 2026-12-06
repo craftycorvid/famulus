@@ -23,6 +23,11 @@ fn golden() -> Value {
     serde_json::from_str(GOLDEN).expect("the golden file is JSON")
 }
 
+/// The computer's name, as the golden tool gave it to Solaar.
+fn host_name() -> String {
+    golden()["host_name"].as_str().unwrap().to_string()
+}
+
 fn group(name: &str) -> Vec<Value> {
     golden()[name]
         .as_array()
@@ -52,6 +57,8 @@ struct Exchange {
     target: Target,
     params: Vec<u8>,
     answer: Result<Vec<u8>, Error>,
+    /// Sent, and not waited for.
+    no_reply: bool,
 }
 
 impl Exchange {
@@ -65,7 +72,9 @@ impl Exchange {
                 hex8(value["address"].as_str().unwrap()),
             ),
         };
+        let no_reply = value["no_reply"] == true;
         let answer = match (&value["reply"], &value["error"]) {
+            _ if no_reply => Ok(Vec::new()),
             (Value::String(reply), _) => Ok(from_hex(reply).unwrap()),
             (_, Value::Number(code)) => {
                 let code = code.as_u64().unwrap() as u8;
@@ -80,6 +89,7 @@ impl Exchange {
             target,
             params: from_hex(value["params"].as_str().unwrap()).unwrap(),
             answer,
+            no_reply,
         }
     }
 }
@@ -133,6 +143,16 @@ impl Script {
 
 impl Script {
     fn answer(&mut self, target: Target, params: &[u8]) -> Result<Vec<u8>, Error> {
+        let next = self.next(target, params);
+        assert!(
+            !next.no_reply,
+            "{}: Solaar didn't wait for a reply",
+            self.case
+        );
+        next.answer
+    }
+
+    fn next(&mut self, target: Target, params: &[u8]) -> Exchange {
         let Some(next) = self.exchanges.pop_front() else {
             panic!(
                 "{}: sent {target:?} ({}) after Solaar was done",
@@ -146,13 +166,19 @@ impl Script {
             "{}: the request differs from Solaar's",
             self.case
         );
-        next.answer
+        next
     }
 }
 
 impl Channel for Script {
     fn feature(&mut self, feature: u16, function: u8, params: &[u8]) -> Result<Vec<u8>, Error> {
         self.answer(Target::Feature(feature, function), params)
+    }
+
+    fn send(&mut self, feature: u16, function: u8, params: &[u8]) -> Result<(), Error> {
+        let next = self.next(Target::Feature(feature, function), params);
+        assert!(next.no_reply, "{}: Solaar waited for a reply", self.case);
+        Ok(())
     }
 
     fn register(&mut self, sub_id: u8, address: u8, params: &[u8]) -> Result<Vec<u8>, Error> {
@@ -551,7 +577,12 @@ fn spec_json(setting: &Setting) -> Value {
         }
         Kind::ChoiceMap => {
             json["keys"] = serde_json::to_value(&spec.keys).unwrap();
-            json["key_choices"] = serde_json::to_value(&spec.key_choices).unwrap();
+            // A map of toggles has its choices once, for every key.
+            if spec.key_choices.is_empty() {
+                json["choices"] = serde_json::to_value(&spec.choices).unwrap();
+            } else {
+                json["key_choices"] = serde_json::to_value(&spec.key_choices).unwrap();
+            }
         }
         Kind::MultiRange => {
             json["keys"] = serde_json::to_value(&spec.keys).unwrap();
@@ -585,7 +616,7 @@ fn settings_group(name: &str) -> Vec<String> {
             .map(|r| r.as_str().unwrap())
             .collect();
         let mut script = Script::of(&case, &vector["build"], &table);
-        let built = settings::build(&mut script, hidpp10, &registers);
+        let built = settings::build(&mut script, hidpp10, &registers, &host_name());
         script.assert_done();
         if vector["stopped"] == true {
             assert!(
@@ -700,5 +731,26 @@ fn sidetone_equalizer_and_power_management_as_solaar_does_them() {
         classes,
         ["ADCPower", "Equalizer", "Sidetone"],
         "every audio class has a vector"
+    );
+}
+
+#[test]
+fn host_keys_haptics_force_and_analog_buttons_as_solaar_does_them() {
+    let mut classes = settings_group("input");
+    classes.sort();
+    classes.dedup();
+    assert_eq!(
+        classes,
+        [
+            "AnalogButtonTuning",
+            "ChangeHost",
+            "DisableKeyboardKeys",
+            "ForceSensing",
+            "HapticLevel",
+            "MKeyLEDs",
+            "Multiplatform",
+            "PlayHapticWaveForm",
+        ],
+        "every input class has a vector"
     );
 }

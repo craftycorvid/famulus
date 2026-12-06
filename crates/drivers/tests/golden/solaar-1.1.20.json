@@ -9692,6 +9692,2369 @@
    "writes": []
   }
  ],
+ "host_name": "famulus-host",
+ "input": [
+  {
+   "case": "change-host: three hosts, no names",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1814",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "1814",
+     "function": 0,
+     "params": "",
+     "reply": "03010000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ChangeHost",
+     "id": "change-host",
+     "label": "Change Host",
+     "description": "Switch connection to a different host",
+     "kind": "choice",
+     "choices": [
+      [
+       0,
+       "1"
+      ],
+      [
+       1,
+       "2:famulus-host"
+      ],
+      [
+       2,
+       "3"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "change-host",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "1814",
+       "function": 0,
+       "params": "",
+       "reply": "03010000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "change-host",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "1814",
+       "function": 1,
+       "params": "00",
+       "no_reply": true
+      }
+     ]
+    },
+    {
+     "setting": "change-host",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "1814",
+       "function": 1,
+       "params": "01",
+       "no_reply": true
+      }
+     ]
+    },
+    {
+     "setting": "change-host",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "1814",
+       "function": 1,
+       "params": "02",
+       "no_reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "change-host: the device's names, chunked, and this computer's",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1814",
+     2,
+     0,
+     0
+    ],
+    [
+     "1815",
+     3,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "1814",
+     "function": 0,
+     "params": "",
+     "reply": "03010000000000000000000000000000"
+    },
+    {
+     "feature": "1815",
+     "function": 0,
+     "params": "",
+     "reply": "01000301000000000000000000000000"
+    },
+    {
+     "feature": "1815",
+     "function": 1,
+     "params": "00",
+     "reply": "00010000192000000000000000000000"
+    },
+    {
+     "feature": "1815",
+     "function": 3,
+     "params": "0000",
+     "reply": "0000612d6c6170746f702d776974682d"
+    },
+    {
+     "feature": "1815",
+     "function": 3,
+     "params": "000e",
+     "reply": "000e612d6c6f6e672d6e616d65000000"
+    },
+    {
+     "feature": "1815",
+     "function": 1,
+     "params": "01",
+     "reply": "010100000c2000000000000000000000"
+    },
+    {
+     "feature": "1815",
+     "function": 3,
+     "params": "0100",
+     "reply": "010066616d756c75732d686f73740000"
+    },
+    {
+     "feature": "1815",
+     "function": 1,
+     "params": "02",
+     "reply": "02000000002000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ChangeHost",
+     "id": "change-host",
+     "label": "Change Host",
+     "description": "Switch connection to a different host",
+     "kind": "choice",
+     "choices": [
+      [
+       0,
+       "1:a-laptop-with-a-long-name"
+      ],
+      [
+       1,
+       "2:famulus-host"
+      ],
+      [
+       2,
+       "3"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "change-host",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "1814",
+       "function": 0,
+       "params": "",
+       "reply": "03010000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "change-host",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "1814",
+       "function": 1,
+       "params": "00",
+       "no_reply": true
+      }
+     ]
+    },
+    {
+     "setting": "change-host",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "1814",
+       "function": 1,
+       "params": "01",
+       "no_reply": true
+      }
+     ]
+    },
+    {
+     "setting": "change-host",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "1814",
+       "function": 1,
+       "params": "02",
+       "no_reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "change-host: one host",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1814",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "1814",
+     "function": 0,
+     "params": "",
+     "reply": "01000000000000000000000000000000"
+    }
+   ],
+   "settings": [],
+   "reads": [],
+   "writes": []
+  },
+  {
+   "case": "multiplatform",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "4531",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "4531",
+     "function": 0,
+     "params": "",
+     "reply": "02000300000001000000000000000000"
+    },
+    {
+     "feature": "4531",
+     "function": 1,
+     "params": "00",
+     "reply": "00000500000000000000000000000000"
+    },
+    {
+     "feature": "4531",
+     "function": 1,
+     "params": "01",
+     "reply": "010020000a040b000000000000000000"
+    },
+    {
+     "feature": "4531",
+     "function": 1,
+     "params": "02",
+     "reply": "02004000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "Multiplatform",
+     "id": "multiplatform",
+     "label": "Set OS",
+     "description": "Change keys to match OS.",
+     "kind": "choice",
+     "choices": [
+      [
+       0,
+       "Linux"
+      ],
+      [
+       1,
+       "MacOS 10.4-11"
+      ],
+      [
+       2,
+       "iOS"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "multiplatform",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "4531",
+       "function": 0,
+       "params": "",
+       "reply": "02000300000001000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "multiplatform",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "4531",
+       "function": 3,
+       "params": "ff00",
+       "reply": "ff000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "multiplatform",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "4531",
+       "function": 3,
+       "params": "ff01",
+       "reply": "ff010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "multiplatform",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "4531",
+       "function": 3,
+       "params": "ff02",
+       "reply": "ff020000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "multiplatform: a platform already named",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "4531",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "4531",
+     "function": 0,
+     "params": "",
+     "reply": "02000300000002000000000000000000"
+    },
+    {
+     "feature": "4531",
+     "function": 1,
+     "params": "00",
+     "reply": "00000400000000000000000000000000"
+    },
+    {
+     "feature": "4531",
+     "function": 1,
+     "params": "01",
+     "reply": "01000400000000000000000000000000"
+    },
+    {
+     "feature": "4531",
+     "function": 1,
+     "params": "02",
+     "reply": "0200010006000a000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "Multiplatform",
+     "id": "multiplatform",
+     "label": "Set OS",
+     "description": "Change keys to match OS.",
+     "kind": "choice",
+     "choices": [
+      [
+       0,
+       "Linux"
+      ],
+      [
+       2,
+       "Windows 6-10"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "multiplatform",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "4531",
+       "function": 0,
+       "params": "",
+       "reply": "02000300000002000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "multiplatform",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "4531",
+       "function": 3,
+       "params": "ff00",
+       "reply": "ff000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "multiplatform",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "4531",
+       "function": 3,
+       "params": "ff02",
+       "reply": "ff020000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "multiplatform: can't be set",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "4531",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "4531",
+     "function": 0,
+     "params": "",
+     "reply": "01000100000000000000000000000000"
+    }
+   ],
+   "settings": [],
+   "reads": [],
+   "writes": []
+  },
+  {
+   "case": "m-key leds",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8020",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8020",
+     "function": 0,
+     "params": "",
+     "reply": "03000000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "MKeyLEDs",
+     "id": "m-key-leds",
+     "label": "M-Key LEDs",
+     "description": "Control the M-Key LEDs. May need Onboard Profiles set to Disable to be effective. May need G Keys diverted to be effective.",
+     "kind": "choice_map",
+     "keys": [
+      [
+       1,
+       "M1"
+      ],
+      [
+       2,
+       "M2"
+      ],
+      [
+       4,
+       "M3"
+      ]
+     ],
+     "choices": [
+      [
+       true,
+       "On"
+      ],
+      [
+       false,
+       "Off"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "m-key-leds",
+     "value": [
+      [
+       1,
+       false
+      ],
+      [
+       2,
+       false
+      ],
+      [
+       4,
+       false
+      ]
+     ],
+     "exchanges": []
+    }
+   ],
+   "writes": [
+    {
+     "setting": "m-key-leds",
+     "value": [
+      [
+       1,
+       true
+      ],
+      [
+       2,
+       false
+      ],
+      [
+       4,
+       false
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "8020",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "m-key-leds",
+     "value": [
+      [
+       1,
+       false
+      ],
+      [
+       2,
+       true
+      ],
+      [
+       4,
+       false
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "8020",
+       "function": 1,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "m-key-leds",
+     "value": [
+      [
+       1,
+       false
+      ],
+      [
+       2,
+       false
+      ],
+      [
+       4,
+       true
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "8020",
+       "function": 1,
+       "params": "04",
+       "reply": "04000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "disable keys",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "4521",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "4521",
+     "function": 0,
+     "params": "",
+     "reply": "1b000000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "DisableKeyboardKeys",
+     "id": "disable-keyboard-keys",
+     "label": "Disable keys",
+     "description": "Disable specific keyboard keys.",
+     "kind": "choice_map",
+     "keys": [
+      [
+       1,
+       "Caps Lock"
+      ],
+      [
+       2,
+       "Num Lock"
+      ],
+      [
+       8,
+       "Insert"
+      ],
+      [
+       16,
+       "Win"
+      ]
+     ],
+     "choices": [
+      [
+       true,
+       "On"
+      ],
+      [
+       false,
+       "Off"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "disable-keyboard-keys",
+     "value": [
+      [
+       1,
+       false
+      ],
+      [
+       2,
+       true
+      ],
+      [
+       8,
+       false
+      ],
+      [
+       16,
+       false
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "4521",
+       "function": 1,
+       "params": "",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "disable-keyboard-keys",
+     "value": [
+      [
+       1,
+       true
+      ],
+      [
+       2,
+       true
+      ],
+      [
+       8,
+       false
+      ],
+      [
+       16,
+       false
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "4521",
+       "function": 2,
+       "params": "03",
+       "reply": "03000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "disable-keyboard-keys",
+     "value": [
+      [
+       1,
+       false
+      ],
+      [
+       2,
+       false
+      ],
+      [
+       8,
+       false
+      ],
+      [
+       16,
+       false
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "4521",
+       "function": 2,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "disable-keyboard-keys",
+     "value": [
+      [
+       1,
+       false
+      ],
+      [
+       2,
+       true
+      ],
+      [
+       8,
+       true
+      ],
+      [
+       16,
+       false
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "4521",
+       "function": 2,
+       "params": "0a",
+       "reply": "0a000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "disable-keyboard-keys",
+     "value": [
+      [
+       1,
+       false
+      ],
+      [
+       2,
+       true
+      ],
+      [
+       8,
+       false
+      ],
+      [
+       16,
+       true
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "4521",
+       "function": 2,
+       "params": "12",
+       "reply": "12000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "haptics: four levels, and waveforms",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "19b0",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "19b0",
+     "function": 1,
+     "params": "",
+     "reply": "01320100000000000000000000000000"
+    },
+    {
+     "feature": "19b0",
+     "function": 0,
+     "params": "",
+     "reply": "00000000000001610000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "HapticLevel",
+     "id": "haptic-level",
+     "label": "Haptic Feedback Level",
+     "description": "Change power of haptic feedback.  (Zero to turn off.)",
+     "kind": "choice",
+     "choices": [
+      [
+       0,
+       "Off"
+      ],
+      [
+       25,
+       "Low"
+      ],
+      [
+       50,
+       "Medium"
+      ],
+      [
+       75,
+       "High"
+      ],
+      [
+       100,
+       "Maximum"
+      ]
+     ]
+    },
+    {
+     "class": "PlayHapticWaveForm",
+     "id": "haptic-play",
+     "label": "Play Haptic Waveform",
+     "description": "Tell device to play a haptic waveform.",
+     "kind": "choice",
+     "choices": [
+      [
+       0,
+       "SHARP STATE CHANGE"
+      ],
+      [
+       5,
+       "HAPPY ALERT"
+      ],
+      [
+       6,
+       "ANGRY ALERT"
+      ],
+      [
+       8,
+       "SQUARE"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "haptic-level",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 1,
+       "params": "",
+       "reply": "01320100000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-play",
+     "value": null,
+     "exchanges": []
+    }
+   ],
+   "writes": [
+    {
+     "setting": "haptic-level",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 2,
+       "params": "0032",
+       "reply": "00320000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-level",
+     "value": 25,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 2,
+       "params": "0119",
+       "reply": "01190000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-level",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 2,
+       "params": "0132",
+       "reply": "01320000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-level",
+     "value": 75,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 2,
+       "params": "014b",
+       "reply": "014b0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-level",
+     "value": 100,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 2,
+       "params": "0164",
+       "reply": "01640000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-play",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 4,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-play",
+     "value": 5,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 4,
+       "params": "05",
+       "reply": "05000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-play",
+     "value": 6,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 4,
+       "params": "06",
+       "reply": "06000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-play",
+     "value": 8,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 4,
+       "params": "08",
+       "reply": "08000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "haptics: any level, and one waveform",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "19b0",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "19b0",
+     "function": 1,
+     "params": "",
+     "reply": "01280000000000000000000000000000"
+    },
+    {
+     "feature": "19b0",
+     "function": 0,
+     "params": "",
+     "reply": "00000000000000010000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "HapticLevel",
+     "id": "haptic-level",
+     "label": "Haptic Feedback Level",
+     "description": "Change power of haptic feedback.  (Zero to turn off.)",
+     "kind": "range",
+     "minimum": 0,
+     "maximum": 100
+    }
+   ],
+   "reads": [
+    {
+     "setting": "haptic-level",
+     "value": 40,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 1,
+       "params": "",
+       "reply": "01280000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "haptic-level",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 1,
+       "params": "",
+       "reply": "01280000000000000000000000000000"
+      },
+      {
+       "feature": "19b0",
+       "function": 2,
+       "params": "0032",
+       "reply": "00320000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-level",
+     "value": 100,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 1,
+       "params": "",
+       "reply": "01280000000000000000000000000000"
+      },
+      {
+       "feature": "19b0",
+       "function": 2,
+       "params": "0164",
+       "reply": "01640000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-level",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 1,
+       "params": "",
+       "reply": "01280000000000000000000000000000"
+      },
+      {
+       "feature": "19b0",
+       "function": 2,
+       "params": "0132",
+       "reply": "01320000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-level",
+     "value": 40,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 1,
+       "params": "",
+       "reply": "01280000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "haptics: off",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "19b0",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "19b0",
+     "function": 1,
+     "params": "",
+     "reply": "001e0000000000000000000000000000"
+    },
+    {
+     "feature": "19b0",
+     "function": 0,
+     "params": "",
+     "reply": "00000000000001610000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "HapticLevel",
+     "id": "haptic-level",
+     "label": "Haptic Feedback Level",
+     "description": "Change power of haptic feedback.  (Zero to turn off.)",
+     "kind": "range",
+     "minimum": 0,
+     "maximum": 100
+    },
+    {
+     "class": "PlayHapticWaveForm",
+     "id": "haptic-play",
+     "label": "Play Haptic Waveform",
+     "description": "Tell device to play a haptic waveform.",
+     "kind": "choice",
+     "choices": [
+      [
+       0,
+       "SHARP STATE CHANGE"
+      ],
+      [
+       5,
+       "HAPPY ALERT"
+      ],
+      [
+       6,
+       "ANGRY ALERT"
+      ],
+      [
+       8,
+       "SQUARE"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "haptic-level",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 1,
+       "params": "",
+       "reply": "001e0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-play",
+     "value": null,
+     "exchanges": []
+    }
+   ],
+   "writes": [
+    {
+     "setting": "haptic-level",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 1,
+       "params": "",
+       "reply": "001e0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-level",
+     "value": 100,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 1,
+       "params": "",
+       "reply": "001e0000000000000000000000000000"
+      },
+      {
+       "feature": "19b0",
+       "function": 2,
+       "params": "0164",
+       "reply": "01640000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-level",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 1,
+       "params": "",
+       "reply": "001e0000000000000000000000000000"
+      },
+      {
+       "feature": "19b0",
+       "function": 2,
+       "params": "0132",
+       "reply": "01320000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-play",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 4,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-play",
+     "value": 5,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 4,
+       "params": "05",
+       "reply": "05000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-play",
+     "value": 6,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 4,
+       "params": "06",
+       "reply": "06000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "haptic-play",
+     "value": 8,
+     "exchanges": [
+      {
+       "feature": "19b0",
+       "function": 4,
+       "params": "08",
+       "reply": "08000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "force sensing: one button",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "19c0",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "19c0",
+     "function": 0,
+     "params": "",
+     "reply": "01000000000000000000000000000000"
+    },
+    {
+     "feature": "19c0",
+     "function": 1,
+     "params": "00",
+     "reply": "00010100020000800000000000000000"
+    },
+    {
+     "feature": "19c0",
+     "function": 2,
+     "params": "00",
+     "reply": "01500000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ForceSensing",
+     "id": "force-sensing",
+     "label": "Force Sensing Button",
+     "description": "Change the force required to activate button.",
+     "kind": "range",
+     "minimum": 128,
+     "maximum": 512
+    }
+   ],
+   "reads": [
+    {
+     "setting": "force-sensing",
+     "value": 336,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 1,
+       "params": "00",
+       "reply": "00010100020000800000000000000000"
+      },
+      {
+       "feature": "19c0",
+       "function": 2,
+       "params": "00",
+       "reply": "01500000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "force-sensing",
+     "value": 128,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 3,
+       "params": "000080",
+       "reply": "00008000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "force-sensing",
+     "value": 512,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 3,
+       "params": "000200",
+       "reply": "00020000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "force-sensing",
+     "value": 320,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 3,
+       "params": "000140",
+       "reply": "00014000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "force-sensing",
+     "value": 336,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 3,
+       "params": "000150",
+       "reply": "00015000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "force sensing: two buttons",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "19c0",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "19c0",
+     "function": 0,
+     "params": "",
+     "reply": "02000000000000000000000000000000"
+    },
+    {
+     "feature": "19c0",
+     "function": 1,
+     "params": "00",
+     "reply": "00010100020000800000000000000000"
+    },
+    {
+     "feature": "19c0",
+     "function": 2,
+     "params": "00",
+     "reply": "01000000000000000000000000000000"
+    },
+    {
+     "feature": "19c0",
+     "function": 1,
+     "params": "01",
+     "reply": "00000120030000400000000000000000"
+    },
+    {
+     "feature": "19c0",
+     "function": 2,
+     "params": "01",
+     "reply": "02f00000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ForceSensing",
+     "id": "force-sensing-0",
+     "label": "Force Sensing Button 1",
+     "description": "Change the force required to activate button.",
+     "kind": "range",
+     "minimum": 128,
+     "maximum": 512
+    },
+    {
+     "class": "ForceSensing",
+     "id": "force-sensing-1",
+     "label": "Force Sensing Button 2",
+     "description": "Change the force required to activate button.",
+     "kind": "range",
+     "minimum": 64,
+     "maximum": 768
+    }
+   ],
+   "reads": [
+    {
+     "setting": "force-sensing-0",
+     "value": 256,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 1,
+       "params": "00",
+       "reply": "00010100020000800000000000000000"
+      },
+      {
+       "feature": "19c0",
+       "function": 2,
+       "params": "00",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "force-sensing-1",
+     "value": 752,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 1,
+       "params": "01",
+       "reply": "00000120030000400000000000000000"
+      },
+      {
+       "feature": "19c0",
+       "function": 2,
+       "params": "01",
+       "reply": "02f00000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "force-sensing-0",
+     "value": 128,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 3,
+       "params": "000080",
+       "reply": "00008000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "force-sensing-0",
+     "value": 512,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 3,
+       "params": "000200",
+       "reply": "00020000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "force-sensing-0",
+     "value": 320,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 3,
+       "params": "000140",
+       "reply": "00014000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "force-sensing-0",
+     "value": 256,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 3,
+       "params": "000100",
+       "reply": "00010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "force-sensing-1",
+     "value": 64,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 3,
+       "params": "010040",
+       "reply": "01004000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "force-sensing-1",
+     "value": 768,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 3,
+       "params": "010300",
+       "reply": "01030000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "force-sensing-1",
+     "value": 416,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 3,
+       "params": "0101a0",
+       "reply": "0101a000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "force-sensing-1",
+     "value": 752,
+     "exchanges": [
+      {
+       "feature": "19c0",
+       "function": 3,
+       "params": "0102f0",
+       "reply": "0102f000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "analog buttons: two of three",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1b0c",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "1b0c",
+     "function": 0,
+     "params": "",
+     "reply": "00032814140000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "AnalogButtonTuning",
+     "id": "analog-button-tuning_actuation-0",
+     "label": "Left Button Actuation Point",
+     "description": "Actuation point depth (1=shallow, 10=deep).",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 10
+    },
+    {
+     "class": "AnalogButtonTuning",
+     "id": "analog-button-tuning_rapid-trigger-0",
+     "label": "Left Button Rapid Trigger",
+     "description": "Rapid trigger sensitivity (1..5).",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 5
+    },
+    {
+     "class": "AnalogButtonTuning",
+     "id": "analog-button-tuning_haptics-0",
+     "label": "Left Button Click Haptics",
+     "description": "Click haptic feedback intensity (0=off, 5=max).",
+     "kind": "range",
+     "minimum": 0,
+     "maximum": 5
+    },
+    {
+     "class": "AnalogButtonTuning",
+     "id": "analog-button-tuning_actuation-1",
+     "label": "Right Button Actuation Point",
+     "description": "Actuation point depth (1=shallow, 10=deep).",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 10
+    },
+    {
+     "class": "AnalogButtonTuning",
+     "id": "analog-button-tuning_rapid-trigger-1",
+     "label": "Right Button Rapid Trigger",
+     "description": "Rapid trigger sensitivity (1..5).",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 5
+    },
+    {
+     "class": "AnalogButtonTuning",
+     "id": "analog-button-tuning_haptics-1",
+     "label": "Right Button Click Haptics",
+     "description": "Click haptic feedback intensity (0=off, 5=max).",
+     "kind": "range",
+     "minimum": 0,
+     "maximum": 5
+    }
+   ],
+   "reads": [
+    {
+     "setting": "analog-button-tuning_actuation-0",
+     "value": 5,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_rapid-trigger-0",
+     "value": 3,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_haptics-0",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_actuation-1",
+     "value": 7,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_rapid-trigger-1",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_haptics-1",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "analog-button-tuning_actuation-0",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "00040d08",
+       "reply": "00040d08000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_actuation-0",
+     "value": 10,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "00280d08",
+       "reply": "00280d08000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_actuation-0",
+     "value": 5,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_rapid-trigger-0",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "00140508",
+       "reply": "00140508000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_rapid-trigger-0",
+     "value": 5,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "00141508",
+       "reply": "00141508000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_rapid-trigger-0",
+     "value": 3,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_haptics-0",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "00140d00",
+       "reply": "00140d00000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_haptics-0",
+     "value": 5,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "00140d14",
+       "reply": "00140d14000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_haptics-0",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "00",
+       "reply": "00140d08000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_actuation-1",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "01040800",
+       "reply": "01040800000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_actuation-1",
+     "value": 10,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "01280800",
+       "reply": "01280800000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_actuation-1",
+     "value": 5,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "01140800",
+       "reply": "01140800000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_actuation-1",
+     "value": 7,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_rapid-trigger-1",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "011c0400",
+       "reply": "011c0400000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_rapid-trigger-1",
+     "value": 5,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "011c1400",
+       "reply": "011c1400000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_rapid-trigger-1",
+     "value": 3,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "011c0c00",
+       "reply": "011c0c00000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_rapid-trigger-1",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_haptics-1",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_haptics-1",
+     "value": 5,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "011c0814",
+       "reply": "011c0814000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "analog-button-tuning_haptics-1",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 2,
+       "params": "01",
+       "reply": "011c0800000000000000000000000000"
+      },
+      {
+       "feature": "1b0c",
+       "function": 1,
+       "params": "011c0808",
+       "reply": "011c0808000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "analog buttons: none",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1b0c",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "1b0c",
+     "function": 0,
+     "params": "",
+     "reply": "00002814140000000000000000000000"
+    }
+   ],
+   "settings": [],
+   "reads": [],
+   "writes": []
+  }
+ ],
  "receivers": [
   {
    "case": "lightspeed: one slot, a device with no descriptor and no codename",

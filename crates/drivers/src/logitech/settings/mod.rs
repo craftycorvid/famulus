@@ -172,10 +172,13 @@ impl Setting {
 /// error stops it all, as Solaar takes the device to be gone.
 ///
 /// HID++ 1.0: the register settings its descriptor names.
+///
+/// `host` is this computer's name, which labels the host it's on.
 pub fn build(
     ch: &mut dyn Channel,
     hidpp10: bool,
     registers: &[&str],
+    _host: &str,
 ) -> Result<Vec<Setting>, Error> {
     if hidpp10 {
         return Ok(registers
