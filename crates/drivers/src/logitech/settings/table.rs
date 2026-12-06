@@ -443,6 +443,15 @@ pub(super) const ROWS: &[Row] = &[
         quirk: Quirk::None,
     },
     Row {
+        class: "LEDControl",
+        name: "led_control",
+        label: "LED Control",
+        description: "Allow Solaar to control LED zones.",
+        at: feature(0x8070, 7, 8),
+        codec: ONE_ZERO,
+        quirk: Quirk::None,
+    },
+    Row {
         class: "Backlight3",
         name: "backlight-timed",
         label: "Backlight (Seconds)",

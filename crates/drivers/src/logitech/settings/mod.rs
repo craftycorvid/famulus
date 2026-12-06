@@ -16,6 +16,7 @@ mod lighting;
 mod performance;
 pub mod solaar;
 mod table;
+mod zones;
 
 use super::channel::Channel;
 use super::hidpp::{self, Error};
@@ -70,6 +71,7 @@ const COMPLEX: &[&[Complex]] = &[
     keys::CLASSES,
     gestures::CLASSES,
     lighting::CLASSES,
+    zones::CLASSES,
 ];
 
 fn complex(class: &str) -> Option<&'static Complex> {
