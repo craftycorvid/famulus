@@ -182,7 +182,7 @@ const UNKNOWN_DEVICE: u8 = 0x08;
 const RESOURCE_ERROR: u8 = 0x09;
 
 /// Solaar's names for HID++ 1.0 error codes (hidpp10_constants.ErrorCode).
-fn hidpp10_name(code: u8) -> String {
+pub fn hidpp10_name(code: u8) -> String {
     let name = match code {
         INVALID_SUB_ID_COMMAND => "invalid sub id command",
         0x02 => "invalid address",
@@ -202,7 +202,7 @@ fn hidpp10_name(code: u8) -> String {
 }
 
 /// Solaar's names for HID++ 2.0 error codes (hidpp20_constants.ErrorCode).
-fn hidpp20_error(code: u8) -> String {
+pub fn hidpp20_error(code: u8) -> String {
     let name = match code {
         0x01 => "unknown",
         0x02 => "invalid argument",
