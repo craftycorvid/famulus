@@ -2,11 +2,19 @@
 //! The Logitech driver against fake transports (m1-logitech criterion 7).
 
 use famulus_devicedb::logitech::{DeviceType, ReceiverFamily};
+use famulus_drivers::clock::Clock;
 use famulus_drivers::logitech::channel::{Channel, FeatureTable};
 use famulus_drivers::logitech::discovery::{descriptor_kind, device_kind, slug};
-use famulus_drivers::logitech::hidpp::Error;
-use famulus_drivers::logitech::receiver;
-use famulus_model::DeviceKind;
+use famulus_drivers::logitech::hidpp::{self, Error, Request};
+use famulus_drivers::logitech::{LOGITECH, POLL, receiver};
+use famulus_drivers::{Cx, DeviceDesc, Driver, Session, SessionEvent};
+use famulus_hid::Transport;
+use famulus_hid::testing::FakeTransport;
+use famulus_model::{Connection, DeviceKind, HidInterface, SupportLevel};
+use serde_json::{Map, Value};
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// A channel that answers every request with the same error, counting them.
 struct Failing {
@@ -117,4 +125,623 @@ fn a_link_going_down_on_a_receiver_that_is_gone_fails() {
         receiver::Link::Down,
         "a pending flag left unset doesn't matter"
     );
+}
+
+// The session: claims
+
+/// A Logitech product ID and interface number.
+type At = (u16, i32);
+
+const LIGHTSPEED: At = (0xC54D, 2);
+const EX100: At = (0xC517, 1);
+const HEADSET: At = (0x0ABA, 3);
+const DEX: &str = "pro-x-2-dex";
+const HEADSET_KEY: &str = "pro-x-wireless-gaming-headset";
+
+fn interface((product, number): At) -> HidInterface {
+    HidInterface {
+        id: format!("046d:{product:04x}:{number}"),
+        vendor_id: 0x046D,
+        product_id: product,
+        interface_number: number,
+        usage_page: 0xFF00,
+        usage: 0x0002,
+        manufacturer: "Logitech".into(),
+        product: "a receiver".into(),
+    }
+}
+
+#[test]
+#[cfg(not(windows))]
+fn claims_receivers_and_usb_devices_from_the_tables_only() {
+    assert!(LOGITECH.claims(&interface(LIGHTSPEED)));
+    assert!(LOGITECH.claims(&interface(HEADSET)));
+    assert!(LOGITECH.claims(&interface(EX100)));
+    // Solaar's wired range, on interface 2 only.
+    assert!(LOGITECH.claims(&interface((0xC07D, 2))));
+    assert!(!LOGITECH.claims(&interface((0xC07D, 0))));
+    // A receiver's other interfaces.
+    assert!(!LOGITECH.claims(&interface((0xC54D, 0))));
+    // The kernel's node for the DEX behind its receiver has HID++
+    // collections too: claiming it would put a second session on the mouse.
+    assert!(!LOGITECH.claims(&interface((0x40B8, 2))));
+    let mut steelseries = interface((0x1858, 3));
+    steelseries.vendor_id = 0x1038;
+    assert!(!LOGITECH.claims(&steelseries));
+}
+
+#[test]
+#[cfg(windows)]
+fn claims_nothing_on_windows() {
+    assert!(!LOGITECH.claims(&interface(LIGHTSPEED)));
+    assert!(!LOGITECH.claims(&interface(HEADSET)));
+}
+
+// The session: a rig
+
+/// A clock that moves only when told to.
+#[derive(Clone)]
+struct FakeClock(Arc<Mutex<Instant>>);
+
+impl FakeClock {
+    fn new() -> Self {
+        Self(Arc::new(Mutex::new(Instant::now())))
+    }
+
+    fn advance(&self, by: Duration) {
+        *self.0.lock().unwrap() += by;
+    }
+}
+
+impl Clock for FakeClock {
+    fn now(&self) -> Instant {
+        *self.0.lock().unwrap()
+    }
+
+    fn sleep(&mut self, duration: Duration) {
+        self.advance(duration);
+    }
+}
+
+fn short(index: u8, data: &[u8]) -> Vec<u8> {
+    let mut report = vec![hidpp::SHORT, index];
+    report.extend_from_slice(data);
+    report.resize(hidpp::SHORT_LEN, 0);
+    report
+}
+
+fn long(index: u8, data: &[u8]) -> Vec<u8> {
+    let mut report = vec![hidpp::LONG, index];
+    report.extend_from_slice(data);
+    report.resize(hidpp::LONG_LEN, 0);
+    report
+}
+
+/// A request and its answer.
+type Exchange = (Vec<u8>, Vec<u8>);
+
+/// A register request to `index`, and its answer: long for a long read.
+fn reg_at(index: u8, sub: u8, address: u8, params: &[u8], answer: &[u8]) -> Exchange {
+    let out = Request::register(index, sub, address, params).frame();
+    let mut data = vec![sub, address];
+    data.extend_from_slice(answer);
+    let reply = if sub == 0x83 {
+        long(index, &data)
+    } else {
+        short(index, &data)
+    };
+    (out, reply)
+}
+
+/// A register request to the receiver, and its answer.
+fn reg(sub: u8, address: u8, params: &[u8], answer: &[u8]) -> Exchange {
+    reg_at(hidpp::DIRECT, sub, address, params, answer)
+}
+
+/// A register request to the receiver, refused with a HID++ 1.0 error.
+fn reg_error(sub: u8, address: u8, params: &[u8], code: u8) -> Exchange {
+    let out = Request::register(hidpp::DIRECT, sub, address, params).frame();
+    (out, short(hidpp::DIRECT, &[0x8F, sub, address, code]))
+}
+
+/// A feature call to `index`, framed long, and its answer.
+fn call(index: u8, feature: u8, function: u8, params: &[u8], answer: &[u8]) -> Exchange {
+    let out = Request::feature(index, feature, function, params, true).frame();
+    let mut data = vec![feature, (function << 4) | hidpp::SOFTWARE_ID];
+    data.extend_from_slice(answer);
+    (out, long(index, &data))
+}
+
+/// A ping to `index` with `mark`, answered with a HID++ version.
+fn ping(index: u8, mark: u8, major: u8, minor: u8) -> Exchange {
+    let out = Request::feature(index, 0x00, 0x1, &[0, 0, mark], false).frame();
+    let reply = short(
+        index,
+        &[0x00, 0x10 | hidpp::SOFTWARE_ID, major, minor, mark],
+    );
+    (out, reply)
+}
+
+struct Rig {
+    session: Box<dyn Session>,
+    io: FakeTransport,
+    clock: FakeClock,
+    events: Vec<SessionEvent>,
+    unmatched: VecDeque<Vec<u8>>,
+}
+
+impl Rig {
+    fn new(at: At) -> Self {
+        let clock = FakeClock::new();
+        let session = LOGITECH.start_with(&interface(at), Box::new(clock.clone()));
+        Self {
+            session,
+            io: FakeTransport::new(),
+            clock,
+            events: Vec::new(),
+            unmatched: VecDeque::new(),
+        }
+    }
+
+    fn expect(&mut self, (out, reply): Exchange) {
+        let io = std::mem::take(&mut self.io);
+        self.io = io.expect(&out, &[&reply]);
+    }
+
+    /// Expects `out`, and leaves it unanswered.
+    fn silent(&mut self, (out, _): Exchange) {
+        let io = std::mem::take(&mut self.io);
+        self.io = io.expect(&out, &[]);
+    }
+
+    /// A report from the interface, unasked.
+    fn input(&mut self, report: &[u8]) {
+        let io = std::mem::take(&mut self.io);
+        self.io = io.input(report);
+    }
+
+    fn with<T>(&mut self, f: impl FnOnce(&mut dyn Session, &mut Cx) -> T) -> T {
+        let mut cx = Cx::new(&mut self.io, &mut self.events, &mut self.unmatched);
+        f(self.session.as_mut(), &mut cx)
+    }
+
+    /// Hands the session every report nobody was waiting for, as the worker
+    /// does, until the interface has nothing more; then the events.
+    fn done(&mut self) -> Vec<SessionEvent> {
+        loop {
+            let report = match self.unmatched.pop_front() {
+                Some(report) => report,
+                None => match self.io.read(self.clock.now()) {
+                    Ok(report) => report,
+                    Err(_) => break,
+                },
+            };
+            self.with(|session, cx| session.report(cx, &report));
+        }
+        self.io.assert_done();
+        std::mem::take(&mut self.events)
+    }
+
+    fn start(&mut self) -> Vec<SessionEvent> {
+        self.with(|session, cx| session.start(cx));
+        self.done()
+    }
+
+    fn check(&mut self, key: &str) -> Vec<SessionEvent> {
+        self.with(|session, cx| session.check(cx, key));
+        self.done()
+    }
+
+    fn timer(&mut self) -> Vec<SessionEvent> {
+        self.with(|session, cx| session.timer(cx));
+        self.done()
+    }
+
+    fn probe(&mut self, key: &str) -> Value {
+        let probe = self.with(|session, cx| session.probe(cx, key));
+        self.io.assert_done();
+        probe
+    }
+}
+
+/// What a device's discovery finds: its features from index 1, its name and
+/// its HID++ 2.0 kind.
+struct Model {
+    features: &'static [(u16, u8, u8)],
+    name: &'static str,
+    kind: u8,
+}
+
+/// The DEX, as the tests have it: the feature set, firmware, name, and
+/// reconnections.
+const DEX_MODEL: Model = Model {
+    features: &[
+        (0x0001, 0, 0),
+        (0x0003, 0, 4),
+        (0x0005, 0, 0),
+        (0x1D4B, 0, 0),
+    ],
+    name: "PRO X 2 DEX",
+    kind: 3,
+};
+const DEX_WPID: u16 = 0x40B8;
+/// The DEX's 0x1D4B index in [`DEX_MODEL`].
+const DEX_RECONNECTION: u8 = 4;
+
+/// The firmware entry every test device reports.
+const FIRMWARE: &[u8] = &[0x00, b'M', b'P', b'M', 0x29, 0x01, 0x00, 0x32, 0x00];
+
+/// The requests a discovery of `model` at `index` sends, with their answers.
+fn discovery(rig: &mut Rig, index: u8, model: &Model) {
+    let at = |id: u16| {
+        model
+            .features
+            .iter()
+            .position(|f| f.0 == id)
+            .map(|i| i as u8 + 1)
+    };
+    let set = at(0x0001).expect("the feature set");
+    rig.expect(call(index, 0x00, 0, &[0x00, 0x01], &[set, 0, 0]));
+    rig.expect(call(index, set, 0, &[], &[model.features.len() as u8]));
+    for (i, &(id, flags, version)) in model.features.iter().enumerate() {
+        let i = i as u8 + 1;
+        if i != set {
+            let [hi, lo] = id.to_be_bytes();
+            rig.expect(call(index, set, 1, &[i], &[hi, lo, flags, version]));
+        }
+    }
+    if let Some(name) = at(0x0005) {
+        let text = model.name.as_bytes();
+        rig.expect(call(index, name, 0, &[], &[text.len() as u8]));
+        for offset in (0..text.len()).step_by(16) {
+            let end = (offset + 16).min(text.len());
+            rig.expect(call(index, name, 1, &[offset as u8], &text[offset..end]));
+        }
+        rig.expect(call(index, name, 2, &[], &[model.kind]));
+    }
+    if let Some(firmware) = at(0x0003) {
+        rig.expect(call(index, firmware, 0, &[], &[1]));
+        rig.expect(call(index, firmware, 1, &[0], FIRMWARE));
+    }
+}
+
+/// A Lightspeed receiver's start, with devices paired from slot 1 on: each
+/// a wpid, and a codename if it has no descriptor.
+fn lightspeed_start(rig: &mut Rig, paired: &[(u16, Option<&str>)]) {
+    rig.expect(reg(0x83, 0xB5, &[0x03], &[0x03, 0, 0, 0, 0, 0, 2]));
+    rig.expect(reg(0x80, 0x03, &[0xFF], &[]));
+    rig.expect(reg(0x80, 0x00, &[0x00, 0x09, 0x00], &[]));
+    rig.expect(reg(0x81, 0x00, &[], &[0x00, 0x09, 0x00]));
+    rig.expect(reg(0x81, 0x02, &[], &[0x00, paired.len() as u8, 0x00]));
+    for (slot, &(wpid, codename)) in (1u8..).zip(paired) {
+        let [hi, lo] = wpid.to_be_bytes();
+        rig.expect(reg(
+            0x83,
+            0xB5,
+            &[0x1F + slot],
+            &[0x1F + slot, 0, 8, hi, lo, 0, 0, 2],
+        ));
+        rig.expect(reg(0x83, 0xB5, &[0x2F + slot], &[0x2F + slot]));
+        match codename {
+            Some(name) => {
+                let mut answer = vec![0x3F + slot, name.len() as u8];
+                answer.extend_from_slice(name.as_bytes());
+                rig.expect(reg(0x83, 0xB5, &[0x3F + slot], &answer));
+            }
+            None if famulus_devicedb::logitech::tables().by_wpid(wpid).is_none() => {
+                rig.expect(reg_error(0x83, 0xB5, &[0x3F + slot], 0x02));
+            }
+            None => {}
+        }
+    }
+    rig.expect(reg(0x80, 0x02, &[0x02], &[]));
+    receiver_firmware(rig);
+}
+
+/// The receiver's firmware: 12.09.B001F, and no other layer.
+fn receiver_firmware(rig: &mut Rig) {
+    rig.expect(reg(0x81, 0xF1, &[0x01], &[0x01, 0x12, 0x09]));
+    rig.expect(reg(0x81, 0xF1, &[0x02], &[0x02, 0x00, 0x1F]));
+    rig.expect(reg_error(0x81, 0xF1, &[0x04], 0x02));
+    rig.expect(reg_error(0x81, 0xF1, &[0x03], 0x02));
+}
+
+/// A HID++ 1.0 connection notification for `slot`: link up or down.
+fn link(slot: u8, wpid: u16, up: bool) -> Vec<u8> {
+    let [hi, lo] = wpid.to_be_bytes();
+    let flags = if up { 0x02 } else { 0x42 };
+    short(slot, &[0x41, 0x0C, flags, lo, hi])
+}
+
+fn appeared(events: &[SessionEvent]) -> Vec<&DeviceDesc> {
+    events
+        .iter()
+        .filter_map(|e| match e {
+            SessionEvent::Appeared(desc) => Some(desc),
+            _ => None,
+        })
+        .collect()
+}
+
+fn detail<'a>(desc: &'a DeviceDesc, label: &str) -> Option<&'a str> {
+    desc.details
+        .iter()
+        .find(|(l, _)| l == label)
+        .map(|(_, v)| v.as_str())
+}
+
+fn online(key: &str) -> SessionEvent {
+    SessionEvent::Online {
+        key: key.into(),
+        values: Map::new(),
+    }
+}
+
+/// A started Lightspeed rig with the DEX paired in slot 1, offline.
+fn dex_paired() -> Rig {
+    let mut rig = Rig::new(LIGHTSPEED);
+    lightspeed_start(&mut rig, &[(DEX_WPID, None)]);
+    rig.start();
+    rig
+}
+
+/// The DEX's link coming up for the first time: ping, then discovery.
+fn dex_comes_online(rig: &mut Rig, mark: u8) -> Vec<SessionEvent> {
+    rig.input(&link(1, DEX_WPID, true));
+    rig.expect(ping(1, mark, 4, 2));
+    discovery(rig, 1, &DEX_MODEL);
+    rig.done()
+}
+
+// The session: receivers
+
+#[test]
+fn a_receiver_start_reports_paired_devices_as_appeared_not_online() {
+    let mut rig = Rig::new(LIGHTSPEED);
+    lightspeed_start(&mut rig, &[(DEX_WPID, None)]);
+    let events = rig.start();
+    assert_eq!(events.len(), 1, "{events:?}");
+    let desc = appeared(&events)[0];
+    assert_eq!(desc.key, DEX);
+    assert_eq!(desc.name, "PRO X 2 DEX");
+    assert_eq!(desc.kind, DeviceKind::Mouse);
+    assert_eq!(desc.support, SupportLevel::Verified);
+    assert_eq!(desc.connection, Some(Connection::Wireless));
+    assert_eq!(desc.via, None, "the receiver isn't a device");
+    assert!(desc.settings.is_empty(), "settings come from discovery");
+    assert_eq!(
+        detail(desc, "Receiver"),
+        Some("Lightspeed Receiver (046d:c54d)")
+    );
+    assert_eq!(detail(desc, "Receiver firmware"), Some("12.09.B001F"));
+}
+
+#[test]
+fn a_link_coming_up_discovers_the_device_and_reports_it_online() {
+    let mut rig = dex_paired();
+    let events = dex_comes_online(&mut rig, 1);
+    assert_eq!(events.len(), 2, "{events:?}");
+    let SessionEvent::Described(desc) = &events[0] else {
+        panic!("described first: {events:?}")
+    };
+    assert_eq!(desc.key, DEX);
+    assert_eq!(detail(desc, "Protocol"), Some("HID++ 4.2"));
+    assert_eq!(detail(desc, "Firmware"), Some("MPM 29.01.B0032"));
+    assert_eq!(events[1], online(DEX));
+}
+
+#[test]
+fn a_device_is_online_only_after_a_real_request() {
+    let mut rig = dex_paired();
+    rig.input(&link(1, DEX_WPID, true));
+    // The ping answers, but the device doesn't.
+    rig.expect(ping(1, 1, 4, 2));
+    rig.silent(call(1, 0x00, 0, &[0x00, 0x01], &[]));
+    assert_eq!(rig.done(), []);
+}
+
+#[test]
+fn an_incomplete_discovery_is_redone_from_the_root() {
+    let mut rig = dex_paired();
+    rig.input(&link(1, DEX_WPID, true));
+    rig.expect(ping(1, 1, 4, 2));
+    rig.expect(call(1, 0x00, 0, &[0x00, 0x01], &[1, 0, 0]));
+    rig.expect(call(1, 1, 0, &[], &[4]));
+    for (i, id) in [(2u8, 0x0003u16), (3, 0x0005), (4, 0x1D4B)] {
+        let [hi, lo] = id.to_be_bytes();
+        rig.expect(call(1, 1, 1, &[i], &[hi, lo, 0, 0]));
+    }
+    // The name's length never comes.
+    rig.silent(call(1, 3, 0, &[], &[]));
+    assert_eq!(rig.done(), []);
+
+    // Next time, from the root again; the protocol is known by now.
+    rig.input(&link(1, DEX_WPID, true));
+    discovery(&mut rig, 1, &DEX_MODEL);
+    let events = rig.done();
+    assert!(
+        matches!(events[0], SessionEvent::Described(_)),
+        "{events:?}"
+    );
+    assert_eq!(events[1], online(DEX));
+}
+
+#[test]
+fn a_link_going_down_reports_offline_and_unpairing_gone() {
+    let mut rig = dex_paired();
+    dex_comes_online(&mut rig, 1);
+    rig.input(&link(1, DEX_WPID, false));
+    rig.expect(reg(0x80, 0x03, &[0xFF], &[]));
+    assert_eq!(rig.done(), [SessionEvent::Offline { key: DEX.into() }]);
+    rig.input(&short(1, &[0x40, 0x02]));
+    assert_eq!(rig.done(), [SessionEvent::Gone { key: DEX.into() }]);
+}
+
+#[test]
+fn a_reconnection_from_0x1d4b_runs_the_online_sequence() {
+    let mut rig = dex_paired();
+    dex_comes_online(&mut rig, 1);
+    // Reconfiguration asked for, powered on: function 0 of 0x1D4B.
+    rig.input(&long(1, &[DEX_RECONNECTION, 0x00, 0x01, 0x01, 0x01]));
+    // Discovered already: one real request is enough.
+    rig.expect(call(1, 0x00, 0, &[0x00, 0x01], &[1, 0, 0]));
+    assert_eq!(rig.done(), [online(DEX)]);
+}
+
+#[test]
+fn check_tries_the_online_sequence_for_an_offline_device() {
+    let mut rig = dex_paired();
+    rig.expect(ping(1, 1, 4, 2));
+    discovery(&mut rig, 1, &DEX_MODEL);
+    let events = rig.check(DEX);
+    assert!(
+        matches!(events[0], SessionEvent::Described(_)),
+        "{events:?}"
+    );
+    assert_eq!(events[1], online(DEX));
+    // Online: nothing to check.
+    assert_eq!(rig.check(DEX), []);
+}
+
+#[test]
+fn a_device_in_neither_table_appears_when_it_first_answers() {
+    let mut rig = Rig::new(LIGHTSPEED);
+    lightspeed_start(&mut rig, &[(0x40FF, None)]);
+    assert_eq!(rig.start(), []);
+
+    rig.input(&link(1, 0x40FF, true));
+    rig.expect(ping(1, 1, 4, 5));
+    let model = Model {
+        features: &[(0x0001, 0, 0), (0x0005, 0, 0)],
+        name: "G Mystery Mouse",
+        kind: 3,
+    };
+    discovery(&mut rig, 1, &model);
+    let events = rig.done();
+    assert_eq!(events.len(), 2, "{events:?}");
+    let desc = appeared(&events)[0];
+    assert_eq!(desc.key, "g-mystery-mouse");
+    assert_eq!(desc.name, "G Mystery Mouse");
+    assert_eq!(desc.kind, DeviceKind::Mouse);
+    assert_eq!(desc.support, SupportLevel::Reported);
+    assert_eq!(events[1], online("g-mystery-mouse"));
+}
+
+#[test]
+fn a_second_identical_device_gets_hash_2() {
+    let mut rig = Rig::new(LIGHTSPEED);
+    lightspeed_start(&mut rig, &[(DEX_WPID, None), (DEX_WPID, None)]);
+    let events = rig.start();
+    let keys: Vec<&str> = appeared(&events).iter().map(|d| d.key.as_str()).collect();
+    assert_eq!(keys, [DEX, "pro-x-2-dex#2"]);
+}
+
+#[test]
+fn a_27mhz_device_appears_from_its_connection_notification() {
+    let mut rig = Rig::new(EX100);
+    rig.expect(reg(0x80, 0x03, &[0xFF], &[]));
+    rig.expect(reg(0x80, 0x00, &[0x00, 0x09, 0x00], &[]));
+    rig.expect(reg(0x81, 0x00, &[], &[0x00, 0x09, 0x00]));
+    rig.expect(reg(0x81, 0x02, &[], &[0x00, 0x01, 0x00]));
+    rig.expect(reg(0x80, 0x02, &[0x02], &[]));
+    rig.expect(reg_error(0x81, 0xF1, &[0x01], 0x02));
+    assert_eq!(rig.start(), []);
+
+    // The EX100 keyboard, in slot 3: its descriptor says HID++ 1.0, so it
+    // isn't pinged, and coming online turns on its notifications.
+    rig.input(&short(3, &[0x41, 0x02, 0x00, 0x00, 0x65]));
+    rig.expect(reg_at(3, 0x80, 0x00, &[0x10, 0x02, 0x04], &[]));
+    rig.expect(reg_at(3, 0x81, 0x00, &[], &[0x10, 0x02, 0x04]));
+    let events = rig.done();
+    assert_eq!(events.len(), 3, "{events:?}");
+    let desc = appeared(&events)[0];
+    assert_eq!(desc.key, "wireless-keyboard-ex100");
+    assert_eq!(desc.kind, DeviceKind::Keyboard);
+    assert!(matches!(events[1], SessionEvent::Described(_)));
+    assert_eq!(events[2], online("wireless-keyboard-ex100"));
+}
+
+// The session: a device on its own USB interface
+
+const HEADSET_MODEL: Model = Model {
+    features: &[(0x0001, 0, 0), (0x0005, 0, 0)],
+    name: "PRO X Wireless Gaming Headset",
+    kind: 0x08,
+};
+
+/// A headset session, started and online.
+fn headset_online() -> Rig {
+    let mut rig = Rig::new(HEADSET);
+    // Its descriptor gives the protocol: no ping.
+    discovery(&mut rig, hidpp::DIRECT, &HEADSET_MODEL);
+    let events = rig.start();
+    assert_eq!(events.len(), 3, "{events:?}");
+    let desc = appeared(&events)[0];
+    assert_eq!(desc.key, HEADSET_KEY);
+    assert_eq!(desc.kind, DeviceKind::Headset);
+    assert_eq!(desc.connection, Some(Connection::Wireless));
+    assert_eq!(desc.support, SupportLevel::Verified);
+    assert_eq!(detail(desc, "USB ID"), Some("046d:0aba"));
+    assert!(matches!(events[1], SessionEvent::Described(_)));
+    assert_eq!(events[2], online(HEADSET_KEY));
+    rig
+}
+
+#[test]
+fn a_headset_on_its_own_interface_is_checked_every_60_s() {
+    let mut rig = headset_online();
+    let started = rig.clock.now();
+    assert_eq!(rig.session.next_timer(), Some(started + POLL));
+
+    rig.clock.advance(POLL);
+    rig.expect(call(hidpp::DIRECT, 0x00, 0, &[0x00, 0x01], &[1, 0, 0]));
+    assert_eq!(rig.timer(), []);
+    assert_eq!(rig.session.next_timer(), Some(started + POLL * 2));
+
+    // Switched off.
+    rig.clock.advance(POLL);
+    rig.silent(call(hidpp::DIRECT, 0x00, 0, &[0x00, 0x01], &[]));
+    assert_eq!(
+        rig.timer(),
+        [SessionEvent::Offline {
+            key: HEADSET_KEY.into()
+        }]
+    );
+
+    // On again.
+    rig.clock.advance(POLL);
+    rig.expect(call(hidpp::DIRECT, 0x00, 0, &[0x00, 0x01], &[1, 0, 0]));
+    assert_eq!(rig.timer(), [online(HEADSET_KEY)]);
+}
+
+#[test]
+fn a_receiver_session_needs_no_timer() {
+    let rig = dex_paired();
+    assert_eq!(rig.session.next_timer(), None);
+}
+
+// The session: probe
+
+#[test]
+fn a_probe_names_the_connection_and_features_but_no_serial_numbers() {
+    let mut rig = dex_paired();
+    dex_comes_online(&mut rig, 1);
+    let probe = rig.probe(DEX);
+    assert_eq!(probe["key"], DEX);
+    assert_eq!(probe["support"], "verified");
+    assert_eq!(probe["descriptor"], "PRO X 2 DEX");
+    assert_eq!(probe["protocol"], "4.2");
+    assert_eq!(probe["online"], true);
+    assert_eq!(probe["connection"]["receiver"], "Lightspeed Receiver");
+    assert_eq!(probe["connection"]["family"], "lightspeed");
+    assert_eq!(probe["connection"]["usb"], "046d:c54d");
+    assert_eq!(probe["connection"]["slot"], 1);
+    assert_eq!(probe["connection"]["wpid"], "40b8");
+    assert_eq!(probe["features"][1], serde_json::json!(["0001", 1, 0, 0]));
+    assert_eq!(
+        probe["firmware"],
+        serde_json::json!([["firmware", "MPM", "29.01.B0032", null]])
+    );
+    let text = probe.to_string().to_lowercase();
+    assert!(!text.contains("serial") && !text.contains("unit"), "{text}");
 }

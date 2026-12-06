@@ -33,7 +33,7 @@ import struct  # noqa: E402
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from logitech_receiver import base, base_usb, descriptors, exceptions, hidpp10_constants, hidpp20  # noqa: E402
+from logitech_receiver import base, base_usb, descriptors, exceptions, hidpp10, hidpp10_constants, hidpp20  # noqa: E402
 from logitech_receiver import device as solaar_device  # noqa: E402
 from logitech_receiver import notifications as solaar_notifications  # noqa: E402
 from logitech_receiver import receiver as solaar_receiver  # noqa: E402
@@ -493,6 +493,46 @@ def receivers():
     return vectors
 
 
+RECEIVER_FIRMWARE_CASES = [
+    (
+        "firmware, build, bootloader and another layer",
+        {
+            (0x81, 0xF1, 0x01): bytes([0x01, 0x12, 0x09]),
+            (0x81, 0xF1, 0x02): bytes([0x02, 0x00, 0x1F]),
+            (0x81, 0xF1, 0x04): bytes([0x04, 0x02, 0x03]),
+            (0x81, 0xF1, 0x03): bytes([0x03, 0x01, 0x07]),
+        },
+    ),
+    (
+        "no build, no bootloader",
+        {
+            (0x81, 0xF1, 0x01): bytes([0x01, 0x39, 0x04]),
+            (0x81, 0xF1, 0x02): INVALID_ADDRESS,
+            (0x81, 0xF1, 0x04): INVALID_ADDRESS,
+            (0x81, 0xF1, 0x03): bytes([0x03, 0x00, 0x00]),
+        },
+    ),
+    ("no firmware register", {(0x81, 0xF1, 0x01): INVALID_ADDRESS}),
+]
+
+
+def receiver_firmware():
+    """HID++ 1.0 firmware, from register 0xF1: what Solaar shows for a receiver."""
+    vectors = []
+    for case, registers in RECEIVER_FIRMWARE_CASES:
+        fake, _low, receiver = solaar_receiver_for(0xC54D, {**receiver_info(1), **registers})
+        fake.log.clear()
+        firmware = hidpp10.Hidpp10().get_firmware(receiver)
+        vectors.append(
+            {
+                "case": case,
+                "exchanges": fake.log,
+                "firmware": [firmware_json(f) for f in firmware] if firmware else [],
+            }
+        )
+    return vectors
+
+
 # Connection notifications
 
 LIGHTSPEED_DEX = (0xC54D, 1, "40B8", MOUSE)
@@ -583,6 +623,7 @@ def main():
         "generated_by": "tools/golden/solaar.py",
         "discovery": discovery(),
         "receivers": receivers(),
+        "receiver_firmware": receiver_firmware(),
         "connections": connections(),
     }
     OUT.write_text(json.dumps(golden, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -275,3 +275,25 @@ fn connection_notifications_read_as_solaar_reads_them() {
         script.assert_done();
     }
 }
+
+#[test]
+fn receiver_firmware_reads_as_solaar_reads_it() {
+    for vector in group("receiver_firmware") {
+        let mut script = Script::new(&vector);
+        let case = script.case.clone();
+        let firmware: Vec<Value> = discovery::register_firmware(&mut script)
+            .unwrap_or_else(|e| panic!("{case}: {e:?}"))
+            .iter()
+            .map(|f| {
+                serde_json::json!([
+                    firmware_kind(f.kind),
+                    f.name,
+                    f.version,
+                    f.extras.as_deref().map(famulus_hid::to_hex)
+                ])
+            })
+            .collect();
+        assert_eq!(Value::from(firmware), vector["firmware"], "{case}");
+        script.assert_done();
+    }
+}

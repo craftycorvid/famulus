@@ -985,6 +985,112 @@
    "paired": []
   }
  ],
+ "receiver_firmware": [
+  {
+   "case": "firmware, build, bootloader and another layer",
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "f1",
+     "params": "01",
+     "reply": "011209"
+    },
+    {
+     "sub_id": "81",
+     "address": "f1",
+     "params": "02",
+     "reply": "02001f"
+    },
+    {
+     "sub_id": "81",
+     "address": "f1",
+     "params": "04",
+     "reply": "040203"
+    },
+    {
+     "sub_id": "81",
+     "address": "f1",
+     "params": "03",
+     "reply": "030107"
+    }
+   ],
+   "firmware": [
+    [
+     "firmware",
+     "",
+     "12.09.B001F",
+     null
+    ],
+    [
+     "bootloader",
+     "",
+     "02.03",
+     null
+    ],
+    [
+     "other",
+     "",
+     "01.07",
+     null
+    ]
+   ]
+  },
+  {
+   "case": "no build, no bootloader",
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "f1",
+     "params": "01",
+     "reply": "013904"
+    },
+    {
+     "sub_id": "81",
+     "address": "f1",
+     "params": "02",
+     "error": 2
+    },
+    {
+     "sub_id": "81",
+     "address": "f1",
+     "params": "04",
+     "error": 2
+    },
+    {
+     "sub_id": "81",
+     "address": "f1",
+     "params": "03",
+     "reply": "030000"
+    }
+   ],
+   "firmware": [
+    [
+     "firmware",
+     "",
+     "39.04",
+     null
+    ],
+    [
+     "other",
+     "",
+     "00.00",
+     null
+    ]
+   ]
+  },
+  {
+   "case": "no firmware register",
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "f1",
+     "params": "01",
+     "error": 2
+    }
+   ],
+   "firmware": []
+  }
+ ],
  "connections": [
   {
    "case": "link up",

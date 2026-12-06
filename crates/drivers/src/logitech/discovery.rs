@@ -162,6 +162,12 @@ pub fn firmware(ch: &mut dyn Channel) -> Result<Vec<Firmware>, Error> {
     Ok(layers)
 }
 
+/// HID++ 1.0 firmware, from register 0xF1: what a receiver reports.
+pub fn register_firmware(ch: &mut dyn Channel) -> Result<Vec<Firmware>, Error> {
+    let _ = ch;
+    todo!("m1-logitech: receiver firmware")
+}
+
 /// A device's key: its model name, without a leading "Logitech ", in
 /// lowercase, with every run of other characters than a–z and 0–9 one `-`.
 pub fn slug(name: &str) -> String {
