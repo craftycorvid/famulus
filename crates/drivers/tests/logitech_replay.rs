@@ -85,7 +85,12 @@ impl Replay {
         let text = std::fs::read_to_string(&path).expect("the recording");
         let header: Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
         let interface: HidInterface = serde_json::from_value(header["interface"].clone()).unwrap();
-        assert!(LOGITECH.claims(&interface), "{interface:?}");
+        // On Windows the driver claims nothing yet; its sessions still play.
+        assert_eq!(
+            LOGITECH.claims(&interface),
+            cfg!(not(windows)),
+            "{interface:?}"
+        );
         let clock = FakeClock(Arc::new(Mutex::new(Instant::now())));
         Self {
             session: LOGITECH.start_with(&interface, Box::new(clock.clone())),
