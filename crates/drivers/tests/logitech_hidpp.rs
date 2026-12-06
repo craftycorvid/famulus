@@ -120,7 +120,7 @@ fn a_very_long_reply_answers_too() {
     reply.resize(hidpp::VERY_LONG_LEN, 0);
     let mut fake = FakeTransport::new().expect(&request.frame(), &[&reply]);
     let data = run(&mut fake, &request).0.unwrap();
-    assert_eq!(data.len(), 62);
+    assert_eq!(data.len(), 60, "64 bytes less the report ID, index and header");
     assert_eq!(data[0], 0x42);
 }
 

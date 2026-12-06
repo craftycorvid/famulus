@@ -205,7 +205,13 @@ impl<'a> Cx<'a> {
         deadline: Instant,
         matches: &dyn Fn(&[u8]) -> bool,
     ) -> Result<Vec<u8>, TransportError> {
-        let _ = (request, deadline, matches);
-        todo!("m1-logitech: exchange until")
+        self.io.write(request)?;
+        loop {
+            let report = self.io.read(deadline)?;
+            if matches(&report) {
+                return Ok(report);
+            }
+            self.unmatched.push_back(report);
+        }
     }
 }
