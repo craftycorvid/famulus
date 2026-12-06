@@ -80,6 +80,8 @@ pub(super) enum Quirk {
     Torque,
     /// `K375sFnSwap`: every request names the current host.
     CurrentHost,
+    /// `FeatureRW`'s suffix: bytes sent after the value (`Backlight3`).
+    Suffix(&'static [u8]),
 }
 
 const SMART_SHIFT: u16 = 0x2110;
@@ -441,6 +443,21 @@ pub(super) const ROWS: &[Row] = &[
         quirk: Quirk::None,
     },
     Row {
+        class: "Backlight3",
+        name: "backlight-timed",
+        label: "Backlight (Seconds)",
+        description: "Set illumination time for keyboard.",
+        at: feature(0x1983, 1, 2),
+        codec: Codec::Range {
+            min: 0,
+            max: 1000,
+            bytes: 2,
+            skip: 0,
+            prefix: &[],
+        },
+        quirk: Quirk::Suffix(&[0x09]),
+    },
+    Row {
         class: "Sidetone",
         name: "sidetone",
         label: "Sidetone",
@@ -583,10 +600,13 @@ impl State {
                             data[0] = mode.as_u64().unwrap_or(0) as u8;
                         }
                     }
-                    Quirk::None | Quirk::CurrentHost => {}
+                    Quirk::None | Quirk::CurrentHost | Quirk::Suffix(_) => {}
                 }
                 let mut params = self.prefix(ch)?;
                 params.extend_from_slice(&data);
+                if let Quirk::Suffix(suffix) = self.row.quirk {
+                    params.extend_from_slice(suffix);
+                }
                 ch.feature(id, write, &params)?;
             }
         }

@@ -12,6 +12,7 @@ mod audio;
 mod gestures;
 mod input;
 mod keys;
+mod lighting;
 mod performance;
 pub mod solaar;
 mod table;
@@ -68,6 +69,7 @@ const COMPLEX: &[&[Complex]] = &[
     input::CLASSES,
     keys::CLASSES,
     gestures::CLASSES,
+    lighting::CLASSES,
 ];
 
 fn complex(class: &str) -> Option<&'static Complex> {
