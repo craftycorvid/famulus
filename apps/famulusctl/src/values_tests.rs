@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
-use famulus_model::{Choice, Group, Kind};
+use famulus_model::{Choice, EffectSpec, Group, Kind, ParamSpec};
 use serde_json::json;
 
 fn t(text: &str) -> Input {
@@ -135,6 +135,83 @@ fn buttons() -> SettingSpec {
         (json!("button6"), choices),
     ])
     .default_value(json!([["button1", "button1"], ["button6", "dpi"]]))
+}
+
+/// A Logitech lighting zone: off, a steady colour, or breathing.
+fn zone() -> SettingSpec {
+    let ramp = vec![
+        Choice(json!(0), "Default".into()),
+        Choice(json!(1), "Yes".into()),
+        Choice(json!(2), "No".into()),
+    ];
+    let form = vec![
+        Choice(json!(0), "Default".into()),
+        Choice(json!(1), "Sine".into()),
+        Choice(json!(2), "Square".into()),
+    ];
+    SettingSpec::new("led_zone_1", "LEDs Primary", Kind::Effect, Group::Lighting).effects(vec![
+        EffectSpec {
+            value: json!(0),
+            label: "Disabled".into(),
+            params: vec![],
+        },
+        EffectSpec {
+            value: json!(1),
+            label: "Static".into(),
+            params: vec![
+                ParamSpec::color("color", "Color"),
+                ParamSpec::choice("ramp", "Ramp", ramp),
+            ],
+        },
+        EffectSpec {
+            value: json!(10),
+            label: "Breathe".into(),
+            params: vec![
+                ParamSpec::color("color", "Color"),
+                ParamSpec::range("period", "Period", 1000, 20000).default_value(json!(5000)),
+                ParamSpec::choice("form", "Waveform", form),
+                ParamSpec::range("intensity", "Intensity", 0, 100).default_value(json!(100)),
+            ],
+        },
+    ])
+}
+
+/// Logitech's gestures: each one on or off.
+fn gestures() -> SettingSpec {
+    let on_off = vec![
+        Choice(json!(true), "On".into()),
+        Choice(json!(false), "Off".into()),
+    ];
+    SettingSpec::new(
+        "gesture2-gestures",
+        "Gestures",
+        Kind::ChoiceMap,
+        Group::Input,
+    )
+    .keys(vec![
+        (json!(1), "Single tap".into()),
+        (json!(4), "Scroll with two fingers".into()),
+    ])
+    .choices(on_off)
+}
+
+/// Logitech's key remapping: every key shares one list of actions.
+fn remap() -> SettingSpec {
+    SettingSpec::new(
+        "persistent-remappable-keys",
+        "Persistent key/button mapping",
+        Kind::ChoiceMap,
+        Group::Input,
+    )
+    .keys(vec![
+        (json!(83), "Back Button".into()),
+        (json!(86), "Forward Button".into()),
+    ])
+    .choices(vec![
+        Choice(json!(56), "Left Click".into()),
+        Choice(json!(58), "Mouse Back Button".into()),
+        Choice(json!(59), "Mouse Forward Button".into()),
+    ])
 }
 
 fn ok(spec: &SettingSpec, text: &str) -> Value {
@@ -410,6 +487,22 @@ fn values_print_in_the_form_they_are_parsed_from() {
             json!([["button1", "pageup"], ["button6", "dpi"]]),
             "button1=pageup,button6=dpi",
         ),
+        (zone(), json!({"effect": 0}), "Disabled"),
+        (
+            zone(),
+            json!({"effect": 1, "color": "#ff0000", "ramp": 2}),
+            "Static color=#ff0000,ramp=No",
+        ),
+        (
+            zone(),
+            json!({"effect": 10, "color": "#00ff00", "period": 3000, "form": 1, "intensity": 80}),
+            "Breathe color=#00ff00,period=3000,form=Sine,intensity=80",
+        ),
+        (
+            remap(),
+            json!([[83, 59], [86, 56]]),
+            "83=Mouse Forward Button,86=Left Click",
+        ),
     ];
     for (spec, value, printed) in cases {
         assert_eq!(text(&spec, &value), printed, "{}", spec.id);
@@ -420,6 +513,88 @@ fn values_print_in_the_form_they_are_parsed_from() {
             spec.id
         );
     }
+}
+
+#[test]
+fn effects_take_an_effect_by_value_or_label_and_its_parameters() {
+    assert_eq!(ok(&zone(), "disabled"), json!({"effect": 0}));
+    assert_eq!(ok(&zone(), "0"), json!({"effect": 0}));
+    assert_eq!(
+        ok(&zone(), "Static color=#FF0000,ramp=yes"),
+        json!({"effect": 1, "color": "#ff0000", "ramp": 1})
+    );
+    // Parameters by key or label, choices by value or label.
+    assert_eq!(
+        ok(
+            &zone(),
+            "10 Color=#00ff00, period=3000, Waveform=2, intensity=80"
+        ),
+        json!({"effect": 10, "color": "#00ff00", "period": 3000, "form": 2, "intensity": 80})
+    );
+    let unknown = err(&zone(), &t("sparkle"), None);
+    assert!(unknown.contains("Breathe"), "lists the effects: {unknown}");
+    let wrong = err(&zone(), &t("static color=#ff0000,speed=3"), None);
+    assert!(wrong.contains("speed"), "{wrong}");
+    let bad = err(&zone(), &t("static color=#ff0000,ramp=sometimes"), None);
+    assert!(bad.contains("sometimes"), "{bad}");
+}
+
+#[test]
+fn parameters_left_out_keep_the_current_value_for_the_same_effect() {
+    let current =
+        json!({"effect": 10, "color": "#00ff00", "period": 3000, "form": 1, "intensity": 80});
+    assert_eq!(
+        parse(&zone(), &t("breathe color=#0000ff"), Some(&current)),
+        Ok(json!({"effect": 10, "color": "#0000ff", "period": 3000, "form": 1, "intensity": 80}))
+    );
+}
+
+#[test]
+fn parameters_left_out_take_their_default_when_the_effect_changes_or_are_named() {
+    let current = json!({"effect": 1, "color": "#ff0000", "ramp": 0});
+    assert_eq!(
+        parse(
+            &zone(),
+            &t("breathe color=#0000ff,form=sine"),
+            Some(&current)
+        ),
+        Ok(json!({"effect": 10, "color": "#0000ff", "period": 5000, "form": 1, "intensity": 100}))
+    );
+    // Static's colour and ramp have no default, and Breathe's colour none.
+    let missing = err(&zone(), &t("breathe form=sine"), Some(&current));
+    assert!(missing.contains("color"), "{missing}");
+    let missing = err(&zone(), &t("static"), None);
+    assert!(
+        missing.contains("color") && missing.contains("ramp"),
+        "{missing}"
+    );
+}
+
+#[test]
+fn on_off_maps_take_on_and_off() {
+    assert_eq!(
+        ok(&gestures(), "Single tap=on,4=off"),
+        json!([[1, true], [4, false]])
+    );
+    let current = json!([[1, true], [4, true]]);
+    assert_eq!(
+        parse(&gestures(), &t("4=Off"), Some(&current)),
+        Ok(json!([[1, true], [4, false]]))
+    );
+    assert_eq!(
+        text(&gestures(), &json!([[1, true], [4, false]])),
+        "1=On,4=Off"
+    );
+}
+
+#[test]
+fn a_key_without_choices_of_its_own_takes_the_shared_ones() {
+    assert_eq!(
+        ok(&remap(), "Back Button=Mouse Forward Button,86=58"),
+        json!([[83, 59], [86, 58]])
+    );
+    let bad = err(&remap(), &t("83=Right Click,86=58"), None);
+    assert!(bad.contains("Right Click"), "{bad}");
 }
 
 #[test]
