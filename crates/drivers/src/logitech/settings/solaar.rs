@@ -31,6 +31,10 @@ const DIVERTS: &str = "sends input to Solaar's rule engine: Famulus has none, an
 const SPEED_CHANGE: &str =
     "diverts a button and changes the pointer speed in software, as Solaar's rules would";
 const PER_KEY: &str = "per-key lighting is left out (D3)";
+const WHEEL_MODE: &str = "makes a wheel send its input to Solaar's rule engine instead of \
+    scrolling: Famulus has none, so the wheel would stop";
+const RGB_CONTROL: &str = "Solaar's software RGB control on 0x8071: taking the LEDs turns off \
+    the firmware's idle dimming, which Solaar's own power manager then does";
 
 const fn class(class: &'static str, name: &'static str, status: Status) -> Class {
     Class {
@@ -50,7 +54,7 @@ pub const CLASSES: &[Class] = &[
     class("RegisterDpi", "dpi-old", Ported(&[Choice])),
     class("RegisterFnSwap", "fn-swap", Ported(&[Toggle])),
     class("HiResScroll", "hi-res-scroll", Ported(&[Toggle])),
-    class("LowresMode", "lowres-scroll-mode", Ported(&[Toggle])),
+    class("LowresMode", "lowres-scroll-mode", Excluded(WHEEL_MODE)),
     class(
         "HiresSmoothInvert",
         "hires-smooth-invert",
@@ -61,7 +65,7 @@ pub const CLASSES: &[Class] = &[
         "hires-smooth-resolution",
         Ported(&[Toggle]),
     ),
-    class("HiresMode", "hires-scroll-mode", Ported(&[Toggle])),
+    class("HiresMode", "hires-scroll-mode", Excluded(WHEEL_MODE)),
     class("ScrollRatchet", "scroll-ratchet", Ported(&[Choice])),
     class(
         "ScrollRatchetTorque",
@@ -72,7 +76,7 @@ pub const CLASSES: &[Class] = &[
     class("ScrollRatchetEnhanced", "scroll-ratchet", Ported(&[Choice])),
     class("SmartShiftEnhanced", "smart-shift", Ported(&[Range])),
     class("ThumbInvert", "thumb-scroll-invert", Ported(&[Toggle])),
-    class("ThumbMode", "thumb-scroll-mode", Ported(&[Toggle])),
+    class("ThumbMode", "thumb-scroll-mode", Excluded(WHEEL_MODE)),
     class("OnboardProfiles", "onboard_profiles", Ported(&[Choice])),
     class("ReportRate", "report_rate", Ported(&[Choice])),
     class(
@@ -108,22 +112,26 @@ pub const CLASSES: &[Class] = &[
     class("Backlight3", "backlight-timed", Ported(&[Range])),
     class("LEDControl", "led_control", Ported(&[Toggle])),
     class("LEDZoneSetting", "led_zone_", Ported(&[Effect])),
-    class("RGBControl", "rgb_control", Ported(&[Toggle])),
-    class("RGBEffectSetting", "rgb_zone_", Ported(&[Effect])),
+    class("RGBControl", "rgb_control", Excluded(RGB_CONTROL)),
+    class("RGBEffectSetting", "rgb_zone_", Excluded(RGB_CONTROL)),
     class("PerKeyLighting", "per-key-lighting", Excluded(PER_KEY)),
     class("BrightnessControl", "brightness_control", Ported(&[Range])),
-    class("RGBIdleEffect", "rgb_idle_effect", Ported(&[Toggle])),
-    class("RGBIdleTimeout", "rgb_idle_timeout", Ported(&[Choice])),
-    class("RGBSleepTimeout", "rgb_sleep_timeout", Ported(&[Choice])),
+    class("RGBIdleEffect", "rgb_idle_effect", Excluded(RGB_CONTROL)),
+    class("RGBIdleTimeout", "rgb_idle_timeout", Excluded(RGB_CONTROL)),
+    class(
+        "RGBSleepTimeout",
+        "rgb_sleep_timeout",
+        Excluded(RGB_CONTROL),
+    ),
     class(
         "RgbStartupAnimation",
         "rgb_startup_animation",
-        Ported(&[Toggle]),
+        Excluded(RGB_CONTROL),
     ),
     class(
         "RgbShutdownAnimation",
         "rgb_shutdown_animation",
-        Ported(&[Toggle]),
+        Excluded(RGB_CONTROL),
     ),
     class("FnSwap", "fn-swap", Ported(&[Toggle])),
     class("NewFnSwap", "fn-swap", Ported(&[Toggle])),

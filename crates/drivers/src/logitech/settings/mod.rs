@@ -322,8 +322,6 @@ fn group(name: &str) -> Group {
         "adc_power_management",
         "headset-auto-sleep",
         "headset-eco-mode",
-        "rgb_idle_timeout",
-        "rgb_sleep_timeout",
     ];
     const LIGHTING: &[&str] = &[
         "backlight",
@@ -374,7 +372,7 @@ fn role(name: &str) -> Option<&'static str> {
         "sidetone" => "sidetone",
         "equalizer" => "equalizer",
         "adc_power_management" => "sleep_timer",
-        _ if name.starts_with("led_zone_") || name.starts_with("rgb_zone_") => "lighting",
+        _ if name.starts_with("led_zone_") => "lighting",
         _ => return None,
     })
 }

@@ -225,16 +225,6 @@ pub(super) const ROWS: &[Row] = &[
         quirk: Quirk::None,
     },
     Row {
-        class: "LowresMode",
-        name: "lowres-scroll-mode",
-        label: "Scroll Wheel Diversion",
-        description: "Make scroll wheel send LOWRES_WHEEL HID++ notifications (which \
-            trigger Solaar rules but are otherwise ignored).",
-        at: feature(0x2130, 0, 1),
-        codec: ONE_ZERO,
-        quirk: Quirk::None,
-    },
-    Row {
         class: "HiresSmoothInvert",
         name: "hires-smooth-invert",
         label: "Scroll Wheel Direction",
@@ -250,16 +240,6 @@ pub(super) const ROWS: &[Row] = &[
         description: HIGH_RESOLUTION,
         at: feature(0x2121, 1, 2),
         codec: toggle(&[0x02], &[0x02]),
-        quirk: Quirk::None,
-    },
-    Row {
-        class: "HiresMode",
-        name: "hires-scroll-mode",
-        label: "Scroll Wheel Diversion",
-        description: "Make scroll wheel send HIRES_WHEEL HID++ notifications (which \
-            trigger Solaar rules but are otherwise ignored).",
-        at: feature(0x2121, 1, 2),
-        codec: toggle(&[0x01], &[0x01]),
         quirk: Quirk::None,
     },
     Row {
@@ -330,22 +310,6 @@ pub(super) const ROWS: &[Row] = &[
             on: &[0x00, 0x01],
             off: &[0x00, 0x00],
             mask: &[0x00, 0x01],
-            skip: 0,
-            prefix: &[],
-        },
-        quirk: Quirk::None,
-    },
-    Row {
-        class: "ThumbMode",
-        name: "thumb-scroll-mode",
-        label: "Thumb Wheel Diversion",
-        description: "Make thumb wheel send THUMB_WHEEL HID++ notifications (which trigger \
-            Solaar rules but are otherwise ignored).",
-        at: feature(0x2150, 1, 2),
-        codec: Codec::Toggle {
-            on: &[0x01, 0x00],
-            off: &[0x00, 0x00],
-            mask: &[0x01, 0x00],
             skip: 0,
             prefix: &[],
         },
