@@ -204,6 +204,11 @@ impl Channel for Script {
     fn table_mut(&mut self) -> &mut FeatureTable {
         &mut self.table
     }
+
+    /// The golden tool's devices are all paired behind a receiver.
+    fn wireless(&self) -> bool {
+        true
+    }
 }
 
 fn firmware_kind(kind: FirmwareKind) -> &'static str {

@@ -59,6 +59,10 @@ impl Channel for Failing {
     fn table_mut(&mut self) -> &mut FeatureTable {
         &mut self.table
     }
+
+    fn wireless(&self) -> bool {
+        true
+    }
 }
 
 // Keys and kinds
@@ -1449,10 +1453,11 @@ fn onboard_profiles_lock_dpi_and_report_rate_and_come_first() {
     rig.expect(call(1, DPI, 1, &[0x00], &[0x00, 0x00, 0x03]));
     rig.expect(dex_dpi_list(0));
     rig.expect(dex_dpi_list(1));
-    // Onboard, profile 1; 2000 Hz; 800 by 800, lift-off high.
+    // Onboard, profile 1; 2000 Hz on the wireless link; 800 by 800,
+    // lift-off high.
     rig.expect(call(1, ONBOARD, 2, &[], &[0x01]));
     rig.expect(call(1, ONBOARD, 4, &[], &[0x00, 0x01]));
-    rig.expect(call(1, RATE, 2, &[], &[0x04]));
+    rig.expect(call(1, RATE, 2, &[0x01], &[0x04]));
     rig.expect(call(
         1,
         DPI,
@@ -1726,4 +1731,26 @@ fn haptic_play_is_never_reapplied_and_the_haptic_level_is() {
     assert_eq!(play.persistence, Persistence::Volatile);
     assert!(!play.readable);
     assert_eq!(setting(desc, "haptic-level").persistence, Persistence::Host);
+}
+
+#[test]
+fn a_device_on_its_cable_reads_its_wired_report_rate() {
+    // A mouse from Solaar's wired ranges, with the extended report rate.
+    const WIRED_MODEL: Model = Model {
+        features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x8061, 0, 0)],
+        name: "G Wired Mouse",
+        kind: 3,
+    };
+    const WIRED_RATE: u8 = 3;
+    let mut rig = Rig::new((0xC07F, 2));
+    rig.expect(ping(hidpp::DIRECT, 1, 4, 2));
+    discovery(&mut rig, hidpp::DIRECT, &WIRED_MODEL);
+    rig.expect(call(hidpp::DIRECT, WIRED_RATE, 1, &[], &[0x00, 0x7F]));
+    // The wired connection's rate: 1000 Hz.
+    rig.expect(call(hidpp::DIRECT, WIRED_RATE, 2, &[0x00], &[0x03]));
+    let events = rig.start();
+    let Some(SessionEvent::Online { values, .. }) = events.last() else {
+        panic!("{events:?}");
+    };
+    assert_eq!(values["report_rate_extended"], json!(1000));
 }

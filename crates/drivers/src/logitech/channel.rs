@@ -84,6 +84,9 @@ pub trait Channel {
     fn register(&mut self, sub_id: u8, address: u8, params: &[u8]) -> Result<Vec<u8>, Error>;
     fn table(&self) -> &FeatureTable;
     fn table_mut(&mut self) -> &mut FeatureTable;
+    /// Whether the device's link to the computer is wireless: it's behind a
+    /// receiver, or its USB ID is a wireless dongle.
+    fn wireless(&self) -> bool;
 }
 
 /// The session's channel to one device, or to the receiver: requests framed
@@ -131,6 +134,10 @@ impl Channel for Wire<'_, '_> {
 
     fn table_mut(&mut self) -> &mut FeatureTable {
         self.table
+    }
+
+    fn wireless(&self) -> bool {
+        todo!()
     }
 }
 

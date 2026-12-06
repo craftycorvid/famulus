@@ -1147,6 +1147,12 @@ def simple():
 ADJUSTABLE_DPI, EXTENDED_DPI = 0x2201, 0x2202
 REPORT_RATE, EXTENDED_REPORT_RATE, ONBOARD_PROFILES = 0x8060, 0x8061, 0x8100
 
+#: 0x8061 keeps a report rate per connection type, and its read asks for one:
+#: 0x00 wired, 0x01 wireless. Solaar 1.1.20 reads with no parameter, which
+#: gives the wired rate; Famulus asks for the connection in use (m1-logitech,
+#: found on the DEX). These devices are all paired behind a receiver.
+settings_templates.ExtendedReportRate.rw_options = {"read_fnid": 0x20, "write_fnid": 0x30, "read_prefix": b"\x01"}
+
 
 def dpi_list(*values, ignore=1):
     """A DPI list reply: `ignore` bytes, then each value; a step is
