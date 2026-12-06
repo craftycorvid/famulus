@@ -374,6 +374,7 @@ fn role(name: &str) -> Option<&'static str> {
         "sidetone" => "sidetone",
         "equalizer" => "equalizer",
         "adc_power_management" => "sleep_timer",
+        _ if name.starts_with("led_zone_") || name.starts_with("rgb_zone_") => "lighting",
         _ => return None,
     })
 }
