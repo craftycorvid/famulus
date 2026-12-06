@@ -148,6 +148,9 @@ class FakeDevice:
             reply = bytes([len(self.table) - 1])
         elif feature == FEATURE_SET and function == 1:
             fid, flags, version = self.table[params[0]]
+            # A version 0 feature set reports no versions: the root does.
+            if self.table[self.index(FEATURE_SET)][2] == 0:
+                version = 0
             reply = struct.pack("!HBB", fid, flags, version)
         else:
             reply = self.replies.get((feature, function))
@@ -243,7 +246,7 @@ def firmware_entry(level, name, major, minor, build, extras=b""):
 
 
 DEX_FEATURES = [
-    (FEATURE_SET, 0, 0),
+    (FEATURE_SET, 0, 2),
     (0x0003, 0, 4),
     (0x0005, 0, 0),
     (0x1D4B, 0, 0),
@@ -274,7 +277,7 @@ DISCOVERY_CASES = [
     (
         "a name longer than one reply, and a hidden feature",
         (4, 5),
-        [(FEATURE_SET, 0, 0), (0x0005, 0, 0), (0x00C2, 0x40, 0), (0x0003, 0, 2)],
+        [(FEATURE_SET, 0, 2), (0x0005, 0, 0), (0x00C2, 0x40, 0), (0x0003, 0, 2)],
         {
             **name_replies("PRO X Wireless Gaming Headset"),
             # HID++ 2.0 has no kind for a headset: Solaar reads none.
@@ -285,13 +288,13 @@ DISCOVERY_CASES = [
     (
         "a keyboard with no firmware feature",
         (4, 5),
-        [(FEATURE_SET, 0, 0), (0x0005, 0, 0), (0x1B04, 0, 5)],
+        [(FEATURE_SET, 0, 2), (0x0005, 0, 0), (0x1B04, 0, 5)],
         {**name_replies("G915 TKL"), (0x0005, 2): bytes([0])},
     ),
     (
         "no name feature",
         (2, 0),
-        [(FEATURE_SET, 0, 0), (0x1000, 0, 0)],
+        [(FEATURE_SET, 0, 2), (0x1000, 0, 0)],
         {},
     ),
 ]
@@ -308,6 +311,10 @@ def discovery():
         device = paired(fake)
         table = [[f"{int(feature):04x}", index] for feature, index in device.features.enumerate()]
         flags = {f"{int(f):04x}": [device.features.flags.get(f, 0), device.features.version.get(f, 0)] for f, _i in device.features.enumerate()}
+        # Solaar keeps the feature set's index from the root's reply, and
+        # drops its version, which says whether the feature set reports
+        # versions at all. Famulus keeps it.
+        flags[f"{FEATURE_SET:04x}"][1] = fake.table[fake.index(FEATURE_SET)][2]
         name = hidpp20.Hidpp20().get_name(device) if 0x0005 in [f for f, _x, _y in features] else None
         kind = hidpp20.Hidpp20().get_kind(device) if 0x0005 in [f for f, _x, _y in features] else None
         firmware = hidpp20.Hidpp20().get_firmware(device) if 0x0003 in [f for f, _x, _y in features] else None

@@ -402,7 +402,7 @@ struct Model {
 /// reconnections.
 const DEX_MODEL: Model = Model {
     features: &[
-        (0x0001, 0, 0),
+        (0x0001, 0, 2),
         (0x0003, 0, 4),
         (0x0005, 0, 0),
         (0x1D4B, 0, 0),
@@ -427,13 +427,26 @@ fn discovery(rig: &mut Rig, index: u8, model: &Model) {
             .map(|i| i as u8 + 1)
     };
     let set = at(0x0001).expect("the feature set");
-    rig.expect(call(index, 0x00, 0, &[0x00, 0x01], &[set, 0, 0]));
+    let (_, set_flags, set_version) = model.features[usize::from(set) - 1];
+    rig.expect(call(
+        index,
+        0x00,
+        0,
+        &[0x00, 0x01],
+        &[set, set_flags, set_version],
+    ));
     rig.expect(call(index, set, 0, &[], &[model.features.len() as u8]));
     for (i, &(id, flags, version)) in model.features.iter().enumerate() {
         let i = i as u8 + 1;
         if i != set {
             let [hi, lo] = id.to_be_bytes();
-            rig.expect(call(index, set, 1, &[i], &[hi, lo, flags, version]));
+            if set_version == 0 {
+                // A version 0 feature set reports no versions; the root does.
+                rig.expect(call(index, set, 1, &[i], &[hi, lo, flags, 0]));
+                rig.expect(call(index, 0x00, 0, &[hi, lo], &[i, flags, version]));
+            } else {
+                rig.expect(call(index, set, 1, &[i], &[hi, lo, flags, version]));
+            }
         }
     }
     if let Some(name) = at(0x0005) {
@@ -591,7 +604,8 @@ fn an_incomplete_discovery_is_redone_from_the_root() {
     let mut rig = dex_paired();
     rig.input(&link(1, DEX_WPID, true));
     rig.expect(ping(1, 1, 4, 2));
-    rig.expect(call(1, 0x00, 0, &[0x00, 0x01], &[1, 0, 0]));
+    // A version 2 feature set, as in DEX_MODEL.
+    rig.expect(call(1, 0x00, 0, &[0x00, 0x01], &[1, 0, 2]));
     rig.expect(call(1, 1, 0, &[], &[4]));
     for (i, id) in [(2u8, 0x0003u16), (3, 0x0005), (4, 0x1D4B)] {
         let [hi, lo] = id.to_be_bytes();
@@ -658,7 +672,7 @@ fn a_device_in_neither_table_appears_when_it_first_answers() {
     rig.input(&link(1, 0x40FF, true));
     rig.expect(ping(1, 1, 4, 5));
     let model = Model {
-        features: &[(0x0001, 0, 0), (0x0005, 0, 0)],
+        features: &[(0x0001, 0, 2), (0x0005, 0, 0)],
         name: "G Mystery Mouse",
         kind: 3,
     };
@@ -876,7 +890,7 @@ fn the_headsets_sidetone_equalizer_and_auto_off_have_their_roles() {
 
 /// The DEX, as if it could switch between hosts.
 const HOSTS_MODEL: Model = Model {
-    features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x1814, 0, 0)],
+    features: &[(0x0001, 0, 2), (0x0005, 0, 0), (0x1814, 0, 0)],
     name: "PRO X 2 DEX",
     kind: 3,
 };
@@ -911,7 +925,7 @@ fn change_host_is_sent_without_waiting_and_not_read_back() {
 
 /// The DEX, as if it had a lit logo.
 const ZONES_MODEL: Model = Model {
-    features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x8070, 0, 0)],
+    features: &[(0x0001, 0, 2), (0x0005, 0, 0), (0x8070, 0, 0)],
     name: "PRO X 2 DEX",
     kind: 3,
 };
@@ -965,7 +979,7 @@ fn a_probe_names_the_connection_and_features_but_no_serial_numbers() {
     assert_eq!(probe["connection"]["usb"], "046d:c54d");
     assert_eq!(probe["connection"]["slot"], 1);
     assert_eq!(probe["connection"]["wpid"], "40b8");
-    assert_eq!(probe["features"][1], serde_json::json!(["0001", 1, 0, 0]));
+    assert_eq!(probe["features"][1], serde_json::json!(["0001", 1, 0, 2]));
     assert_eq!(
         probe["firmware"],
         serde_json::json!([["firmware", "MPM", "29.01.B0032", null]])
@@ -995,7 +1009,7 @@ fn battery(
 /// The DEX with battery status (0x1000), at index 5.
 const DEX_BATTERY_MODEL: Model = Model {
     features: &[
-        (0x0001, 0, 0),
+        (0x0001, 0, 2),
         (0x0003, 0, 4),
         (0x0005, 0, 0),
         (0x1D4B, 0, 0),
@@ -1108,7 +1122,7 @@ fn a_probe_has_the_raw_battery_reply() {
 /// model: a ratchet choice and a speed range, and a write-only toggle.
 const SCROLL_MODEL: Model = Model {
     features: &[
-        (0x0001, 0, 0),
+        (0x0001, 0, 2),
         (0x0005, 0, 0),
         (0x2110, 0, 0),
         (0x8030, 0, 0),
@@ -1307,7 +1321,7 @@ fn a_setting_the_device_wont_read_is_left_out_of_online() {
 /// The DEX with enhanced smart shift (0x2111), whose torque setting asks
 /// the device as it's built.
 const TORQUE_MODEL: Model = Model {
-    features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x2111, 0, 0)],
+    features: &[(0x0001, 0, 2), (0x0005, 0, 0), (0x2111, 0, 0)],
     name: "PRO X 2 DEX",
     kind: 3,
 };
@@ -1401,7 +1415,7 @@ fn a_register_write_keeps_the_register_s_other_bits() {
 /// the extended report rate and the extended DPI.
 const DEX_PERFORMANCE_MODEL: Model = Model {
     features: &[
-        (0x0001, 0, 0),
+        (0x0001, 0, 2),
         (0x0005, 0, 0),
         (0x8100, 0, 0),
         (0x8061, 0, 0),
@@ -1534,7 +1548,7 @@ fn comes_online(rig: &mut Rig) {
 /// report the ratchet.
 const WHEEL_MODEL: Model = Model {
     features: &[
-        (0x0001, 0, 0),
+        (0x0001, 0, 2),
         (0x0005, 0, 0),
         (0x2110, 0, 0),
         (0x2121, 0, 0),
@@ -1577,7 +1591,7 @@ fn a_ratchet_change_on_the_device_is_reported() {
 fn a_change_to_a_setting_the_device_lacks_is_not_reported() {
     // A hi-res wheel with no ratchet setting.
     const FREE_WHEEL_MODEL: Model = Model {
-        features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x2121, 0, 0)],
+        features: &[(0x0001, 0, 2), (0x0005, 0, 0), (0x2121, 0, 0)],
         name: "PRO X 2 DEX",
         kind: 3,
     };
@@ -1612,7 +1626,7 @@ fn a_change_from_an_offline_device_brings_it_online() {
 
 /// Onboard profiles (0x8100), at [`ONBOARD`].
 const PROFILES_MODEL: Model = Model {
-    features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x8100, 0, 0)],
+    features: &[(0x0001, 0, 2), (0x0005, 0, 0), (0x8100, 0, 0)],
     name: "PRO X 2 DEX",
     kind: 3,
 };
@@ -1655,7 +1669,7 @@ fn a_profile_switch_on_the_device_is_reported_alone() {
 fn a_backlight_level_change_on_the_device_is_reported() {
     // A keyboard backlight with levels (0x1982 version 3).
     const BACKLIGHT_MODEL: Model = Model {
-        features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x1982, 0, 3)],
+        features: &[(0x0001, 0, 2), (0x0005, 0, 0), (0x1982, 0, 3)],
         name: "PRO X 2 DEX",
         kind: 0,
     };
@@ -1684,7 +1698,7 @@ fn a_probe_names_the_features_that_gave_no_settings() {
     // Onboard profiles and smart shift; no root, name or firmware is named.
     const PROBED_MODEL: Model = Model {
         features: &[
-            (0x0001, 0, 0),
+            (0x0001, 0, 2),
             (0x0005, 0, 0),
             (0x8100, 0, 0),
             (0x2110, 0, 0),
@@ -1715,7 +1729,7 @@ fn a_probe_names_the_features_that_gave_no_settings() {
 fn haptic_play_is_never_reapplied_and_the_haptic_level_is() {
     // Haptics (0x19B0).
     const HAPTIC_MODEL: Model = Model {
-        features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x19B0, 0, 0)],
+        features: &[(0x0001, 0, 2), (0x0005, 0, 0), (0x19B0, 0, 0)],
         name: "PRO X 2 DEX",
         kind: 3,
     };
@@ -1737,7 +1751,7 @@ fn haptic_play_is_never_reapplied_and_the_haptic_level_is() {
 fn a_device_on_its_cable_reads_its_wired_report_rate() {
     // A mouse from Solaar's wired ranges, with the extended report rate.
     const WIRED_MODEL: Model = Model {
-        features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x8061, 0, 0)],
+        features: &[(0x0001, 0, 2), (0x0005, 0, 0), (0x8061, 0, 0)],
         name: "G Wired Mouse",
         kind: 3,
     };
