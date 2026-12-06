@@ -793,6 +793,81 @@ fn a_headset_gone_inactive_is_offline_until_a_measurement() {
     assert_eq!(rig.done(), [online(HEADSET_KEY), headset_battery()]);
 }
 
+/// The headset with its audio settings, and the auto-off its 0x1F20
+/// offers from version 2.
+const HEADSET_AUDIO_MODEL: Model = Model {
+    features: &[
+        (0x0001, 0, 0),
+        (0x0005, 0, 0),
+        (0x1F20, 0, 2),
+        (0x8300, 0, 0),
+        (0x8310, 0, 0),
+    ],
+    name: "PRO X Wireless Gaming Headset",
+    kind: 0x08,
+};
+const SIDETONE: u8 = 4;
+const EQUALIZER: u8 = 5;
+
+#[test]
+fn the_headsets_sidetone_equalizer_and_auto_off_have_their_roles() {
+    let mut rig = Rig::new(HEADSET);
+    discovery(&mut rig, hidpp::DIRECT, &HEADSET_AUDIO_MODEL);
+    // Five bands, 6 dB either way.
+    rig.expect(call(hidpp::DIRECT, EQUALIZER, 0, &[], &[5, 6, 0, 0, 0]));
+    rig.expect(call(
+        hidpp::DIRECT,
+        EQUALIZER,
+        1,
+        &[0],
+        &[
+            0, 0x00, 0x64, 0x01, 0x2C, 0x03, 0xE8, 0x0B, 0xB8, 0x27, 0x10,
+        ],
+    ));
+    rig.expect(headset_measured());
+    // Sidetone 60, the equalizer flat but its first band, off after 30 minutes.
+    rig.expect(call(hidpp::DIRECT, HEADSET_ADC, 1, &[], &[30]));
+    rig.expect(call(hidpp::DIRECT, SIDETONE, 0, &[], &[60]));
+    rig.expect(call(
+        hidpp::DIRECT,
+        EQUALIZER,
+        2,
+        &[0],
+        &[0, 0xFE, 0, 0, 0, 0],
+    ));
+    let events = rig.start();
+    let desc = described(&events);
+    let ids: Vec<&str> = desc.settings.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["adc_power_management", "sidetone", "equalizer"]);
+    for (id, role, group) in [
+        ("adc_power_management", "sleep_timer", Group::Power),
+        ("sidetone", "sidetone", Group::Audio),
+        ("equalizer", "equalizer", Group::Audio),
+    ] {
+        let spec = setting(desc, id);
+        assert_eq!(spec.role.as_deref(), Some(role), "{id}");
+        assert_eq!(spec.group, group, "{id}");
+    }
+    let eq = setting(desc, "equalizer");
+    assert_eq!(eq.kind, Kind::MultiRange);
+    assert_eq!((eq.minimum, eq.maximum), (-6, 6));
+    assert_eq!(eq.keys.len(), 5);
+    assert_eq!(
+        events[2],
+        SessionEvent::Online {
+            key: HEADSET_KEY.into(),
+            values: values(&[
+                ("adc_power_management", json!(30)),
+                ("sidetone", json!(60)),
+                (
+                    "equalizer",
+                    json!([[0, -2], [1, 0], [2, 0], [3, 0], [4, 0]])
+                ),
+            ]),
+        }
+    );
+}
+
 #[test]
 fn a_receiver_session_needs_no_timer() {
     let rig = dex_paired();

@@ -575,6 +575,7 @@ KINDS = {
     settings_validator.Kind.CHOICE: "choice",
     settings_validator.Kind.RANGE: "range",
     settings_validator.Kind.MAP_CHOICE: "choice_map",
+    settings_validator.Kind.PACKED_RANGE: "multi_range",
 }
 
 #: Report rates are in Hz in Famulus, by Solaar's choices: intervals in ms,
@@ -610,6 +611,10 @@ def spec_json(setting):
         keys = setting._validator.choices
         spec["keys"] = [[int(k), str(k)] for k in keys]
         spec["key_choices"] = [[int(k), [choice_json(setting, c) for c in keys[k]]] for k in keys]
+    if setting.kind == settings_validator.Kind.PACKED_RANGE:
+        validator = setting._validator
+        spec["keys"] = [[int(k), str(k)] for k in validator.keys]
+        spec["minimum"], spec["maximum"] = validator.min_value, validator.max_value
     return spec
 
 
@@ -636,6 +641,15 @@ def writes_for(setting, current):
         return [True, False]
     if setting.kind == settings_validator.Kind.CHOICE:
         return [int(c) for c in setting.choices]
+    if setting.kind == settings_validator.Kind.PACKED_RANGE:
+        # Every band at its bounds, and one band moved.
+        validator = setting._validator
+        bands = range(validator.count)
+        return [
+            {n: validator.min_value for n in bands},
+            {n: validator.max_value for n in bands},
+            {**current, 0: validator.max_value},
+        ]
     if setting.kind == settings_validator.Kind.MAP_CHOICE:
         # Each key in turn takes its first other choice; the rest stay.
         values = []
@@ -1012,6 +1026,67 @@ def performance():
     return [feature_case(*case) for case in PERFORMANCE]
 
 
+SIDETONE, EQUALIZER, ADC_MEASUREMENT = 0x8300, 0x8310, 0x1F20
+
+
+def bands(first, *frequencies):
+    """An equalizer's band frequencies from band `first`, 16 bits each."""
+    return bytes([first]) + b"".join(struct.pack("!H", f) for f in frequencies)
+
+
+def gains(*values):
+    return struct.pack(f"!{len(values)}b", *values)
+
+
+#: (case, features, replies): sidetone, equalizer and power management.
+AUDIO = [
+    ("sidetone", [(SIDETONE, 0, 0)], {(SIDETONE, 0): b"\x3c", (SIDETONE, 1): echo}),
+    ("sidetone: past 100", [(SIDETONE, 0, 0)], {(SIDETONE, 0): b"\x80"}),
+    (
+        "equalizer: ten bands of 12 dB either way",
+        [(EQUALIZER, 0, 0)],
+        {
+            (EQUALIZER, 0): bytes([10, 12, 0, 0, 0]),
+            (EQUALIZER, 1): lambda params: {
+                0: bands(0, 32, 64, 125, 250, 500, 1000, 2000),
+                7: bands(7, 4000, 8000, 16000),
+            }[params[0]],
+            (EQUALIZER, 2): gains(0, 2, 4, -2, -12, 12, 0, 1, -1, 0),
+            (EQUALIZER, 3): echo,
+        },
+    ),
+    (
+        "equalizer: a maximum of its own",
+        [(EQUALIZER, 0, 0)],
+        {
+            (EQUALIZER, 0): bytes([5, 6, 0, 0, 3]),
+            (EQUALIZER, 1): lambda params: bands(0, 100, 300, 1000, 3000, 10000),
+            (EQUALIZER, 2): gains(0, 0, 0, 0, 0),
+            (EQUALIZER, 3): echo,
+        },
+    ),
+    (
+        "equalizer: a band out of range",
+        [(EQUALIZER, 0, 0)],
+        {
+            (EQUALIZER, 0): bytes([2, 6, 0, 0, 0]),
+            (EQUALIZER, 1): lambda params: bands(0, 100, 1000),
+            (EQUALIZER, 2): gains(0, 9),
+        },
+    ),
+    (
+        "power management",
+        [(ADC_MEASUREMENT, 0, 2)],
+        {(ADC_MEASUREMENT, 1): b"\x1e", (ADC_MEASUREMENT, 2): echo},
+    ),
+    ("power management needs version 2", [(ADC_MEASUREMENT, 0, 1)], {}),
+]
+
+
+def audio():
+    return [feature_case(*case) for case in AUDIO]
+
+
 # Receivers
 
 #: What every receiver below answers alike: the configuration-pending,
@@ -1340,6 +1415,7 @@ def main():
         "classes": classes(),
         "simple": simple(),
         "performance": performance(),
+        "audio": audio(),
         "receivers": receivers(),
         "receiver_firmware": receiver_firmware(),
         "connections": connections(),

@@ -8816,6 +8816,882 @@
    ]
   }
  ],
+ "audio": [
+  {
+   "case": "sidetone",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8300",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "Sidetone",
+     "id": "sidetone",
+     "label": "Sidetone",
+     "description": "Set sidetone level.",
+     "kind": "range",
+     "minimum": 0,
+     "maximum": 100
+    }
+   ],
+   "reads": [
+    {
+     "setting": "sidetone",
+     "value": 60,
+     "exchanges": [
+      {
+       "feature": "8300",
+       "function": 0,
+       "params": "",
+       "reply": "3c000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "sidetone",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "8300",
+       "function": 0,
+       "params": "",
+       "reply": "3c000000000000000000000000000000"
+      },
+      {
+       "feature": "8300",
+       "function": 1,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "sidetone",
+     "value": 100,
+     "exchanges": [
+      {
+       "feature": "8300",
+       "function": 0,
+       "params": "",
+       "reply": "3c000000000000000000000000000000"
+      },
+      {
+       "feature": "8300",
+       "function": 1,
+       "params": "64",
+       "reply": "64000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "sidetone",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "8300",
+       "function": 0,
+       "params": "",
+       "reply": "3c000000000000000000000000000000"
+      },
+      {
+       "feature": "8300",
+       "function": 1,
+       "params": "32",
+       "reply": "32000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "sidetone",
+     "value": 60,
+     "exchanges": [
+      {
+       "feature": "8300",
+       "function": 0,
+       "params": "",
+       "reply": "3c000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "sidetone: past 100",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8300",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "Sidetone",
+     "id": "sidetone",
+     "label": "Sidetone",
+     "description": "Set sidetone level.",
+     "kind": "range",
+     "minimum": 0,
+     "maximum": 100
+    }
+   ],
+   "reads": [
+    {
+     "setting": "sidetone",
+     "error": true,
+     "exchanges": [
+      {
+       "feature": "8300",
+       "function": 0,
+       "params": "",
+       "reply": "80000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": []
+  },
+  {
+   "case": "equalizer: ten bands of 12 dB either way",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8310",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8310",
+     "function": 0,
+     "params": "",
+     "reply": "0a0c0000000000000000000000000000"
+    },
+    {
+     "feature": "8310",
+     "function": 1,
+     "params": "00",
+     "reply": "0000200040007d00fa01f403e807d000"
+    },
+    {
+     "feature": "8310",
+     "function": 1,
+     "params": "07",
+     "reply": "070fa01f403e80000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "Equalizer",
+     "id": "equalizer",
+     "label": "Equalizer",
+     "description": "Set equalizer levels.",
+     "kind": "multi_range",
+     "keys": [
+      [
+       0,
+       "32Hz"
+      ],
+      [
+       1,
+       "64Hz"
+      ],
+      [
+       2,
+       "125Hz"
+      ],
+      [
+       3,
+       "250Hz"
+      ],
+      [
+       4,
+       "500Hz"
+      ],
+      [
+       5,
+       "1000Hz"
+      ],
+      [
+       6,
+       "2000Hz"
+      ],
+      [
+       7,
+       "4000Hz"
+      ],
+      [
+       8,
+       "8000Hz"
+      ],
+      [
+       9,
+       "16000Hz"
+      ]
+     ],
+     "minimum": -12,
+     "maximum": 12
+    }
+   ],
+   "reads": [
+    {
+     "setting": "equalizer",
+     "value": [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       4
+      ],
+      [
+       3,
+       -2
+      ],
+      [
+       4,
+       -12
+      ],
+      [
+       5,
+       12
+      ],
+      [
+       6,
+       0
+      ],
+      [
+       7,
+       1
+      ],
+      [
+       8,
+       -1
+      ],
+      [
+       9,
+       0
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "8310",
+       "function": 2,
+       "params": "00",
+       "reply": "000204fef40c0001ff00000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "equalizer",
+     "value": [
+      [
+       0,
+       -12
+      ],
+      [
+       1,
+       -12
+      ],
+      [
+       2,
+       -12
+      ],
+      [
+       3,
+       -12
+      ],
+      [
+       4,
+       -12
+      ],
+      [
+       5,
+       -12
+      ],
+      [
+       6,
+       -12
+      ],
+      [
+       7,
+       -12
+      ],
+      [
+       8,
+       -12
+      ],
+      [
+       9,
+       -12
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "8310",
+       "function": 3,
+       "params": "02f4f4f4f4f4f4f4f4f4f4",
+       "reply": "02f4f4f4f4f4f4f4f4f4f40000000000"
+      }
+     ]
+    },
+    {
+     "setting": "equalizer",
+     "value": [
+      [
+       0,
+       12
+      ],
+      [
+       1,
+       12
+      ],
+      [
+       2,
+       12
+      ],
+      [
+       3,
+       12
+      ],
+      [
+       4,
+       12
+      ],
+      [
+       5,
+       12
+      ],
+      [
+       6,
+       12
+      ],
+      [
+       7,
+       12
+      ],
+      [
+       8,
+       12
+      ],
+      [
+       9,
+       12
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "8310",
+       "function": 3,
+       "params": "020c0c0c0c0c0c0c0c0c0c",
+       "reply": "020c0c0c0c0c0c0c0c0c0c0000000000"
+      }
+     ]
+    },
+    {
+     "setting": "equalizer",
+     "value": [
+      [
+       0,
+       12
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       4
+      ],
+      [
+       3,
+       -2
+      ],
+      [
+       4,
+       -12
+      ],
+      [
+       5,
+       12
+      ],
+      [
+       6,
+       0
+      ],
+      [
+       7,
+       1
+      ],
+      [
+       8,
+       -1
+      ],
+      [
+       9,
+       0
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "8310",
+       "function": 3,
+       "params": "020c0204fef40c0001ff00",
+       "reply": "020c0204fef40c0001ff000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "equalizer: a maximum of its own",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8310",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8310",
+     "function": 0,
+     "params": "",
+     "reply": "05060000030000000000000000000000"
+    },
+    {
+     "feature": "8310",
+     "function": 1,
+     "params": "00",
+     "reply": "000064012c03e80bb827100000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "Equalizer",
+     "id": "equalizer",
+     "label": "Equalizer",
+     "description": "Set equalizer levels.",
+     "kind": "multi_range",
+     "keys": [
+      [
+       0,
+       "100Hz"
+      ],
+      [
+       1,
+       "300Hz"
+      ],
+      [
+       2,
+       "1000Hz"
+      ],
+      [
+       3,
+       "3000Hz"
+      ],
+      [
+       4,
+       "10000Hz"
+      ]
+     ],
+     "minimum": -6,
+     "maximum": 3
+    }
+   ],
+   "reads": [
+    {
+     "setting": "equalizer",
+     "value": [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       4,
+       0
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "8310",
+       "function": 2,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "equalizer",
+     "value": [
+      [
+       0,
+       -6
+      ],
+      [
+       1,
+       -6
+      ],
+      [
+       2,
+       -6
+      ],
+      [
+       3,
+       -6
+      ],
+      [
+       4,
+       -6
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "8310",
+       "function": 3,
+       "params": "02fafafafafa",
+       "reply": "02fafafafafa00000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "equalizer",
+     "value": [
+      [
+       0,
+       3
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       3
+      ],
+      [
+       4,
+       3
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "8310",
+       "function": 3,
+       "params": "020303030303",
+       "reply": "02030303030300000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "equalizer",
+     "value": [
+      [
+       0,
+       3
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       4,
+       0
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "8310",
+       "function": 3,
+       "params": "020300000000",
+       "reply": "02030000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "equalizer: a band out of range",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8310",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8310",
+     "function": 0,
+     "params": "",
+     "reply": "02060000000000000000000000000000"
+    },
+    {
+     "feature": "8310",
+     "function": 1,
+     "params": "00",
+     "reply": "00006403e80000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "Equalizer",
+     "id": "equalizer",
+     "label": "Equalizer",
+     "description": "Set equalizer levels.",
+     "kind": "multi_range",
+     "keys": [
+      [
+       0,
+       "100Hz"
+      ],
+      [
+       1,
+       "1000Hz"
+      ]
+     ],
+     "minimum": -6,
+     "maximum": 6
+    }
+   ],
+   "reads": [
+    {
+     "setting": "equalizer",
+     "error": true,
+     "exchanges": [
+      {
+       "feature": "8310",
+       "function": 2,
+       "params": "00",
+       "reply": "00090000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": []
+  },
+  {
+   "case": "power management",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1f20",
+     2,
+     0,
+     2
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "ADCPower",
+     "id": "adc_power_management",
+     "label": "Power Management",
+     "description": "Power off in minutes (0 for never).",
+     "kind": "range",
+     "minimum": 0,
+     "maximum": 255
+    }
+   ],
+   "reads": [
+    {
+     "setting": "adc_power_management",
+     "value": 30,
+     "exchanges": [
+      {
+       "feature": "1f20",
+       "function": 1,
+       "params": "",
+       "reply": "1e000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "adc_power_management",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "1f20",
+       "function": 1,
+       "params": "",
+       "reply": "1e000000000000000000000000000000"
+      },
+      {
+       "feature": "1f20",
+       "function": 2,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "adc_power_management",
+     "value": 255,
+     "exchanges": [
+      {
+       "feature": "1f20",
+       "function": 1,
+       "params": "",
+       "reply": "1e000000000000000000000000000000"
+      },
+      {
+       "feature": "1f20",
+       "function": 2,
+       "params": "ff",
+       "reply": "ff000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "adc_power_management",
+     "value": 127,
+     "exchanges": [
+      {
+       "feature": "1f20",
+       "function": 1,
+       "params": "",
+       "reply": "1e000000000000000000000000000000"
+      },
+      {
+       "feature": "1f20",
+       "function": 2,
+       "params": "7f",
+       "reply": "7f000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "adc_power_management",
+     "value": 30,
+     "exchanges": [
+      {
+       "feature": "1f20",
+       "function": 1,
+       "params": "",
+       "reply": "1e000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "power management needs version 2",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1f20",
+     2,
+     0,
+     1
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [],
+   "reads": [],
+   "writes": []
+  }
+ ],
  "receivers": [
   {
    "case": "lightspeed: one slot, a device with no descriptor and no codename",

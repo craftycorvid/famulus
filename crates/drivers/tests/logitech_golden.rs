@@ -553,6 +553,11 @@ fn spec_json(setting: &Setting) -> Value {
             json["keys"] = serde_json::to_value(&spec.keys).unwrap();
             json["key_choices"] = serde_json::to_value(&spec.key_choices).unwrap();
         }
+        Kind::MultiRange => {
+            json["keys"] = serde_json::to_value(&spec.keys).unwrap();
+            json["minimum"] = spec.minimum.into();
+            json["maximum"] = spec.maximum.into();
+        }
         _ => {}
     }
     json
@@ -683,5 +688,17 @@ fn dpi_report_rate_and_onboard_profiles_as_solaar_does_them() {
             "ReportRate",
         ],
         "every performance class has a vector"
+    );
+}
+
+#[test]
+fn sidetone_equalizer_and_power_management_as_solaar_does_them() {
+    let mut classes = settings_group("audio");
+    classes.sort();
+    classes.dedup();
+    assert_eq!(
+        classes,
+        ["ADCPower", "Equalizer", "Sidetone"],
+        "every audio class has a vector"
     );
 }
