@@ -1705,3 +1705,25 @@ fn a_probe_names_the_features_that_gave_no_settings() {
     assert_eq!(probe["settings"], json!(["scroll-ratchet", "smart-shift"]));
     assert_eq!(probe["features_without_settings"], json!(["8100"]));
 }
+
+#[test]
+fn haptic_play_is_never_reapplied_and_the_haptic_level_is() {
+    // Haptics (0x19B0).
+    const HAPTIC_MODEL: Model = Model {
+        features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x19B0, 0, 0)],
+        name: "PRO X 2 DEX",
+        kind: 3,
+    };
+    const HAPTIC: u8 = 3;
+    let mut rig = dex_with(&HAPTIC_MODEL);
+    // On, at a level of 50 out of Solaar's five; and two waveforms.
+    rig.expect(call(1, HAPTIC, 1, &[], &[0x01, 50, 0x01]));
+    rig.expect(call(1, HAPTIC, 0, &[], &[0, 0, 0, 0, 0, 0, 0, 0x03]));
+    rig.expect(call(1, HAPTIC, 1, &[], &[0x01, 50, 0x01]));
+    let events = rig.done();
+    let desc = described(&events);
+    let play = setting(desc, "haptic-play");
+    assert_eq!(play.persistence, Persistence::Volatile);
+    assert!(!play.readable);
+    assert_eq!(setting(desc, "haptic-level").persistence, Persistence::Host);
+}
