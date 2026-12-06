@@ -15,13 +15,14 @@ use super::channel::{Channel, FEATURE_SET, FeatureTable, ROOT, Wire};
 use super::discovery::{self, Firmware, FirmwareKind};
 use super::hidpp::{self, DIRECT, Error, Ping};
 use super::receiver::{self, Link, Paired};
+use super::settings::{self, Setting};
 use crate::clock::Clock;
 use crate::{Cx, DeviceDesc, DriverError, Session, SessionEvent};
 use famulus_devicedb::UsbId;
 use famulus_devicedb::logitech::{
     Device as Descriptor, DeviceType, Protocol, Receiver, ReceiverFamily, UsbDevice, tables,
 };
-use famulus_model::{Battery, Connection, DeviceKind, HidInterface, SettingSpec, SupportLevel};
+use famulus_model::{Battery, Connection, DeviceKind, HidInterface, SupportLevel};
 use serde_json::{Map, Value, json};
 use std::time::Instant;
 
@@ -68,7 +69,8 @@ struct Dev {
     /// The core has its description with what discovery found.
     described: bool,
     online: bool,
-    settings: Vec<SettingSpec>,
+    /// From discovery, or for HID++ 1.0 from the descriptor.
+    settings: Vec<Setting>,
     /// HID++ 1.0 battery registers: its descriptor's, or the one found.
     registers: Vec<u16>,
     /// The last battery reported; `None` while offline.
@@ -265,7 +267,7 @@ impl Hidpp {
             via: None,
             connection: Some(connection),
             details,
-            settings: dev.settings.clone(),
+            settings: dev.settings.iter().map(|s| s.spec().clone()).collect(),
         }
     }
 
@@ -284,13 +286,94 @@ impl Hidpp {
             self.devices[i].described = true;
             cx.emit(SessionEvent::Described(self.desc(i)));
         }
+        let Some(values) = self.read_values(cx, i) else {
+            self.go_offline(cx, i);
+            return;
+        };
         let dev = &mut self.devices[i];
         dev.online = true;
         cx.emit(SessionEvent::Online {
             key: dev.key.clone().expect("appeared"),
-            values: Map::new(),
+            values,
         });
         self.read_battery(cx, i, reading);
+    }
+
+    /// Every readable setting's value, but those the device won't give;
+    /// `None` if it stops answering.
+    fn read_values(&mut self, cx: &mut Cx, i: usize) -> Option<Map<String, Value>> {
+        let mut values = Map::new();
+        let (settings, mut ch) = self.wire(cx, i);
+        for setting in settings {
+            if !setting.spec().readable {
+                continue;
+            }
+            match setting.read(&mut ch) {
+                Ok(value) => {
+                    values.insert(setting.spec().id.clone(), value);
+                }
+                Err(Error::Refused(_) | Error::Invalid(_)) => {}
+                Err(_) => return None,
+            }
+        }
+        Some(values)
+    }
+
+    /// A device's settings, and a channel to it.
+    fn wire<'a, 'b>(
+        &'a mut self,
+        cx: &'a mut Cx<'b>,
+        i: usize,
+    ) -> (&'a mut Vec<Setting>, Wire<'a, 'b>) {
+        let dev = &mut self.devices[i];
+        let long = dev.protocol.is_some_and(|p| p.major >= 2) || dev.index == DIRECT;
+        let Dev {
+            settings,
+            table,
+            index,
+            ..
+        } = dev;
+        let ch = Wire {
+            cx,
+            clock: &*self.clock,
+            index: *index,
+            long,
+            table,
+        };
+        (settings, ch)
+    }
+
+    /// Checks that a device online is still there: a real request, and its
+    /// battery if that's what it was.
+    fn confirm(&mut self, cx: &mut Cx, i: usize) {
+        match self.reach(cx, i) {
+            Some(reading) => self.read_battery(cx, i, reading),
+            None => self.go_offline(cx, i),
+        }
+    }
+
+    /// What a failed request means for the device: offline if the receiver
+    /// can't reach it, and checked again after a timeout.
+    fn failed(&mut self, cx: &mut Cx, i: usize, e: Error) -> DriverError {
+        match e {
+            Error::Unreachable | Error::Gone => self.go_offline(cx, i),
+            Error::Timeout => self.confirm(cx, i),
+            Error::Refused(_) | Error::Io(_) | Error::Invalid(_) => {}
+        }
+        e.into()
+    }
+
+    /// The device with `key`, and the index of its setting `id`.
+    fn setting(&self, key: &str, id: &str) -> Result<(usize, usize), DriverError> {
+        let i = self
+            .find(key)
+            .ok_or_else(|| DriverError::Rejected(format!("no device {key}")))?;
+        let s = self.devices[i]
+            .settings
+            .iter()
+            .position(|s| s.spec().id == id)
+            .ok_or_else(|| DriverError::Rejected(format!("no setting {id}")))?;
+        Ok((i, s))
     }
 
     /// Keeps a battery read's reply, and reports its reading if it changed.
@@ -348,6 +431,11 @@ impl Hidpp {
             // online, and reads them back.
             ch.register(0x80, 0x00, &DEVICE_FLAGS).ok()?;
             let _ = ch.register(0x81, 0x00, &[]);
+            if !dev.discovered {
+                let names = dev.descriptor.map_or(&[][..], |d| d.settings);
+                dev.settings = settings::build(&mut ch, true, names).ok()?;
+                dev.discovered = true;
+            }
         } else if dev.discovered {
             if battery::source(ch.table()).is_none() {
                 ch.feature(ROOT, 0, &FEATURE_SET.to_be_bytes()).ok()?;
@@ -365,6 +453,7 @@ impl Hidpp {
                     dev.name = found.name;
                     dev.kind = found.kind;
                     dev.firmware = found.firmware;
+                    dev.settings = found.settings;
                     dev.discovered = true;
                 }
                 Err(_) => {
@@ -522,18 +611,36 @@ impl Session for Hidpp {
         }
     }
 
-    fn read(&mut self, _cx: &mut Cx, _key: &str, setting: &str) -> Result<Value, DriverError> {
-        Err(DriverError::Rejected(format!("no setting {setting}")))
+    fn read(&mut self, cx: &mut Cx, key: &str, setting: &str) -> Result<Value, DriverError> {
+        let (i, s) = self.setting(key, setting)?;
+        let result = {
+            let (settings, mut ch) = self.wire(cx, i);
+            settings[s].read(&mut ch)
+        };
+        result.map_err(|e| self.failed(cx, i, e))
     }
 
+    /// Writes, then reads back what the device holds now, if it can be read.
     fn write(
         &mut self,
-        _cx: &mut Cx,
-        _key: &str,
+        cx: &mut Cx,
+        key: &str,
         setting: &str,
-        _value: &Value,
+        value: &Value,
     ) -> Result<Value, DriverError> {
-        Err(DriverError::Rejected(format!("no setting {setting}")))
+        let (i, s) = self.setting(key, setting)?;
+        let result = {
+            let (settings, mut ch) = self.wire(cx, i);
+            let setting = &mut settings[s];
+            setting.write(&mut ch, value).and_then(|()| {
+                if setting.spec().readable {
+                    setting.read(&mut ch)
+                } else {
+                    Ok(value.clone())
+                }
+            })
+        };
+        result.map_err(|e| self.failed(cx, i, e))
     }
 
     fn probe(&mut self, _cx: &mut Cx, key: &str) -> Value {
@@ -571,7 +678,7 @@ impl Session for Hidpp {
             "features": features,
             "firmware": firmware_json(&dev.firmware),
             "battery": dev.battery_reply.as_deref().map(famulus_hid::to_hex),
-            "settings": dev.settings.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+            "settings": dev.settings.iter().map(|s| s.spec().id.as_str()).collect::<Vec<_>>(),
         })
     }
 
@@ -606,13 +713,10 @@ impl Session for Hidpp {
         }
         self.next_poll = Some(now + POLL);
         for i in 0..self.devices.len() {
-            if !self.devices[i].online {
-                self.come_online(cx, i);
+            if self.devices[i].online {
+                self.confirm(cx, i);
             } else {
-                match self.reach(cx, i) {
-                    Some(reading) => self.read_battery(cx, i, reading),
-                    None => self.go_offline(cx, i),
-                }
+                self.come_online(cx, i);
             }
         }
     }
@@ -631,15 +735,17 @@ struct Found {
     name: Option<String>,
     kind: Option<&'static str>,
     firmware: Vec<Firmware>,
+    settings: Vec<Setting>,
 }
 
-/// Every discovery step, in Solaar's order.
+/// Every discovery step, in Solaar's order, then the settings.
 fn discover(ch: &mut dyn Channel) -> Result<Found, Error> {
     discovery::feature_table(ch)?;
     Ok(Found {
         name: discovery::name(ch)?,
         kind: discovery::kind(ch)?,
         firmware: discovery::firmware(ch)?,
+        settings: settings::build(ch, false, &[])?,
     })
 }
 
