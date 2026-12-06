@@ -67,6 +67,10 @@ synthetic input such as software macros (anti-cheat risk).
 - Clarified at the M1 brainstorm: fixed lighting settings that come with a device's definition,
   such as the zone colours and effects rivalcfg sets on SteelSeries mice, are in from M1. Lighting
   effect engines, per-key lighting and OpenRGB-style control stay deferred.
+- Settled for Logitech in [specs/2026-12-06-m1-logitech.md](specs/2026-12-06-m1-logitech.md):
+  Solaar's zone effects (feature `0x8070`) are in, as the new `effect` kind. Per-key lighting stays
+  deferred, and so does Solaar's software RGB control (feature `0x8071`), which takes the LEDs from
+  the firmware and needs a power manager in the daemon to dim them.
 
 **D4. Platform order: Linux, then macOS, then Windows.**
 - Linux is the development platform, and the reference hardware is on it.
@@ -105,12 +109,16 @@ synthetic input such as software macros (anti-cheat risk).
   - Back up onboard profiles before editing them.
   - No firmware updates.
 - **P6. No telemetry.** Device probe reports are generated locally and shared only if the user chooses to.
-- **P7. Own configuration:** files in each OS's standard config directory. Settings from Solaar
-  and rivalcfg can be imported once. Famulus never writes to their files; the prototype did, through
-  Solaar's config.
+- **P7. Own configuration:** files in each OS's standard config directory. Settings from rivalcfg
+  are imported once; Solaar's aren't (below). Famulus never writes to either's files; the prototype
+  did, through Solaar's config.
   - rivalcfg's import is done ([specs/2026-12-05-m1-steelseries.md](specs/2026-12-05-m1-steelseries.md)):
     the first time a SteelSeries mouse appears, its values in rivalcfg's `<vid>_<pid>.device.json`
-    become last-written values, never sent to the mouse. Solaar's is still to come.
+    become last-written values, never sent to the mouse.
+  - Solaar's settings aren't imported ([specs/2026-12-06-m1-logitech.md](specs/2026-12-06-m1-logitech.md)):
+    Logitech devices can be read, so the device already says what's set. Importing would only seed
+    values for Famulus to re-apply, writing to the device values it never wrote. Famulus never
+    reads or writes Solaar's files.
   - TOML for files people edit: preferences, and M3's profiles.
   - JSON for state the daemon writes (`devices.json`: last-written and re-applied values), because
     setting values can be null and TOML has no null. Decided in
@@ -174,7 +182,12 @@ prototype/              the current Python/GTK prototype (reference only)
 - **Setting kinds:** `toggle`, `choice`, `range`, `multi_range` (EQ bands), `choice_map` (DPI X/Y,
   lift-off distance and button mappings), `dpi_presets`, `color`, `action`, `text`, and, new in
   M1, `gradient`: a steady `"#rrggbb"`, or `{"duration": <ms>, "stops": [[<position>, "#rrggbb"], …]}`,
-  with the duration bounded by `minimum` and `maximum` and the stops by `max_items`.
+  with the duration bounded by `minimum` and `maximum` and the stops by `max_items`. New in
+  m1-logitech, `effect`: `{"effect": <id>, "<parameter>": <value>, …}`, with the spec's `effects`
+  listing each effect and its parameters (a colour, a range or a choice, with defaults where
+  Solaar has them).
+- **Shared choices:** a `choice_map` key with no entry in `key_choices` takes its choices from
+  `choices`, so a key-remapping setting lists Solaar's 2,211 actions once rather than per key.
 - **Groups:** Performance, Audio, Lighting, Power, Buttons & Scrolling, Other.
 - **`readable`:** false when the device can't report the value back (SteelSeries mice). The UI then
   shows the last value written and says so.
@@ -402,7 +415,14 @@ runtime, receivers, notifications), Razer, and most headset protocols.
 ### 7.4 Brand notes learned from the prototype
 
 **Logitech**
-- Use our own HID++ software ID, so replies aren't confused with Solaar's or G Hub's.
+- Famulus's HID++ software ID is `0x0C`. Solaar uses `0x0B`, G HUB `0x0D`, OpenRGB `0x07`,
+  LGSTrayEx `0x0A`, device firmware `0x0F` and the Linux kernel `0x01`, so a reply meant for any of
+  them is never taken as Famulus's.
+- Claim interfaces from the tables (a receiver, or a device with a USB ID), not by usage page.
+  Linux's `hid-logitech-dj` gives each paired device a hidraw node of its own with HID++
+  collections (`046d:40b8` for the DEX), and claiming it would put a second session on the mouse.
+  Windows gives the short and long HID++ collections a path each, so there the driver claims
+  nothing yet.
 - A device counts as online only after a real feature request succeeds. A headset's USB dongle
   answers pings while the headset itself is off.
 - If a device was probed while unreachable, rebuild its state from scratch when it comes back.
@@ -428,8 +448,9 @@ runtime, receivers, notifications), Razer, and most headset protocols.
 ### 8.1 Model
 
 - A **profile** stores only the device settings it changes, layered over a base profile.
-- **Device identity:** devices are keyed by a stable ID (brand, model and serial where available).
-  Without a serial, the profile applies to every device of that model.
+- **Device identity:** devices are keyed by brand and model (`logitech:pro-x-2-dex`), with `#2` for
+  a second identical device. Serial numbers aren't used: they would spread into probe reports and
+  shared profiles. A profile applies to every device of a model.
 - **Rules** map a game to a profile, matching on any of:
   - Steam app ID
   - executable name or path
@@ -443,7 +464,7 @@ runtime, receivers, notifications), Razer, and most headset protocols.
 [[profile]]
 name = "Souls games"
 
-[profile.settings."logitech:40B8:<serial>"]
+[profile.settings."logitech:pro-x-2-dex"]
 onboard_profiles = 0                 # host mode, so DPI is not locked by the onboard profile
 dpi_extended = { X = 1600, Y = 1600 }
 
@@ -493,7 +514,7 @@ priority = 10
 
 | Concern | Linux | macOS | Windows |
 |---|---|---|---|
-| Device access | hidraw; udev rules generated from devicedb (`TAG+="uaccess"`), in `dist/linux/70-famulus.rules` | IOHIDManager via hidapi. Keyboard-class devices may trigger the Input Monitoring permission prompt | Vendor HID collections (the OS blocks mouse/keyboard input collections, which we don't need) |
+| Device access | hidraw; udev rules generated from devicedb (`TAG+="uaccess"`), in `dist/linux/70-famulus.rules`: one per USB ID, for the SteelSeries mice and Logitech's receivers, USB devices and Solaar's two wired ranges | IOHIDManager via hidapi. Keyboard-class devices may trigger the Input Monitoring permission prompt | Vendor HID collections (the OS blocks mouse/keyboard input collections, which we don't need) |
 | Hotplug | udev netlink monitor | IOKit matching notifications for `IOHIDDevice` (opens nothing, so no permission prompt) | `CM_Register_Notification` |
 | Tray | StatusNotifierItem over D-Bus (tray-icon's `ksni` backend). GNOME needs the AppIndicator extension; fallback is notifications plus the UI | `NSStatusItem` (tray-icon) | `Shell_NotifyIcon` (tray-icon) |
 | Notifications | `org.freedesktop.Notifications` | `UNUserNotificationCenter` | Windows toast notifications |
@@ -525,7 +546,13 @@ detects these programs and warns instead of fighting them.
     it for every connection and setting of every mouse, writing
     `crates/drivers/tests/golden/rivalcfg-4.17.0.json`, and our drivers must produce identical
     bytes.
-  - Solaar's and HeadsetControl's test suites and fake devices are mined the same way.
+  - `tools/golden/solaar.py` runs Solaar 1.1.20's own code (its `Device` and `Receiver`, discovery,
+    setting templates and notification handling) against a scripted HID++ endpoint. It records
+    each request and reply, and what Solaar makes of them, in
+    `crates/drivers/tests/golden/solaar-1.1.20.json`: discovery, each battery source and receiver
+    family, connection and setting notifications, and every ported setting class's build, reads
+    and writes. The Logitech driver must send the same requests and make the same of the replies.
+  - HeadsetControl's test suite will be mined the same way (wave 1).
 - **Fake and replay transports:** the UI and daemon can be tested without hardware, like the
   prototype's `--demo` mode. Recorded traffic from real devices becomes regression tests.
 - **CI on Linux, macOS and Windows:** build, lint, tests, and the memory/CPU budget test (section 6).
@@ -533,11 +560,12 @@ detects these programs and warns instead of fighting them.
   responses) that users can attach to an issue. Each devicedb entry carries a support level:
   - `verified`: tested on reference hardware (so far the Aerox 9 Wireless);
   - `reported`: known to work, either with the project its definition comes from, whose bytes
-    Famulus is tested to match (every other rivalcfg mouse), or from a user's probe report;
+    Famulus is tested to match (every other rivalcfg mouse, and every Solaar receiver and device),
+    or from a user's probe report;
   - `untested`: neither.
 
-  Untested devices will sit behind an "experimental" switch. Every M1 SteelSeries definition is
-  `verified` or `reported`, so the switch waits for the first `untested` definition.
+  Untested devices will sit behind an "experimental" switch. Every M1 definition is `verified` or
+  `reported`, so the switch waits for the first `untested` definition.
 - **Safety policy:** see P5.
 
 ## 11. Roadmap
@@ -575,20 +603,23 @@ M1 is delivered as three specs:
    [specs/2026-12-05-m1-device-core.md](specs/2026-12-05-m1-device-core.md).
 2. SteelSeries: the devicedb engine and the rivalcfg import:
    [specs/2026-12-05-m1-steelseries.md](specs/2026-12-05-m1-steelseries.md).
-3. Logitech: everything HID++ (`m1-logitech`).
+3. Logitech: everything HID++: [specs/2026-12-06-m1-logitech.md](specs/2026-12-06-m1-logitech.md).
 
 - **Device manager:** hotplug, the online check, state cache, re-applying `host` settings, event push.
 - **Logitech HID++:**
-  - Unifying, Bolt and Lightspeed receivers. The dev machine has only Lightspeed, so Unifying and
-    Bolt are ported from Solaar, tested against its recorded traffic, and marked `untested`.
-  - Not in M1: Logitech's newer "Centurion" headset protocol (headset wave 1), and HID++ over
-    Bluetooth (no Bluetooth reference device).
-  - Feature discovery.
-  - Battery.
-  - DPI and report rate, including the extended variants.
-  - Onboard-profile mode and slot switching.
-  - Headset sidetone, EQ and auto-off.
-  - Connection and battery notifications.
+  - Solaar's 25 receivers: Unifying, Bolt, Lightspeed, Nano and 27 MHz. The dev machine has only
+    Lightspeed, so the others are ported from Solaar and tested against its recorded traffic. They
+    are `reported`, since Famulus matches Solaar's bytes for them.
+  - Devices on their own USB interface: headsets, and Solaar's wired ranges.
+  - Feature discovery, and battery from every source Solaar reads.
+  - 50 of Solaar 1.1.20's 92 setting classes: DPI and report rate, onboard profiles, sidetone, EQ
+    and auto-off, key remapping, gestures, backlights, zone effects and the rest. Left out: the
+    26 that need Centurion, the 8 that send a device's input to Solaar's rules (the diverts and
+    wheel modes), Solaar's 7 for software RGB control, and per-key lighting.
+  - Connection, battery and setting-change notifications.
+  - Not in M1: Logitech's newer "Centurion" headset protocol (headset wave 1), HID++ over
+    Bluetooth (no Bluetooth reference device), pairing, editing onboard profiles' contents,
+    importing Solaar's settings, and Logitech on Windows.
 - **SteelSeries:** the devicedb engine, the rivalcfg import (all 76 USB IDs, lighting settings
   included; see D3), battery, and the last-written cache.
 - **famulusctl:** `list`, `show`, `get`, `set`, `watch`, `probe`.

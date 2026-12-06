@@ -6,24 +6,24 @@ Famulus configures gaming peripherals across brands: DPI, polling rate, sidetone
 and sleep timers, with profiles that switch automatically per game. Think OpenRGB, but for
 everything that isn't RGB.
 
-**Status: early.** A Python/GTK prototype works with Logitech and SteelSeries devices on Linux.
-The cross-platform app is being rebuilt in Rust: a small background daemon, a CLI, and a Slint
-UI, for Linux, macOS and Windows. The daemon has its device core: drivers plug into it, and
-`famulusctl` reads and changes settings through it. SteelSeries mice work (see below); Logitech is
-next. `famulusd --demo` serves three demo devices to try it without hardware. The decisions and
+**Status: early.** A Python/GTK prototype works with Logitech and SteelSeries devices on Linux. The
+cross-platform app is being rebuilt in Rust: a small background daemon, a CLI, and a Slint UI, for
+Linux, macOS and Windows. The daemon has its device core: drivers plug into it, and `famulusctl`
+reads and changes settings through it. SteelSeries mice and Logitech's HID++ devices work (see
+below). `famulusd --demo` serves three demo devices to try it without hardware. The decisions and
 roadmap are in the [design plan](docs/DESIGN.md).
 
 | Path | What's there |
 |---|---|
 | [`apps/`](apps/) | Rust programs: `famulusd` (daemon and tray), `famulusctl` (CLI) and `famulus` (UI) |
-| [`crates/`](crates/) | Libraries: `model` (settings types), `ipc` (protocol and transport), `hid` (enumeration, hotplug and device transports), `devicedb` (device definitions, compiled into tables), `drivers` (the driver API, the demo driver and SteelSeries) |
-| [`dist/linux/`](dist/linux/) | `70-famulus.rules`, the udev rules that let you open supported mice |
+| [`crates/`](crates/) | Libraries: `model` (settings types), `ipc` (protocol and transport), `hid` (enumeration, hotplug and device transports), `devicedb` (device definitions, compiled into tables), `drivers` (the driver API, the demo driver, SteelSeries and Logitech) |
+| [`dist/linux/`](dist/linux/) | `70-famulus.rules`, the udev rules that let you open supported devices |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Decisions, architecture and roadmap |
 | [`docs/specs/`](docs/specs/) | One spec per piece of work |
 | [`prototype/`](prototype/) | The Python/GTK prototype, kept as a reference ([README](prototype/README.md)) |
 | [`scripts/verify.sh`](scripts/verify.sh) | The checks CI runs: licence headers, formatting, lints, tests |
 | [`scripts/macos/`](scripts/macos/) | Build, sign, notarize and package `Famulus.app` ([guide](docs/release/macos.md)) |
-| [`tools/`](tools/) | `budget` (idle memory and CPU against per-OS budgets), `bundle` (lays out `Famulus.app`), `fixtures` (prototype reference data), `rivalcfg-import` (generates the SteelSeries definitions) and `golden` (rivalcfg's bytes for the golden tests) |
+| [`tools/`](tools/) | `budget` (idle memory and CPU against per-OS budgets), `bundle` (lays out `Famulus.app`), `fixtures` (prototype reference data), `rivalcfg-import` (generates the SteelSeries definitions), `solaar-import` (generates the Logitech tables and key names) and `golden` (rivalcfg's bytes and Solaar's exchanges, for the golden tests) |
 
 ## Building
 
@@ -80,22 +80,61 @@ SteelSeries mice can't report their settings, so Famulus shows the last value it
 is saved to the mouse's memory 2 s after the last one. Battery is shown where the mouse reports it,
 and is unknown while a wireless mouse sleeps.
 
-**Linux: the udev rules.** To open a mouse without root, install the rules once (packages will do
-this later):
+**Coming from rivalcfg.** The first time Famulus sees a mouse, it imports that mouse's values from
+rivalcfg's settings (`~/.config/rivalcfg`, or under `$XDG_CONFIG_HOME`) as its last-written
+values. It sends nothing to the mouse for that, imports only once per mouse, and never writes
+rivalcfg's files. Values it can't convert are skipped, with a line in the daemon's log. Nothing is
+imported with `--demo`.
+
+## Logitech devices
+
+Logitech's HID++ devices work as Solaar 1.1.20 drives them: through its 25 receivers (Unifying,
+Bolt, Lightspeed, Nano and 27 MHz), and headsets and wired devices on their own USB interface. The
+settings are Solaar's, 50 of its 92 kinds, ported from
+[Solaar](https://github.com/pwr-Solaar/Solaar) with tests that Famulus sends the same requests and
+makes the same of the answers. The PRO X 2 DEX on its Lightspeed receiver and the PRO X Wireless
+headset are tested on real hardware; the rest are marked `reported`. A device's id is its model
+name, such as `logitech:pro-x-2-dex`.
+
+```sh
+famulusctl show dex                              # settings, read from the mouse
+famulusctl set dex onboard_profiles disabled     # host mode: DPI and report rate become settable
+famulusctl set dex dpi_extended X=1600,Y=1600
+famulusctl set headset sidetone 50
+famulusctl set headset equalizer 0=3,1=-2        # bands left out keep their value
+```
+
+Logitech devices report their settings, so Famulus shows what the device holds, and changes made
+on the device (a profile switch, the wheel's ratchet, a backlight level) show as they happen. In
+onboard mode a gaming mouse takes its DPI and report rate from the profile in its memory, and
+Famulus refuses to change them until `onboard_profiles` is `disabled`. A device that's off or out
+of range is offline; when it comes back, Famulus re-applies what it wrote that the device forgot.
+On a device with lit zones, each zone is a setting such as `led_zone_2` (LEDs Logo), whose value is
+an effect with its parameters: `breathe color=#00ff00,form=sine`. Parameters left out keep their
+value, or take the effect's default.
+
+Not yet: Bluetooth, Logitech's newer headsets (the "Centurion" protocol), pairing, editing what's in
+an onboard profile, lighting that Solaar controls in software (feature `0x8071`, on newer
+keyboards), per-key lighting, and Logitech on Windows.
+
+**Alongside Solaar.** Both can run: each uses its own HID++ software ID, so neither takes the
+other's replies, and both see the devices' notifications. The last write wins, and Solaar re-applies
+its own saved values when a device reconnects, so with both running, a reconnect can undo a change
+made in Famulus. Famulus doesn't import Solaar's settings (the devices report their own), and never
+reads or writes Solaar's files.
+
+## Linux: the udev rules
+
+To open devices without root, install the rules once (packages will do this later):
 
 ```sh
 sudo cp dist/linux/70-famulus.rules /etc/udev/rules.d/
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 
-They give the logged-in user access to the supported mice only, one rule per USB ID, not to every
-SteelSeries device. rivalcfg's own rules work too.
-
-**Coming from rivalcfg.** The first time Famulus sees a mouse, it imports that mouse's values from
-rivalcfg's settings (`~/.config/rivalcfg`, or under `$XDG_CONFIG_HOME`) as its last-written
-values. It sends nothing to the mouse for that, imports only once per mouse, and never writes
-rivalcfg's files. Values it can't convert are skipped, with a line in the daemon's log. Nothing is
-imported with `--demo`.
+They give the logged-in user access to supported devices only, one rule per USB ID: the SteelSeries
+mice, and Logitech's receivers, USB devices and Solaar's two ranges of wired devices; not every
+device of either brand. rivalcfg's and Solaar's own rules work too.
 
 ## Licence
 
