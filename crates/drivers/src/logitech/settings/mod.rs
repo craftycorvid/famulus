@@ -18,7 +18,7 @@ pub mod solaar;
 mod table;
 mod zones;
 
-use super::channel::Channel;
+use super::channel::{Channel, FeatureTable};
 use super::hidpp::{self, Error};
 use famulus_model::{Choice, Group, Kind, Persistence, SettingSpec};
 use serde_json::{Value, json};
@@ -219,6 +219,37 @@ impl Setting {
 /// HID++ 1.0: the register settings its descriptor names.
 ///
 /// `host` is this computer's name, which labels the host it's on.
+/// The HID++ 2.0 feature a class's settings come from.
+fn feature_of(class: &str) -> Option<u16> {
+    match (table::row(class), complex(class)) {
+        (Some(row), _) => match row.at {
+            At::Feature { id, .. } => Some(id),
+            At::Register(_) => None,
+        },
+        (None, Some(complex)) => Some(complex.feature),
+        (None, None) => None,
+    }
+}
+
+/// The features in `table` that a ported class reads, but that gave none
+/// of `settings`.
+pub fn features_without_settings(table: &FeatureTable, settings: &[Setting]) -> Vec<u16> {
+    let read = |id: u16| {
+        solaar::CLASSES.iter().any(|class| {
+            matches!(class.status, Status::Ported(_)) && feature_of(class.class) == Some(id)
+        })
+    };
+    let gave: Vec<u16> = settings
+        .iter()
+        .filter_map(|s| feature_of(s.class()))
+        .collect();
+    table
+        .iter()
+        .map(|f| f.id)
+        .filter(|&id| read(id) && !gave.contains(&id))
+        .collect()
+}
+
 pub fn build(
     ch: &mut dyn Channel,
     hidpp10: bool,

@@ -715,6 +715,10 @@ impl Session for Hidpp {
             "firmware": firmware_json(&dev.firmware),
             "battery": dev.battery_reply.as_deref().map(famulus_hid::to_hex),
             "settings": dev.settings.iter().map(|s| s.spec().id.as_str()).collect::<Vec<_>>(),
+            "features_without_settings": settings::features_without_settings(&dev.table, &dev.settings)
+                .iter()
+                .map(|id| format!("{id:04x}"))
+                .collect::<Vec<_>>(),
         })
     }
 
