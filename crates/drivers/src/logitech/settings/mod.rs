@@ -10,6 +10,7 @@
 
 mod audio;
 mod input;
+mod keys;
 mod performance;
 pub mod solaar;
 mod table;
@@ -60,7 +61,12 @@ struct Complex {
 }
 
 /// The classes with code of their own.
-const COMPLEX: &[&[Complex]] = &[performance::CLASSES, audio::CLASSES, input::CLASSES];
+const COMPLEX: &[&[Complex]] = &[
+    performance::CLASSES,
+    audio::CLASSES,
+    input::CLASSES,
+    keys::CLASSES,
+];
 
 fn complex(class: &str) -> Option<&'static Complex> {
     COMPLEX

@@ -14,6 +14,7 @@ pub mod hidpp;
 pub mod receiver;
 mod session;
 pub mod settings;
+mod special_keys;
 
 use crate::clock::{Clock, SystemClock};
 use crate::{Driver, Session};

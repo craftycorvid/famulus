@@ -9,7 +9,9 @@ Run by hand, with Solaar 1.1.20 installed, from anywhere:
 It rewrites crates/devicedb/devices/logitech/receivers.toml (Solaar's known
 receivers) and devices.toml (its device descriptors, without their Bluetooth
 IDs, its ranges of wired devices, and the reference hardware Solaar has no
-descriptor for). Running it again with the same Solaar rewrites the same bytes.
+descriptor for), and crates/drivers/src/logitech/special_keys.rs (Solaar's
+names for controls, tasks and remappable actions). Running it again with the
+same Solaar rewrites the same bytes.
 It fails, saying why, on anything in Solaar it doesn't know, rather than guess.
 
 Solaar is Copyright (C) 2012-2013 Daniel Pavel and contributors, under the GNU
@@ -28,7 +30,7 @@ import re  # noqa: E402
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from logitech_receiver import base_usb, descriptors  # noqa: E402
+from logitech_receiver import base_usb, descriptors, special_keys  # noqa: E402
 from logitech_receiver import settings_templates  # noqa: E402, F401 (gives descriptors their settings)
 
 EXPECTED_VERSION = "1.1.20"
@@ -37,6 +39,7 @@ LICENCE = "GPL-2.0-or-later"
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "crates/devicedb/devices/logitech"
+KEYS_OUT = ROOT / "crates/drivers/src/logitech/special_keys.rs"
 SOLAAR = Path(base_usb.__file__).resolve().parent
 
 #: Solaar's ranges of wired HID++ 2.0 USB IDs (base.py,
@@ -281,17 +284,64 @@ def devices():
     )
 
 
+def rust_string(text):
+    """A Rust string literal."""
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def rust_table(doc, name, kind, width, items):
+    """A table as rustfmt lays it out: an entry a line, or over four where
+    its tuple's contents pass rustfmt's 60 columns for a call's."""
+    lines = [f"/// {doc}", f"pub const {name}: &[({kind}, &str)] = &["]
+    for value, label in items:
+        number, text = f"0x{value:0{width}X}", rust_string(label)
+        line = f"    ({number}, {text}),"
+        if len(f"{number}, {text}") > 60:
+            lines += ["    (", f"        {number},", f"        {text},", "    ),"]
+        else:
+            lines.append(line)
+    lines.append("];")
+    return "\n".join(lines) + "\n"
+
+
+def special_keys_rs():
+    """Solaar's names for controls, tasks, and the actions persistent
+    remapping offers, as Rust tables."""
+    source = "logitech_receiver/special_keys.py"
+    notice = header("Solaar's names for controls, tasks and remappable actions", [source])
+    text = "// SPDX-License-Identifier: GPL-3.0-or-later\n"
+    text += "".join("//!" + line[1:] + "\n" for line in notice.splitlines())
+    controls = sorted((int(c), str(c)) for c in special_keys.CONTROL)
+    tasks = sorted((int(t), str(t)) for t in special_keys.Task)
+    keys = [(int(k), str(k)) for k in special_keys.KEYS]
+    for table, values in (("CONTROL", controls), ("Task", tasks)):
+        if len({v for v, _ in values}) != len(values):
+            raise Unknown(f"{table} names a value twice")
+    text += "\n" + rust_table("`CONTROL`: control IDs, by value, and their names.", "CONTROL", "u16", 4, controls)
+    text += "\n" + rust_table("`Task`: task IDs, by value, and their names as Solaar shows them.", "TASK", "u16", 4, tasks)
+    text += "\n" + rust_table(
+        "`KEYS`: the actions persistent remapping can offer, in Solaar's order: an action type, a code, and modifiers.",
+        "KEYS",
+        "u32",
+        8,
+        keys,
+    )
+    return text
+
+
 def main():
     if VERSION != EXPECTED_VERSION:
         sys.exit(f"Solaar {VERSION} is installed; this importer reads {EXPECTED_VERSION}")
     try:
         files = {"receivers.toml": receivers(), "devices.toml": devices()}
+        keys = special_keys_rs()
     except Unknown as e:
         sys.exit(f"solaar-import: {e}")
     OUT.mkdir(parents=True, exist_ok=True)
     for name, text in files.items():
         (OUT / name).write_text(text, encoding="utf-8")
-    print(f"solaar-import: wrote {', '.join(files)} to {OUT.relative_to(ROOT)}")
+    KEYS_OUT.write_text(keys, encoding="utf-8")
+    print(f"solaar-import: wrote {', '.join(files)} to {OUT.relative_to(ROOT)}, and {KEYS_OUT.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
