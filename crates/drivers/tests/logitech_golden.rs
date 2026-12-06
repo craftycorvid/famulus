@@ -9,6 +9,7 @@ use famulus_drivers::logitech::battery::{self, Event};
 use famulus_drivers::logitech::channel::{Channel, Feature, FeatureTable};
 use famulus_drivers::logitech::discovery::{self, FirmwareKind};
 use famulus_drivers::logitech::hidpp::{self, Error};
+use famulus_drivers::logitech::notify;
 use famulus_drivers::logitech::receiver::{self, Link};
 use famulus_drivers::logitech::settings::solaar::{CLASSES, Status};
 use famulus_drivers::logitech::settings::{self, Setting};
@@ -479,6 +480,32 @@ fn battery_events_read_as_solaar_reads_them() {
                 );
             }
         }
+        script.assert_done();
+    }
+}
+
+#[test]
+fn setting_events_read_as_solaar_reads_them() {
+    let vectors = group("setting_events");
+    for vector in vectors {
+        let mut script = Script::new(&vector);
+        let case = script.case.clone();
+        script.table = table_of(&vector);
+        let report = from_hex(vector["report"].as_str().unwrap()).unwrap();
+        let n = receiver::notification(&report).unwrap_or_else(|| panic!("{case}: a notification"));
+        let feature = script
+            .table
+            .iter()
+            .find(|f| f.index == n.sub_id)
+            .map(|f| f.id)
+            .unwrap_or_else(|| panic!("{case}: a feature at {}", n.sub_id));
+        let changed = notify::setting_change(&mut script, feature, n.address, n.data)
+            .unwrap_or_else(|e| panic!("{case}: {e:?}"));
+        let changed = match changed {
+            Some((setting, value)) => Value::Array(vec![setting.into(), value]),
+            None => Value::Null,
+        };
+        assert_eq!(changed, vector["changed"], "{case}");
         script.assert_done();
     }
 }

@@ -11,6 +11,7 @@ pub mod battery;
 pub mod channel;
 pub mod discovery;
 pub mod hidpp;
+pub mod notify;
 pub mod receiver;
 mod session;
 pub mod settings;

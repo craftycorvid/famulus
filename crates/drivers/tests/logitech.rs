@@ -1496,3 +1496,180 @@ fn onboard_profiles_lock_dpi_and_report_rate_and_come_first() {
         }
     );
 }
+
+// The session: changes made on the device
+
+fn changed(setting: &str, value: Value) -> SessionEvent {
+    SessionEvent::SettingChanged {
+        key: DEX.into(),
+        setting: setting.into(),
+        value,
+    }
+}
+
+/// The DEX's link coming up, with `model`'s features: ping, then discovery.
+fn dex_with(model: &Model) -> Rig {
+    let mut rig = dex_paired();
+    rig.input(&link(1, DEX_WPID, true));
+    rig.expect(ping(1, 1, 4, 2));
+    discovery(&mut rig, 1, model);
+    rig
+}
+
+/// Hands over everything, and checks the device came online.
+fn comes_online(rig: &mut Rig) {
+    let events = rig.done();
+    assert!(
+        matches!(events.last(), Some(SessionEvent::Online { .. })),
+        "{events:?}"
+    );
+}
+
+/// A ratchet (0x2110) and a hi-res wheel (0x2121), whose notifications
+/// report the ratchet.
+const WHEEL_MODEL: Model = Model {
+    features: &[
+        (0x0001, 0, 0),
+        (0x0005, 0, 0),
+        (0x2110, 0, 0),
+        (0x2121, 0, 0),
+    ],
+    name: "PRO X 2 DEX",
+    kind: 3,
+};
+/// Smart shift is at [`SMART_SHIFT`], as in [`SCROLL_MODEL`].
+const HIRES_WHEEL: u8 = 4;
+
+/// The wheel online, ratcheted, scrolling down at low resolution.
+fn wheel_online() -> Rig {
+    let mut rig = dex_with(&WHEEL_MODEL);
+    // The wheel's direction and resolution, the ratchet and SmartShift.
+    rig.expect(call(1, HIRES_WHEEL, 1, &[], &[0x00]));
+    rig.expect(call(1, HIRES_WHEEL, 1, &[], &[0x00]));
+    rig.expect(call(1, SMART_SHIFT, 0, &[], &[0x02, 0x10]));
+    rig.expect(call(1, SMART_SHIFT, 0, &[], &[0x02, 0x10]));
+    comes_online(&mut rig);
+    rig
+}
+
+fn ratchet_event(ratchet: u8) -> Vec<u8> {
+    long(1, &[HIRES_WHEEL, 0x10, ratchet])
+}
+
+#[test]
+fn a_ratchet_change_on_the_device_is_reported() {
+    let mut rig = wheel_online();
+    rig.input(&ratchet_event(0));
+    assert_eq!(rig.done(), [changed("scroll-ratchet", json!(1))]);
+    rig.input(&ratchet_event(1));
+    assert_eq!(rig.done(), [changed("scroll-ratchet", json!(2))]);
+    // An unusual value, which Solaar skips.
+    rig.input(&ratchet_event(2));
+    assert_eq!(rig.done(), []);
+}
+
+#[test]
+fn a_change_to_a_setting_the_device_lacks_is_not_reported() {
+    // A hi-res wheel with no ratchet setting.
+    const FREE_WHEEL_MODEL: Model = Model {
+        features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x2121, 0, 0)],
+        name: "PRO X 2 DEX",
+        kind: 3,
+    };
+    const FREE_WHEEL: u8 = 3;
+    let mut rig = dex_with(&FREE_WHEEL_MODEL);
+    rig.expect(call(1, FREE_WHEEL, 1, &[], &[0x00]));
+    rig.expect(call(1, FREE_WHEEL, 1, &[], &[0x00]));
+    comes_online(&mut rig);
+    rig.input(&long(1, &[FREE_WHEEL, 0x10, 0x01]));
+    assert_eq!(rig.done(), []);
+}
+
+#[test]
+fn a_change_from_an_offline_device_brings_it_online() {
+    let mut rig = wheel_online();
+    rig.input(&link(1, DEX_WPID, false));
+    rig.expect(reg(0x80, 0x03, &[0xFF], &[]));
+    assert_eq!(rig.done(), [SessionEvent::Offline { key: DEX.into() }]);
+    // The ratchet changes, which the online sequence reads.
+    rig.input(&ratchet_event(0));
+    rig.expect(call(1, 0x00, 0, &[0x00, 0x01], &[1, 0, 0]));
+    rig.expect(call(1, HIRES_WHEEL, 1, &[], &[0x00]));
+    rig.expect(call(1, HIRES_WHEEL, 1, &[], &[0x00]));
+    rig.expect(call(1, SMART_SHIFT, 0, &[], &[0x01, 0x10]));
+    rig.expect(call(1, SMART_SHIFT, 0, &[], &[0x01, 0x10]));
+    let events = rig.done();
+    let [SessionEvent::Online { values, .. }] = &events[..] else {
+        panic!("{events:?}");
+    };
+    assert_eq!(values["scroll-ratchet"], json!(1));
+}
+
+/// Onboard profiles (0x8100), at [`ONBOARD`].
+const PROFILES_MODEL: Model = Model {
+    features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x8100, 0, 0)],
+    name: "PRO X 2 DEX",
+    kind: 3,
+};
+
+#[test]
+fn a_profile_switch_on_the_device_is_reported_alone() {
+    let mut rig = dex_with(&PROFILES_MODEL);
+    // Profiles 1 and 2, both enabled.
+    rig.expect(call(
+        1,
+        ONBOARD,
+        5,
+        &[0, 0, 0, 0],
+        &[0x00, 0x01, 0x01, 0x00],
+    ));
+    rig.expect(call(
+        1,
+        ONBOARD,
+        5,
+        &[0, 0, 0, 4],
+        &[0x00, 0x02, 0x01, 0x00],
+    ));
+    rig.expect(call(1, ONBOARD, 5, &[0, 0, 0, 8], &[0xFF, 0xFF]));
+    // Onboard, on profile 1.
+    rig.expect(call(1, ONBOARD, 2, &[], &[0x01]));
+    rig.expect(call(1, ONBOARD, 4, &[], &[0x00, 0x01]));
+    comes_online(&mut rig);
+    rig.input(&long(1, &[ONBOARD, 0x00, 0x00, 0x02]));
+    assert_eq!(rig.done(), [changed("onboard_profiles", json!(2))]);
+    // A profile the setting doesn't offer.
+    rig.input(&long(1, &[ONBOARD, 0x00, 0x00, 0x05]));
+    assert_eq!(rig.done(), []);
+    // The DPI button: Solaar reads the profile for its DPI; Famulus asks
+    // nothing, and reports nothing.
+    rig.input(&long(1, &[ONBOARD, 0x10, 0x01]));
+    assert_eq!(rig.done(), []);
+}
+
+#[test]
+fn a_backlight_level_change_on_the_device_is_reported() {
+    // A keyboard backlight with levels (0x1982 version 3).
+    const BACKLIGHT_MODEL: Model = Model {
+        features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x1982, 0, 3)],
+        name: "PRO X 2 DEX",
+        kind: 0,
+    };
+    const BACKLIGHT: u8 = 3;
+    // On, in manual mode, at level 2, fading after 30 s each way.
+    let state = [
+        0x01, 0x18, 0x20, 0x00, 0x00, 0x02, 0x06, 0x00, 0x06, 0x00, 0x06, 0x00,
+    ];
+    let mut rig = dex_with(&BACKLIGHT_MODEL);
+    rig.expect(call(1, BACKLIGHT, 0, &[], &state));
+    // Four levels.
+    rig.expect(call(1, BACKLIGHT, 2, &[], &[0x04]));
+    for _ in 0..5 {
+        rig.expect(call(1, BACKLIGHT, 0, &[], &state));
+    }
+    comes_online(&mut rig);
+    rig.input(&long(1, &[BACKLIGHT, 0x00, 0x01, 0x03]));
+    assert_eq!(rig.done(), [changed("backlight_level", json!(3))]);
+    // Past the last level.
+    rig.input(&long(1, &[BACKLIGHT, 0x00, 0x01, 0x07]));
+    assert_eq!(rig.done(), []);
+}

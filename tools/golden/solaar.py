@@ -2221,6 +2221,74 @@ def connections():
     return vectors
 
 
+# Changes made on the device
+
+#: A device with every feature whose notifications Solaar takes as changes
+#: made on the device, after the feature set.
+CHANGE_FEATURES = [(ONBOARD_PROFILES, 0, 0), (BACKLIGHT2, 0, 0), (HIRES_WHEEL, 0, 0), (BRIGHTNESS_CONTROL, 0, 0)]
+
+
+def change_event(feature, address, data):
+    """A long report from slot 1: the feature's index, then the address."""
+    index = 2 + [f for f, _flags, _version in CHANGE_FEATURES].index(feature)
+    return bytes([0x11, 0x01, index, address]) + bytes(data).ljust(16, b"\0")
+
+
+#: Onboard profiles' DPI button (address 0x10) isn't here: Solaar reads the
+#: active profile to find the DPI it now has, which Famulus doesn't
+#: (m1-logitech, "Changes made on the device").
+SETTING_EVENTS = [
+    ("0x8100: a profile switch", change_event(ONBOARD_PROFILES, 0x00, b"\x00\x02")),
+    ("0x8100: a read-only profile", change_event(ONBOARD_PROFILES, 0x00, b"\x01\x01")),
+    ("0x8100: no profile", change_event(ONBOARD_PROFILES, 0x00, b"\x00\x00")),
+    ("0x8100: another function", change_event(ONBOARD_PROFILES, 0x20, b"\x00\x02")),
+    ("0x1982: a backlight level", change_event(BACKLIGHT2, 0x00, b"\x01\x03")),
+    ("0x1982: another function", change_event(BACKLIGHT2, 0x10, b"\x01\x03")),
+    ("0x2121: ratcheted", change_event(HIRES_WHEEL, 0x10, b"\x01")),
+    ("0x2121: freespinning", change_event(HIRES_WHEEL, 0x10, b"\x00")),
+    ("0x2121: an unusual ratchet", change_event(HIRES_WHEEL, 0x10, b"\x02")),
+    ("0x2121: the wheel turning", change_event(HIRES_WHEEL, 0x00, b"\x11\x00\x05")),
+    ("0x8040: a brightness", change_event(BRIGHTNESS_CONTROL, 0x00, b"\x00\x80")),
+    ("0x8040: switched off", change_event(BRIGHTNESS_CONTROL, 0x10, b"\x00")),
+    ("0x8040: switched on", change_event(BRIGHTNESS_CONTROL, 0x10, b"\x01")),
+    ("0x8040: another function", change_event(BRIGHTNESS_CONTROL, 0x20, b"\x01")),
+]
+
+
+class NoProfiles:
+    """Onboard profiles with nothing read from them. On a switch Solaar
+    reads the profiles from the device's memory, for the DPI and report rate
+    the new one holds. Famulus doesn't read them, so Solaar is given none."""
+
+    profiles = {}
+
+
+def setting_events():
+    vectors = []
+    for case, report in SETTING_EVENTS:
+        fake = FakeDevice((4, 5), [(FEATURE_SET, 0, 0)] + CHANGE_FEATURES, {(BRIGHTNESS_CONTROL, 1): b"\x00\x60"})
+        device = paired(fake)
+        device.protocol  # pinged now, not while processing
+        device._profiles = NoProfiles()
+        device.changed = lambda active=None, alert=None, reason=None, push=False: None
+        changes = []
+        device.setting_callback = lambda _device, sclass, values: changes.append([sclass.name, *values])
+        notification = base.make_notification(report[0], report[1], report[2:])
+        solaar_notifications.process(device, notification)
+        if len(changes) > 1:
+            raise Script(f"{case}: more than one change: {changes}")
+        vectors.append(
+            {
+                "case": case,
+                "features": [[f"{fid:04x}", i + 1, flags, version] for i, (fid, flags, version) in enumerate(fake.table[1:])],
+                "report": report.hex(),
+                "exchanges": without_lookups(fake.log),
+                "changed": changes[0] if changes else None,
+            }
+        )
+    return vectors
+
+
 def main():
     if VERSION != EXPECTED_VERSION:
         sys.exit(f"Solaar {VERSION} is installed; this tool reads {EXPECTED_VERSION}")
@@ -2230,6 +2298,7 @@ def main():
         "discovery": discovery(),
         "battery": battery(),
         "battery_events": battery_events(),
+        "setting_events": setting_events(),
         "classes": classes(),
         "simple": simple(),
         "performance": performance(),
