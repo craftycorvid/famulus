@@ -5,3 +5,4 @@
 pub mod channel;
 pub mod discovery;
 pub mod hidpp;
+pub mod receiver;

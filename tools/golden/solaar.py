@@ -33,8 +33,10 @@ import struct  # noqa: E402
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
 
+from logitech_receiver import base, base_usb, descriptors, exceptions, hidpp10_constants, hidpp20  # noqa: E402
 from logitech_receiver import device as solaar_device  # noqa: E402
-from logitech_receiver import exceptions, hidpp10_constants, hidpp20  # noqa: E402
+from logitech_receiver import notifications as solaar_notifications  # noqa: E402
+from logitech_receiver import receiver as solaar_receiver  # noqa: E402
 
 EXPECTED_VERSION = "1.1.20"
 VERSION = importlib.metadata.version("solaar")
@@ -45,6 +47,8 @@ ROOT_FEATURE = 0x0000
 FEATURE_SET = 0x0001
 #: The data of a long reply, after its header: what Solaar's request returns.
 REPLY_LEN = 16
+#: The data of a short reply.
+SHORT_REPLY_LEN = 3
 
 
 class Script(Exception):
@@ -55,26 +59,47 @@ def hexs(data):
     return bytes(data).hex()
 
 
-def padded(data):
+def padded(data, length=REPLY_LEN):
     data = bytes(data)
-    if len(data) > REPLY_LEN:
-        raise Script(f"a reply of {len(data)} bytes: {data.hex()}")
-    return data + bytes(REPLY_LEN - len(data))
+    if len(data) > length:
+        raise Script(f"a reply of {len(data)} bytes, not {length}: {data.hex()}")
+    return data + bytes(length - len(data))
 
 
 class FakeDevice:
-    """A HID++ 2.0 device: a feature table, and replies by feature and function.
+    """A HID++ endpoint: a device, or a receiver at index 0xFF.
 
-    `features` lists (feature ID, flags, version) from index 1; the root
-    feature is index 0. A reply is bytes, a function of the parameters giving
-    bytes, or an int: a HID++ 2.0 error code.
+    For HID++ 2.0, `features` lists (feature ID, flags, version) from index 1
+    (the root feature is index 0), and `replies` answers by (feature,
+    function). For HID++ 1.0, `registers` answers by (sub-ID, address, first
+    parameter or None). A reply is bytes, a function of the parameters giving
+    bytes, or an int: a HID++ 2.0 or 1.0 error code.
     """
 
-    def __init__(self, protocol=(4, 5), features=(), replies=None):
+    def __init__(self, protocol=(4, 5), features=(), replies=None, registers=None):
         self.protocol = protocol
         self.table = [(ROOT_FEATURE, 0, 0)] + list(features)
         self.replies = dict(replies or {})
+        self.registers = dict(registers or {})
         self.log = []
+
+    def register_call(self, sub_id, address, params, return_error):
+        key = (sub_id, address, params[0] if params else None)
+        reply = self.registers.get(key)
+        if reply is None:
+            raise Script(f"no reply for register {sub_id:02x} {address:02x} ({params.hex()})")
+        if callable(reply):
+            reply = reply(params)
+        entry = {"sub_id": f"{sub_id:02x}", "address": f"{address:02x}", "params": hexs(params)}
+        if isinstance(reply, int):
+            entry["error"] = reply
+            self.log.append(entry)
+            return hidpp10_constants.ErrorCode(reply) if return_error else None
+        # A long read answers long; everything else answers short.
+        reply = padded(reply, REPLY_LEN if sub_id == 0x83 else SHORT_REPLY_LEN)
+        entry["reply"] = hexs(reply)
+        self.log.append(entry)
+        return reply
 
     def index(self, feature):
         for i, (fid, _flags, _version) in enumerate(self.table):
@@ -124,7 +149,7 @@ class FakeLowLevel:
     def request(self, handle, devnumber, request_id, *params, no_reply=False, return_error=False, long_message=False, protocol=1.0):
         data = b"".join(struct.pack("B", p) if isinstance(p, int) else bytes(p) for p in params)
         if request_id >= 0x8000:
-            raise Script(f"register request {request_id:04x}")
+            return self.devices[devnumber].register_call(request_id >> 8, request_id & 0xFF, data, return_error)
         return self.devices[devnumber].feature_call(request_id >> 8, (request_id >> 4) & 0x0F, data)
 
     def find_paired_node(self, receiver_path, index, timeout):
@@ -270,6 +295,286 @@ def discovery():
     return vectors
 
 
+# Receivers
+
+#: HID++ 1.0 error codes the fake receivers answer with.
+INVALID_ADDRESS = 0x02
+UNKNOWN_DEVICE = 0x08
+
+#: What every receiver below answers alike: the configuration-pending,
+#: notification-flags and connected-devices writes.
+RECEIVER_WRITES = {
+    (0x80, 0x03, 0xFF): b"",
+    (0x80, 0x00, 0x00): b"",
+    (0x80, 0x02, 0x02): b"",
+}
+
+
+def connected(count):
+    """The connection register's reply: the number of paired devices."""
+    return {(0x81, 0x02, None): bytes([0x00, count, 0x00])}
+
+
+def notification_flags(flags):
+    return {(0x81, 0x00, None): flags.to_bytes(3, "big") if isinstance(flags, int) and flags >= 0x100 else flags}
+
+
+def receiver_info(max_devices):
+    """Register 0x2B5 sub-register 0x03: a serial (zeroed), then the maximum
+    number of devices at byte 6."""
+    return {(0x83, 0xB5, 0x03): bytes([0x03, 0, 0, 0, 0, 0x00, max_devices])}
+
+
+def pairing(slot, wpid, kind, polling=0x08):
+    """Unifying-style pairing information for `slot`: wpid at bytes 3-4,
+    the kind in byte 7's low nibble."""
+    return {(0x83, 0xB5, 0x20 + slot - 1): bytes([0x20 + slot - 1, 0x00, polling]) + bytes.fromhex(wpid) + bytes([0, 0, kind])}
+
+
+def extended_pairing(slot, switch=0x01):
+    """Extended pairing information: a serial (zeroed) and the power switch."""
+    return {(0x83, 0xB5, 0x30 + slot - 1): bytes([0x30 + slot - 1, 0, 0, 0, 0, 0, 0, 0, 0, switch])}
+
+
+def codename(slot, name):
+    encoded = name.encode("ascii")
+    return {(0x83, 0xB5, 0x40 + slot - 1): bytes([0x40 + slot - 1, len(encoded)]) + encoded}
+
+
+def bolt_pairing(slot, wpid, kind):
+    """Bolt pairing information: the kind, then the wpid low byte first, then
+    a serial (zeroed)."""
+    w = bytes.fromhex(wpid)
+    return {(0x83, 0xB5, 0x50 + slot): bytes([0x50 + slot, kind, w[1], w[0], 0, 0, 0, 0])}
+
+
+def bolt_codename(slot, name, length=None):
+    encoded = name.encode("ascii")
+    size = len(encoded) if length is None else length
+    return {(0x83, 0xB5, 0x60 + slot): bytes([0x60 + slot, 0x01, size]) + encoded}
+
+
+MOUSE, KEYBOARD = 0x02, 0x01
+
+RECEIVER_CASES = [
+    (
+        "lightspeed: one slot, a device with no descriptor and no codename",
+        0xC54D,
+        {
+            **receiver_info(1),
+            **notification_flags(0x000900),
+            **connected(1),
+            **pairing(1, "40B8", MOUSE),
+            **extended_pairing(1),
+            (0x83, 0xB5, 0x40): INVALID_ADDRESS,
+        },
+    ),
+    (
+        "unifying: an empty slot between two devices, a missing serial",
+        0xC52B,
+        {
+            **receiver_info(6),
+            **notification_flags(0x000900),
+            **connected(2),
+            **pairing(1, "4082", MOUSE),
+            **extended_pairing(1),
+            (0x83, 0xB5, 0x21): UNKNOWN_DEVICE,
+            **pairing(3, "2B0A", KEYBOARD),
+            (0x83, 0xB5, 0x32): INVALID_ADDRESS,
+            (0x83, 0xD5, None): INVALID_ADDRESS,
+            **codename(3, "K999"),
+        },
+    ),
+    (
+        "unifying: a maximum out of range, no devices",
+        0xC532,
+        {
+            **receiver_info(9),
+            **notification_flags(0x000100),
+            **connected(0),
+        },
+    ),
+    (
+        "nano: no receiver information, no flags, the undocumented registers",
+        0xC534,
+        {
+            (0x83, 0xB5, 0x03): INVALID_ADDRESS,
+            (0x81, 0x00, None): INVALID_ADDRESS,
+            **connected(1),
+            (0x83, 0xB5, 0x20): INVALID_ADDRESS,
+            (0x83, 0xB5, 0x04): bytes([0x04, 0x00, 0x00, 0x40, 0x38]),
+            (0x83, 0xB5, 0x30): INVALID_ADDRESS,
+            (0x83, 0xD5, None): bytes([0x00, 0, 0, 0, 0]),
+        },
+    ),
+    (
+        # Solaar looks in every slot for the device the count promises.
+        "nano: neither pairing register, in any slot",
+        0xC52F,
+        {
+            **receiver_info(1),
+            **notification_flags(0x000900),
+            **connected(1),
+            **{(0x83, 0xB5, 0x20 + i): INVALID_ADDRESS for i in range(7)},
+            (0x83, 0xB5, 0x04): INVALID_ADDRESS,
+        },
+    ),
+    (
+        "bolt: an empty slot, then a device with a codename",
+        0xC548,
+        {
+            (0x83, 0xFB, None): bytes(16),
+            **notification_flags(0x000900),
+            **connected(1),
+            (0x83, 0xB5, 0x51): UNKNOWN_DEVICE,
+            **bolt_pairing(2, "B35B", KEYBOARD),
+            **bolt_codename(2, "MX Keys S", length=20),
+        },
+    ),
+    (
+        "27 MHz: no pairing registers",
+        0xC517,
+        {
+            **notification_flags(0x000900),
+            **connected(2),
+        },
+    ),
+]
+
+
+def solaar_receiver_for(product, registers):
+    """Solaar's receiver class for `product`, over a fake endpoint."""
+    info = base_usb.KNOWN_RECEIVERS[product]
+    fake = FakeDevice(registers={**RECEIVER_WRITES, **registers})
+    low = FakeLowLevel({0xFF: fake})
+    rclass = solaar_receiver.receiver_class_mapping.get(info["receiver_kind"], solaar_receiver.Receiver)
+    return fake, low, rclass(low, info["receiver_kind"], info, 1, "/dev/fake-receiver", product)
+
+
+def wpid_text(wpid):
+    return wpid.lower() if wpid else None
+
+
+def receivers():
+    vectors = []
+    for case, product, registers in RECEIVER_CASES:
+        info = base_usb.KNOWN_RECEIVERS[product]
+        try:
+            fake, _low, receiver = solaar_receiver_for(product, registers)
+            # Solaar's listener: notifications on, then the paired devices,
+            # then the connected-devices trigger.
+            flags = receiver.enable_connection_notifications()
+            devices = list(receiver)
+            receiver.notify_devices()
+        except Script as e:
+            raise Script(f"{case}: {e}") from e
+        vectors.append(
+            {
+                "case": case,
+                "family": info["receiver_kind"].lower(),
+                "usb": f"{info['vendor_id']:04x}:{product:04x}",
+                "product_max_devices": info.get("max_devices"),
+                "described": sorted(wpid_text(d.wpid) for d in devices if descriptors.get_wpid(d.wpid)),
+                "exchanges": fake.log,
+                "max_devices": receiver.max_devices,
+                "flags": int(flags) if flags is not None else None,
+                "paired": [
+                    [
+                        d.number,
+                        wpid_text(d.wpid),
+                        str(d._kind) if d._kind is not None else None,
+                        # Read from the receiver only for a wpid with no descriptor.
+                        None if descriptors.get_wpid(d.wpid) else d._codename,
+                    ]
+                    for d in devices
+                ],
+            }
+        )
+    return vectors
+
+
+# Connection notifications
+
+LIGHTSPEED_DEX = (0xC54D, 1, "40B8", MOUSE)
+
+CONNECTION_CASES = [
+    ("link up", LIGHTSPEED_DEX, "100141 0c 02b840"),
+    ("link down", LIGHTSPEED_DEX, "100141 0c 42b840"),
+    ("link up, encrypted, with a payload", LIGHTSPEED_DEX, "100141 0c a2b840"),
+    ("a connection with no protocol", LIGHTSPEED_DEX, "100141 00 02b840"),
+    ("powered on", LIGHTSPEED_DEX, "10014b 01 000000"),
+    ("a power notification that isn't powered on", LIGHTSPEED_DEX, "10014b 02 000000"),
+    ("raw input", LIGHTSPEED_DEX, "100149 03 000000"),
+    ("a disconnection of an unknown type", LIGHTSPEED_DEX, "100140 01 000000"),
+    ("unpaired, from a receiver that doesn't re-pair", LIGHTSPEED_DEX, "100140 02 000000"),
+    ("unpaired, from a receiver that re-pairs", (0xC534, 1, "4038", MOUSE), "100140 02 000000"),
+    ("unpaired, from a Bolt receiver", (0xC548, 2, "B35B", KEYBOARD), "100240 02 000000"),
+    ("DJ: connected", LIGHTSPEED_DEX, "200142 00" + "00" * 11),
+    ("DJ: link lost", LIGHTSPEED_DEX, "200142 01" + "00" * 11),
+    ("DJ: paired", LIGHTSPEED_DEX, "200141 00" + "00" * 11),
+    ("DJ: unpaired", LIGHTSPEED_DEX, "200140 00" + "00" * 11),
+    ("DJ: a mouse report", LIGHTSPEED_DEX, "200102 00" + "00" * 11),
+    ("27 MHz: connected", (0xC517, 1, "0022", MOUSE), "100141 02 000022"),
+    ("27 MHz: a keyboard, encrypted", (0xC517, 3, "0041", KEYBOARD), "100341 02 800041"),
+    ("a reply, not a notification", LIGHTSPEED_DEX, "10ff8102 000900"),
+]
+
+
+def connections():
+    vectors = []
+    for case, (product, slot, wpid, kind), report in CONNECTION_CASES:
+        report = bytes.fromhex(report.replace(" ", ""))
+        info = base_usb.KNOWN_RECEIVERS[product]
+        fake, low, receiver = solaar_receiver_for(
+            product,
+            {
+                **receiver_info(6),
+                (0x83, 0xFB, None): bytes(16),
+                # Asked for a device with no descriptor, before the log starts.
+                (0x83, 0xB5, 0x40 + slot - 1): INVALID_ADDRESS,
+                (0x83, 0xB5, 0x60 + slot): INVALID_ADDRESS,
+            },
+        )
+        pairing_info = {
+            "wpid": wpid,
+            "kind": hidpp10_constants.DEVICE_KIND[kind],
+            "serial": None,
+            "polling": None,
+            "power_switch": None,
+        }
+        device = solaar_device.Device(low, receiver, slot, True, pairing_info=pairing_info)
+        receiver._devices[slot] = device
+        changes = []
+        device.changed = lambda active=None, alert=None, reason=None, push=False: changes.append(active)
+        fake.log.clear()
+
+        event = None
+        notification = base.make_notification(report[0], report[1], report[2:])
+        # Solaar's listener ignores DJ pairing notifications before processing.
+        if notification is not None and not (notification.sub_id == 0x41 and notification.report_id == base.DJ_MESSAGE_ID):
+            paired = None
+            if notification.sub_id == 0x41 and notification.report_id != base.DJ_MESSAGE_ID and notification.address:
+                _online, _encrypted, nwpid, nkind = receiver.notification_information(slot, notification)
+                paired = [wpid_text(nwpid), str(nkind) if nkind is not None else None]
+            solaar_notifications.process(device, notification)
+            if device.wpid is None:
+                event = {"slot": slot, "link": "unpaired"}
+            elif changes and changes[-1] is not None:
+                event = {"slot": slot, "link": "up" if changes[-1] else "down"}
+                if paired:
+                    event["wpid"], event["kind"] = paired
+        vectors.append(
+            {
+                "case": case,
+                "family": info["receiver_kind"].lower(),
+                "report": report.hex(),
+                "exchanges": fake.log,
+                "event": event,
+            }
+        )
+    return vectors
+
+
 def main():
     if VERSION != EXPECTED_VERSION:
         sys.exit(f"Solaar {VERSION} is installed; this tool reads {EXPECTED_VERSION}")
@@ -277,6 +582,8 @@ def main():
         "solaar": VERSION,
         "generated_by": "tools/golden/solaar.py",
         "discovery": discovery(),
+        "receivers": receivers(),
+        "connections": connections(),
     }
     OUT.write_text(json.dumps(golden, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"solaar golden: wrote {OUT.relative_to(ROOT)}")

@@ -169,7 +169,7 @@ fn parse(report: &[u8]) -> Option<(u8, u8, &[u8])> {
 }
 
 /// A HID++ 1.0 error reply's code, as what it means for the request.
-fn hidpp10_error(code: u8) -> Error {
+pub fn hidpp10_error(code: u8) -> Error {
     match code {
         UNKNOWN_DEVICE | RESOURCE_ERROR => Error::Unreachable,
         _ => Error::Refused(hidpp10_name(code)),

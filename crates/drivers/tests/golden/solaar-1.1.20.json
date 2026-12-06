@@ -428,5 +428,746 @@
    "kind": null,
    "firmware": []
   }
+ ],
+ "receivers": [
+  {
+   "case": "lightspeed: one slot, a device with no descriptor and no codename",
+   "family": "lightspeed",
+   "usb": "046d:c54d",
+   "product_max_devices": null,
+   "described": [],
+   "exchanges": [
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "03",
+     "reply": "03000000000001000000000000000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "03",
+     "params": "ff",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "00",
+     "params": "000900",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "81",
+     "address": "00",
+     "params": "",
+     "reply": "000900"
+    },
+    {
+     "sub_id": "81",
+     "address": "02",
+     "params": "",
+     "reply": "000100"
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "20",
+     "reply": "20000840b80000020000000000000000"
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "30",
+     "reply": "30000000000000000001000000000000"
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "40",
+     "error": 2
+    },
+    {
+     "sub_id": "80",
+     "address": "02",
+     "params": "02",
+     "reply": "000000"
+    }
+   ],
+   "max_devices": 1,
+   "flags": 2304,
+   "paired": [
+    [
+     1,
+     "40b8",
+     "mouse",
+     null
+    ]
+   ]
+  },
+  {
+   "case": "unifying: an empty slot between two devices, a missing serial",
+   "family": "unifying",
+   "usb": "046d:c52b",
+   "product_max_devices": null,
+   "described": [
+    "4082"
+   ],
+   "exchanges": [
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "03",
+     "reply": "03000000000006000000000000000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "03",
+     "params": "ff",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "00",
+     "params": "000900",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "81",
+     "address": "00",
+     "params": "",
+     "reply": "000900"
+    },
+    {
+     "sub_id": "81",
+     "address": "02",
+     "params": "",
+     "reply": "000200"
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "20",
+     "reply": "20000840820000020000000000000000"
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "30",
+     "reply": "30000000000000000001000000000000"
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "21",
+     "error": 8
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "22",
+     "reply": "2200082b0a0000010000000000000000"
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "32",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "d5",
+     "params": "",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "42",
+     "reply": "42044b39393900000000000000000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "02",
+     "params": "02",
+     "reply": "000000"
+    }
+   ],
+   "max_devices": 6,
+   "flags": 2304,
+   "paired": [
+    [
+     1,
+     "4082",
+     "mouse",
+     null
+    ],
+    [
+     3,
+     "2b0a",
+     "keyboard",
+     "K999"
+    ]
+   ]
+  },
+  {
+   "case": "unifying: a maximum out of range, no devices",
+   "family": "unifying",
+   "usb": "046d:c532",
+   "product_max_devices": null,
+   "described": [],
+   "exchanges": [
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "03",
+     "reply": "03000000000009000000000000000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "03",
+     "params": "ff",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "00",
+     "params": "000900",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "81",
+     "address": "00",
+     "params": "",
+     "reply": "000100"
+    },
+    {
+     "sub_id": "81",
+     "address": "02",
+     "params": "",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "02",
+     "params": "02",
+     "reply": "000000"
+    }
+   ],
+   "max_devices": 1,
+   "flags": 256,
+   "paired": []
+  },
+  {
+   "case": "nano: no receiver information, no flags, the undocumented registers",
+   "family": "nano",
+   "usb": "046d:c534",
+   "product_max_devices": 2,
+   "described": [
+    "4038"
+   ],
+   "exchanges": [
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "03",
+     "error": 2
+    },
+    {
+     "sub_id": "80",
+     "address": "03",
+     "params": "ff",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "00",
+     "params": "000900",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "81",
+     "address": "00",
+     "params": "",
+     "error": 2
+    },
+    {
+     "sub_id": "81",
+     "address": "02",
+     "params": "",
+     "reply": "000100"
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "20",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "04",
+     "reply": "04000040380000000000000000000000"
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "30",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "d5",
+     "params": "",
+     "reply": "00000000000000000000000000000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "02",
+     "params": "02",
+     "reply": "000000"
+    }
+   ],
+   "max_devices": 2,
+   "flags": null,
+   "paired": [
+    [
+     1,
+     "4038",
+     "unknown",
+     null
+    ]
+   ]
+  },
+  {
+   "case": "nano: neither pairing register, in any slot",
+   "family": "nano",
+   "usb": "046d:c52f",
+   "product_max_devices": null,
+   "described": [],
+   "exchanges": [
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "03",
+     "reply": "03000000000001000000000000000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "03",
+     "params": "ff",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "00",
+     "params": "000900",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "81",
+     "address": "00",
+     "params": "",
+     "reply": "000900"
+    },
+    {
+     "sub_id": "81",
+     "address": "02",
+     "params": "",
+     "reply": "000100"
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "20",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "04",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "21",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "04",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "22",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "04",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "23",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "04",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "24",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "04",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "25",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "04",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "26",
+     "error": 2
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "04",
+     "error": 2
+    },
+    {
+     "sub_id": "80",
+     "address": "02",
+     "params": "02",
+     "reply": "000000"
+    }
+   ],
+   "max_devices": 1,
+   "flags": 2304,
+   "paired": []
+  },
+  {
+   "case": "bolt: an empty slot, then a device with a codename",
+   "family": "bolt",
+   "usb": "046d:c548",
+   "product_max_devices": 6,
+   "described": [],
+   "exchanges": [
+    {
+     "sub_id": "83",
+     "address": "fb",
+     "params": "",
+     "reply": "00000000000000000000000000000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "03",
+     "params": "ff",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "00",
+     "params": "000900",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "81",
+     "address": "00",
+     "params": "",
+     "reply": "000900"
+    },
+    {
+     "sub_id": "81",
+     "address": "02",
+     "params": "",
+     "reply": "000100"
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "51",
+     "error": 8
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "52",
+     "reply": "52015bb3000000000000000000000000"
+    },
+    {
+     "sub_id": "83",
+     "address": "b5",
+     "params": "6201",
+     "reply": "6201144d58204b657973205300000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "02",
+     "params": "02",
+     "reply": "000000"
+    }
+   ],
+   "max_devices": 6,
+   "flags": 2304,
+   "paired": [
+    [
+     2,
+     "b35b",
+     "keyboard",
+     "MX Keys S\u0000\u0000\u0000\u0000"
+    ]
+   ]
+  },
+  {
+   "case": "27 MHz: no pairing registers",
+   "family": "27mhz",
+   "usb": "046d:c517",
+   "product_max_devices": 4,
+   "described": [],
+   "exchanges": [
+    {
+     "sub_id": "80",
+     "address": "03",
+     "params": "ff",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "80",
+     "address": "00",
+     "params": "000900",
+     "reply": "000000"
+    },
+    {
+     "sub_id": "81",
+     "address": "00",
+     "params": "",
+     "reply": "000900"
+    },
+    {
+     "sub_id": "81",
+     "address": "02",
+     "params": "",
+     "reply": "000200"
+    },
+    {
+     "sub_id": "80",
+     "address": "02",
+     "params": "02",
+     "reply": "000000"
+    }
+   ],
+   "max_devices": 4,
+   "flags": 2304,
+   "paired": []
+  }
+ ],
+ "connections": [
+  {
+   "case": "link up",
+   "family": "lightspeed",
+   "report": "1001410c02b840",
+   "exchanges": [],
+   "event": {
+    "slot": 1,
+    "link": "up",
+    "wpid": "40b8",
+    "kind": "mouse"
+   }
+  },
+  {
+   "case": "link down",
+   "family": "lightspeed",
+   "report": "1001410c42b840",
+   "exchanges": [
+    {
+     "sub_id": "80",
+     "address": "03",
+     "params": "ff",
+     "reply": "000000"
+    }
+   ],
+   "event": {
+    "slot": 1,
+    "link": "down",
+    "wpid": "40b8",
+    "kind": "mouse"
+   }
+  },
+  {
+   "case": "link up, encrypted, with a payload",
+   "family": "lightspeed",
+   "report": "1001410ca2b840",
+   "exchanges": [],
+   "event": {
+    "slot": 1,
+    "link": "up",
+    "wpid": "40b8",
+    "kind": "mouse"
+   }
+  },
+  {
+   "case": "a connection with no protocol",
+   "family": "lightspeed",
+   "report": "1001410002b840",
+   "exchanges": [],
+   "event": null
+  },
+  {
+   "case": "powered on",
+   "family": "lightspeed",
+   "report": "10014b01000000",
+   "exchanges": [],
+   "event": {
+    "slot": 1,
+    "link": "up"
+   }
+  },
+  {
+   "case": "a power notification that isn't powered on",
+   "family": "lightspeed",
+   "report": "10014b02000000",
+   "exchanges": [],
+   "event": null
+  },
+  {
+   "case": "raw input",
+   "family": "lightspeed",
+   "report": "10014903000000",
+   "exchanges": [],
+   "event": null
+  },
+  {
+   "case": "a disconnection of an unknown type",
+   "family": "lightspeed",
+   "report": "10014001000000",
+   "exchanges": [],
+   "event": null
+  },
+  {
+   "case": "unpaired, from a receiver that doesn't re-pair",
+   "family": "lightspeed",
+   "report": "10014002000000",
+   "exchanges": [],
+   "event": {
+    "slot": 1,
+    "link": "unpaired"
+   }
+  },
+  {
+   "case": "unpaired, from a receiver that re-pairs",
+   "family": "nano",
+   "report": "10014002000000",
+   "exchanges": [],
+   "event": {
+    "slot": 1,
+    "link": "unpaired"
+   }
+  },
+  {
+   "case": "unpaired, from a Bolt receiver",
+   "family": "bolt",
+   "report": "10024002000000",
+   "exchanges": [],
+   "event": {
+    "slot": 2,
+    "link": "unpaired"
+   }
+  },
+  {
+   "case": "DJ: connected",
+   "family": "lightspeed",
+   "report": "200142000000000000000000000000",
+   "exchanges": [],
+   "event": {
+    "slot": 1,
+    "link": "up"
+   }
+  },
+  {
+   "case": "DJ: link lost",
+   "family": "lightspeed",
+   "report": "200142010000000000000000000000",
+   "exchanges": [],
+   "event": {
+    "slot": 1,
+    "link": "down"
+   }
+  },
+  {
+   "case": "DJ: paired",
+   "family": "lightspeed",
+   "report": "200141000000000000000000000000",
+   "exchanges": [],
+   "event": null
+  },
+  {
+   "case": "DJ: unpaired",
+   "family": "lightspeed",
+   "report": "200140000000000000000000000000",
+   "exchanges": [],
+   "event": null
+  },
+  {
+   "case": "DJ: a mouse report",
+   "family": "lightspeed",
+   "report": "200102000000000000000000000000",
+   "exchanges": [],
+   "event": null
+  },
+  {
+   "case": "27 MHz: connected",
+   "family": "27mhz",
+   "report": "10014102000022",
+   "exchanges": [],
+   "event": {
+    "slot": 1,
+    "link": "up",
+    "wpid": "0022",
+    "kind": "mouse"
+   }
+  },
+  {
+   "case": "27 MHz: a keyboard, encrypted",
+   "family": "27mhz",
+   "report": "10034102800041",
+   "exchanges": [],
+   "event": {
+    "slot": 3,
+    "link": "up",
+    "wpid": "0041",
+    "kind": "keyboard"
+   }
+  },
+  {
+   "case": "a reply, not a notification",
+   "family": "lightspeed",
+   "report": "10ff8102000900",
+   "exchanges": [],
+   "event": null
+  }
  ]
 }
