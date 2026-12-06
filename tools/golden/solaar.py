@@ -548,14 +548,26 @@ def battery_events():
 # Settings
 
 #: Solaar's setting classes Famulus leaves out (m1-logitech, "Scope
-#: boundaries"): those that need Centurion, those that divert input to
-#: Solaar's rules, and per-key lighting.
+#: boundaries"): those that need Centurion; those that divert input to
+#: Solaar's rules, wheels' included; per-key lighting; and Solaar's software
+#: RGB control on 0x8071.
 DIVERTING = {"DivertKeys", "DivertCrown", "DivertGkeys", "Gesture2Divert", "SpeedChange"}
+WHEEL_MODES = {"LowresMode", "HiresMode", "ThumbMode"}
+RGB_CONTROL = {
+    "RGBControl",
+    "RGBEffectSetting",
+    "RGBIdleEffect",
+    "RGBIdleTimeout",
+    "RGBSleepTimeout",
+    "RgbStartupAnimation",
+    "RgbShutdownAnimation",
+}
 
 
 def excluded(sclass):
     centurion = sclass.name.startswith(("headset-", "headset_", "logivoice-"))
-    return centurion or sclass.__name__ in DIVERTING or sclass.__name__ == "PerKeyLighting"
+    left_out = DIVERTING | WHEEL_MODES | RGB_CONTROL | {"PerKeyLighting"}
+    return centurion or sclass.__name__ in left_out
 
 
 def classes():

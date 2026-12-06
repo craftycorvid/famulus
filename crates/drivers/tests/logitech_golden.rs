@@ -492,17 +492,10 @@ fn spec_kinds(name: &str) -> &'static [Kind] {
         | "side-scroll"
         | "fn-swap"
         | "hi-res-scroll"
-        | "lowres-scroll-mode"
         | "hires-smooth-invert"
         | "hires-smooth-resolution"
-        | "hires-scroll-mode"
         | "thumb-scroll-invert"
-        | "thumb-scroll-mode"
         | "led_control"
-        | "rgb_control"
-        | "rgb_idle_effect"
-        | "rgb_startup_animation"
-        | "rgb_shutdown_animation"
         | "crown-smooth"
         | "mr-key-led" => &[Toggle],
         "dpi-old"
@@ -512,8 +505,6 @@ fn spec_kinds(name: &str) -> &'static [Kind] {
         | "report_rate"
         | "report_rate_extended"
         | "backlight"
-        | "rgb_idle_timeout"
-        | "rgb_sleep_timeout"
         | "multiplatform"
         | "change-host"
         | "haptic-play" => &[Choice],
@@ -538,7 +529,7 @@ fn spec_kinds(name: &str) -> &'static [Kind] {
         | "m-key-leds"
         | "gesture2-gestures" => &[ChoiceMap],
         "equalizer" | "gesture2-params" => &[MultiRange],
-        "led_zone_" | "rgb_zone_" => &[Effect],
+        "led_zone_" => &[Effect],
         _ => &[],
     }
 }
@@ -565,7 +556,7 @@ fn every_solaar_setting_class_is_ported_or_excluded() {
             (status, _) => panic!("{} is {status} in the spec", entry.class),
         }
     }
-    assert_eq!((ported, excluded), (60, 32));
+    assert_eq!((ported, excluded), (50, 42));
 }
 
 /// A built setting's spec as the golden file has it.
@@ -697,11 +688,9 @@ fn simple_settings_build_read_and_write_as_solaar_does() {
             "DualPlatform",
             "FnSwap",
             "HiResScroll",
-            "HiresMode",
             "HiresSmoothInvert",
             "HiresSmoothResolution",
             "K375sFnSwap",
-            "LowresMode",
             "MRKeyLED",
             "NewFnSwap",
             "PointerSpeed",
@@ -716,7 +705,6 @@ fn simple_settings_build_read_and_write_as_solaar_does() {
             "SmartShift",
             "SmartShiftEnhanced",
             "ThumbInvert",
-            "ThumbMode",
         ],
         "every simple class has a vector"
     );

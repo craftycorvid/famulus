@@ -2616,7 +2616,7 @@
   [
    "LowresMode",
    "lowres-scroll-mode",
-   "ported"
+   "excluded"
   ],
   [
    "HiresSmoothInvert",
@@ -2631,7 +2631,7 @@
   [
    "HiresMode",
    "hires-scroll-mode",
-   "ported"
+   "excluded"
   ],
   [
    "ScrollRatchet",
@@ -2666,7 +2666,7 @@
   [
    "ThumbMode",
    "thumb-scroll-mode",
-   "ported"
+   "excluded"
   ],
   [
    "OnboardProfiles",
@@ -2746,12 +2746,12 @@
   [
    "RGBControl",
    "rgb_control",
-   "ported"
+   "excluded"
   ],
   [
    "RGBEffectSetting",
    "rgb_zone_",
-   "ported"
+   "excluded"
   ],
   [
    "PerKeyLighting",
@@ -2766,27 +2766,27 @@
   [
    "RGBIdleEffect",
    "rgb_idle_effect",
-   "ported"
+   "excluded"
   ],
   [
    "RGBIdleTimeout",
    "rgb_idle_timeout",
-   "ported"
+   "excluded"
   ],
   [
    "RGBSleepTimeout",
    "rgb_sleep_timeout",
-   "ported"
+   "excluded"
   ],
   [
    "RgbStartupAnimation",
    "rgb_startup_animation",
-   "ported"
+   "excluded"
   ],
   [
    "RgbShutdownAnimation",
    "rgb_shutdown_animation",
-   "ported"
+   "excluded"
   ],
   [
    "FnSwap",
@@ -3225,55 +3225,9 @@
    ],
    "registers": [],
    "build": [],
-   "settings": [
-    {
-     "class": "LowresMode",
-     "id": "lowres-scroll-mode",
-     "label": "Scroll Wheel Diversion",
-     "description": "Make scroll wheel send LOWRES_WHEEL HID++ notifications (which trigger Solaar rules but are otherwise ignored).",
-     "kind": "toggle"
-    }
-   ],
-   "reads": [
-    {
-     "setting": "lowres-scroll-mode",
-     "value": false,
-     "exchanges": [
-      {
-       "feature": "2130",
-       "function": 0,
-       "params": "",
-       "reply": "00000000000000000000000000000000"
-      }
-     ]
-    }
-   ],
-   "writes": [
-    {
-     "setting": "lowres-scroll-mode",
-     "value": true,
-     "exchanges": [
-      {
-       "feature": "2130",
-       "function": 1,
-       "params": "01",
-       "reply": "01000000000000000000000000000000"
-      }
-     ]
-    },
-    {
-     "setting": "lowres-scroll-mode",
-     "value": false,
-     "exchanges": [
-      {
-       "feature": "2130",
-       "function": 1,
-       "params": "00",
-       "reply": "00000000000000000000000000000000"
-      }
-     ]
-    }
-   ]
+   "settings": [],
+   "reads": [],
+   "writes": []
   },
   {
    "case": "the hires wheel's three bits",
@@ -3308,13 +3262,6 @@
      "label": "Scroll Wheel Resolution",
      "description": "High-sensitivity mode for vertical scroll with the wheel. Set to ignore if scrolling is abnormally fast or slow",
      "kind": "toggle"
-    },
-    {
-     "class": "HiresMode",
-     "id": "hires-scroll-mode",
-     "label": "Scroll Wheel Diversion",
-     "description": "Make scroll wheel send HIRES_WHEEL HID++ notifications (which trigger Solaar rules but are otherwise ignored).",
-     "kind": "toggle"
     }
    ],
    "reads": [
@@ -3333,18 +3280,6 @@
     {
      "setting": "hires-smooth-resolution",
      "value": true,
-     "exchanges": [
-      {
-       "feature": "2121",
-       "function": 1,
-       "params": "",
-       "reply": "06000000000000000000000000000000"
-      }
-     ]
-    },
-    {
-     "setting": "hires-scroll-mode",
-     "value": false,
      "exchanges": [
       {
        "feature": "2121",
@@ -3413,36 +3348,6 @@
        "function": 2,
        "params": "04",
        "reply": "04000000000000000000000000000000"
-      }
-     ]
-    },
-    {
-     "setting": "hires-scroll-mode",
-     "value": true,
-     "exchanges": [
-      {
-       "feature": "2121",
-       "function": 1,
-       "params": "",
-       "reply": "06000000000000000000000000000000"
-      },
-      {
-       "feature": "2121",
-       "function": 2,
-       "params": "07",
-       "reply": "07000000000000000000000000000000"
-      }
-     ]
-    },
-    {
-     "setting": "hires-scroll-mode",
-     "value": false,
-     "exchanges": [
-      {
-       "feature": "2121",
-       "function": 1,
-       "params": "",
-       "reply": "06000000000000000000000000000000"
       }
      ]
     }
@@ -4788,31 +4693,12 @@
      "label": "Thumb Wheel Direction",
      "description": "Invert thumb wheel scroll direction.",
      "kind": "toggle"
-    },
-    {
-     "class": "ThumbMode",
-     "id": "thumb-scroll-mode",
-     "label": "Thumb Wheel Diversion",
-     "description": "Make thumb wheel send THUMB_WHEEL HID++ notifications (which trigger Solaar rules but are otherwise ignored).",
-     "kind": "toggle"
     }
    ],
    "reads": [
     {
      "setting": "thumb-scroll-invert",
      "value": true,
-     "exchanges": [
-      {
-       "feature": "2150",
-       "function": 1,
-       "params": "",
-       "reply": "00010000000000000000000000000000"
-      }
-     ]
-    },
-    {
-     "setting": "thumb-scroll-mode",
-     "value": false,
      "exchanges": [
       {
        "feature": "2150",
@@ -4851,36 +4737,6 @@
        "function": 2,
        "params": "0000",
        "reply": "00000000000000000000000000000000"
-      }
-     ]
-    },
-    {
-     "setting": "thumb-scroll-mode",
-     "value": true,
-     "exchanges": [
-      {
-       "feature": "2150",
-       "function": 1,
-       "params": "",
-       "reply": "00010000000000000000000000000000"
-      },
-      {
-       "feature": "2150",
-       "function": 2,
-       "params": "0101",
-       "reply": "01010000000000000000000000000000"
-      }
-     ]
-    },
-    {
-     "setting": "thumb-scroll-mode",
-     "value": false,
-     "exchanges": [
-      {
-       "feature": "2150",
-       "function": 1,
-       "params": "",
-       "reply": "00010000000000000000000000000000"
       }
      ]
     }
