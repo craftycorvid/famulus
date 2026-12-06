@@ -2,8 +2,8 @@
 //! The JSON shapes of the device types and the M1 setting fields.
 
 use famulus_model::{
-    Battery, BatteryState, DeviceInfo, DeviceKind, DeviceStatus, Group, Kind, Persistence,
-    SettingSpec, Snapshot, SupportLevel,
+    Battery, BatteryState, Choice, DeviceInfo, DeviceKind, DeviceStatus, EffectSpec, Group, Kind,
+    ParamKind, ParamSpec, Persistence, SettingSpec, Snapshot, SupportLevel,
 };
 use serde_json::{Map, json};
 
@@ -138,6 +138,50 @@ fn a_gradient_is_named_gradient() {
     assert_eq!(
         serde_json::to_value(Kind::Gradient).unwrap(),
         json!("gradient")
+    );
+}
+
+#[test]
+fn effects_are_left_out_when_empty_and_round_trip_when_set() {
+    let plain = SettingSpec::new("led_zone_1", "LEDs Primary", Kind::Effect, Group::Lighting);
+    let value = serde_json::to_value(&plain).unwrap();
+    assert!(value.get("effects").is_none(), "{value}");
+    assert_eq!(value["kind"], json!("effect"));
+
+    let with = plain.effects(vec![
+        EffectSpec {
+            value: json!(0),
+            label: "Disabled".into(),
+            params: vec![],
+        },
+        EffectSpec {
+            value: json!(10),
+            label: "Breathe".into(),
+            params: vec![
+                ParamSpec::color("color", "Color"),
+                ParamSpec::range("period", "Period", 1000, 20000).default_value(json!(5000)),
+                ParamSpec::choice("form", "Waveform", vec![Choice(json!(0), "Default".into())]),
+            ],
+        },
+    ]);
+    let value = serde_json::to_value(&with).unwrap();
+    assert_eq!(
+        value["effects"],
+        json!([
+            {"value": 0, "label": "Disabled", "params": []},
+            {"value": 10, "label": "Breathe", "params": [
+                {"key": "color", "label": "Color", "kind": "color", "minimum": 0, "maximum": 0},
+                {"key": "period", "label": "Period", "kind": "range", "minimum": 1000,
+                 "maximum": 20000, "default": 5000},
+                {"key": "form", "label": "Waveform", "kind": "choice", "minimum": 0, "maximum": 0,
+                 "choices": [[0, "Default"]]},
+            ]},
+        ])
+    );
+    assert_eq!(serde_json::from_value::<SettingSpec>(value).unwrap(), with);
+    assert_eq!(
+        serde_json::to_value(ParamKind::Range).unwrap(),
+        json!("range")
     );
 }
 

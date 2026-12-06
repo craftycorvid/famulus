@@ -36,6 +36,9 @@ pub enum Kind {
     /// A steady `"#rrggbb"`, or `{"duration": ms, "stops": [[position, "#rrggbb"], …]}`:
     /// the duration within `minimum..=maximum`, 1..=`max_items` stops at positions 0–100.
     Gradient,
+    /// One of `effects` and exactly the parameters it takes:
+    /// `{"effect": <its value>, "<parameter>": <value>, …}`, such as a lighting zone's.
+    Effect,
 }
 
 /// UI sections, in display order. Serialized by name (`"PERFORMANCE"`), as the prototype does.
@@ -55,6 +58,88 @@ pub enum Group {
 /// Serialized as `[value, label]`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Choice(pub Value, pub String);
+
+/// One effect an `Effect` setting can show, and the parameters it takes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EffectSpec {
+    /// What the driver understands, such as the device's own effect number.
+    pub value: Value,
+    pub label: String,
+    #[serde(default)]
+    pub params: Vec<ParamSpec>,
+}
+
+/// One parameter of an effect, such as its colour or period.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ParamSpec {
+    /// Its key in the effect's value.
+    pub key: String,
+    pub label: String,
+    pub kind: ParamKind,
+    /// A `Range` parameter's bounds.
+    #[serde(default)]
+    pub minimum: i64,
+    #[serde(default)]
+    pub maximum: i64,
+    /// A `Choice` parameter's options.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<Choice>,
+    /// What famulusctl uses when it's left out and the effect changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<Value>,
+}
+
+/// What an effect parameter takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ParamKind {
+    /// `"#rrggbb"`.
+    Color,
+    /// An integer in `minimum..=maximum`.
+    Range,
+    /// One of `choices`.
+    Choice,
+}
+
+impl ParamSpec {
+    pub fn color(key: &str, label: &str) -> Self {
+        Self::new(key, label, ParamKind::Color)
+    }
+
+    pub fn range(key: &str, label: &str, minimum: i64, maximum: i64) -> Self {
+        Self {
+            minimum,
+            maximum,
+            ..Self::new(key, label, ParamKind::Range)
+        }
+    }
+
+    pub fn choice(key: &str, label: &str, choices: Vec<Choice>) -> Self {
+        Self {
+            choices,
+            ..Self::new(key, label, ParamKind::Choice)
+        }
+    }
+
+    pub fn default_value(mut self, value: Value) -> Self {
+        self.default = Some(value);
+        self
+    }
+
+    fn new(key: &str, label: &str, kind: ParamKind) -> Self {
+        Self {
+            key: key.into(),
+            label: label.into(),
+            kind,
+            minimum: 0,
+            maximum: 0,
+            choices: Vec::new(),
+            default: None,
+        }
+    }
+}
 
 /// What happens to a value once the device accepts it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -93,7 +178,8 @@ pub struct SettingSpec {
     pub unit: String,
     /// `MultiRange` / `ChoiceMap` keys, in order, as `[key, label]`.
     pub keys: Vec<(Value, String)>,
-    /// `ChoiceMap` options per key, as `[key, [[value, label], …]]`.
+    /// `ChoiceMap` options per key, as `[key, [[value, label], …]]`. A key
+    /// with no entry here takes `choices`, so a long shared list is sent once.
     pub key_choices: Vec<(Value, Vec<Choice>)>,
     /// `DpiPresets`: the most stages the device holds.
     pub max_items: i64,
@@ -115,6 +201,9 @@ pub struct SettingSpec {
     /// current value; famulusctl merges a map's missing keys from it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
+    /// `Effect`: the effects to choose from, each with its parameters.
+    #[serde(default)]
+    pub effects: Vec<EffectSpec>,
 }
 
 impl SettingSpec {
@@ -142,6 +231,7 @@ impl SettingSpec {
             persistence: Persistence::Volatile,
             role: None,
             default: None,
+            effects: Vec::new(),
         }
     }
 
@@ -208,6 +298,11 @@ impl SettingSpec {
 
     pub fn default_value(mut self, value: Value) -> Self {
         self.default = Some(value);
+        self
+    }
+
+    pub fn effects(mut self, effects: Vec<EffectSpec>) -> Self {
+        self.effects = effects;
         self
     }
 

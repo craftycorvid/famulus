@@ -216,6 +216,7 @@ pub fn accepts(spec: &SettingSpec) -> String {
             "#rrggbb, or <ms>ms <position>%:#rrggbb,… with 1 to {} stops, over {} to {} ms",
             spec.max_items, spec.minimum, spec.maximum
         ),
+        Kind::Effect => todo!("m1-logitech: effects"),
     }
 }
 

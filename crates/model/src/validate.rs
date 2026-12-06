@@ -67,6 +67,7 @@ impl SettingSpec {
                 _ => Err(format!("an action takes no value, not {value}")),
             },
             Kind::Gradient => self.gradient(value),
+            Kind::Effect => todo!("m1-logitech: effects"),
             Kind::Text => match value {
                 Value::String(_) => Ok(value.clone()),
                 _ => Err(format!("expected text, not {value}")),

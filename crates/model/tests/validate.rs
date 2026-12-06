@@ -3,7 +3,7 @@
 //! values that fail. The daemon runs it before any driver sees a value, and
 //! famulusctl runs it before sending one.
 
-use famulus_model::{Choice, Group, Kind, SettingSpec};
+use famulus_model::{Choice, EffectSpec, Group, Kind, ParamSpec, SettingSpec};
 use serde_json::{Value, json};
 
 fn spec(kind: Kind) -> SettingSpec {
@@ -126,6 +126,35 @@ fn a_choice_map_takes_every_key_once_with_one_of_its_choices() {
     bad(&s, json!([["X", 800], ["Y", 800], ["Z", 800]]));
     bad(&s, json!([["X", 800], ["X", 800], ["Y", 800]]));
     bad(&s, json!(800));
+}
+
+#[test]
+fn a_choice_map_key_without_choices_of_its_own_takes_the_shared_ones() {
+    // Remapping offers every key the same long list, sent once.
+    let s = spec(Kind::ChoiceMap)
+        .keys(vec![
+            (json!(80), "Left Button".into()),
+            (json!(83), "Back Button".into()),
+        ])
+        .choices(vec![
+            Choice(json!(56), "Left Click".into()),
+            Choice(json!(58), "Mouse Back Button".into()),
+        ])
+        .key_choices(vec![(
+            json!(80),
+            vec![Choice(json!(56), "Left Click".into())],
+        )]);
+    assert_eq!(
+        ok(&s, json!([[83, 58], [80, 56]])),
+        json!([[80, 56], [83, 58]])
+    );
+    // Back takes the shared choices; Left only its own.
+    assert_eq!(
+        ok(&s, json!([[80, 56], [83, 56]])),
+        json!([[80, 56], [83, 56]])
+    );
+    let reason = bad(&s, json!([[80, 58], [83, 58]]));
+    assert!(reason.contains("Left Button"), "{reason}");
 }
 
 #[test]
@@ -266,4 +295,106 @@ fn a_gradient_has_nothing_but_a_duration_and_stops() {
         json!({"duration": 1000, "stops": [[0, "#000000"]], "repeat": true}),
     );
     bad(&s, json!([1000, [[0, "#000000"]]]));
+}
+
+/// A lighting zone, as Solaar's LED effects describe one: off, a steady
+/// colour, or breathing with a colour, a period, a waveform and an intensity.
+fn zone() -> SettingSpec {
+    let ramp = vec![
+        Choice(json!(0), "Default".into()),
+        Choice(json!(1), "Yes".into()),
+        Choice(json!(2), "No".into()),
+    ];
+    let form = vec![
+        Choice(json!(0), "Default".into()),
+        Choice(json!(1), "Sine".into()),
+    ];
+    spec(Kind::Effect).effects(vec![
+        EffectSpec {
+            value: json!(0),
+            label: "Disabled".into(),
+            params: vec![],
+        },
+        EffectSpec {
+            value: json!(1),
+            label: "Static".into(),
+            params: vec![
+                ParamSpec::color("color", "Color"),
+                ParamSpec::choice("ramp", "Ramp", ramp),
+            ],
+        },
+        EffectSpec {
+            value: json!(10),
+            label: "Breathe".into(),
+            params: vec![
+                ParamSpec::color("color", "Color"),
+                ParamSpec::range("period", "Period", 1000, 20000).default_value(json!(5000)),
+                ParamSpec::choice("form", "Waveform", form),
+                ParamSpec::range("intensity", "Intensity", 0, 100).default_value(json!(100)),
+            ],
+        },
+    ])
+}
+
+#[test]
+fn an_effect_takes_one_of_its_effects_with_exactly_its_parameters() {
+    let s = zone();
+    assert_eq!(ok(&s, json!({"effect": 0})), json!({"effect": 0}));
+    assert_eq!(
+        ok(&s, json!({"effect": 1, "color": "#ff0000", "ramp": 0})),
+        json!({"effect": 1, "color": "#ff0000", "ramp": 0})
+    );
+    let breathe =
+        json!({"effect": 10, "color": "#00ff00", "period": 3000, "form": 1, "intensity": 80});
+    assert_eq!(ok(&s, breathe.clone()), breathe);
+
+    let reason = bad(&s, json!({"effect": 5}));
+    assert!(reason.contains("Breathe"), "lists the effects: {reason}");
+    let reason = bad(&s, json!({"effect": 1, "color": "#ff0000"}));
+    assert!(reason.contains("ramp"), "names what's missing: {reason}");
+    let reason = bad(&s, json!({"effect": 0, "color": "#ff0000"}));
+    assert!(reason.contains("color"), "names what's extra: {reason}");
+    for v in [
+        json!({"color": "#ff0000"}),
+        json!(1),
+        json!("static"),
+        Value::Null,
+    ] {
+        bad(&s, v);
+    }
+}
+
+#[test]
+fn an_effects_colour_is_rrggbb_and_is_lowercased() {
+    let s = zone();
+    assert_eq!(
+        ok(&s, json!({"effect": 1, "color": "#FFaa00", "ramp": 2})),
+        json!({"effect": 1, "color": "#ffaa00", "ramp": 2})
+    );
+    for colour in [json!("red"), json!("#fff"), json!(0xff0000), Value::Null] {
+        bad(&s, json!({"effect": 1, "color": colour, "ramp": 0}));
+    }
+}
+
+#[test]
+fn an_effects_range_parameter_is_an_integer_within_bounds() {
+    let s = zone();
+    let breathe = |period: Value, intensity: Value| json!({"effect": 10, "color": "#000000", "period": period, "form": 0, "intensity": intensity});
+    ok(&s, breathe(json!(1000), json!(0)));
+    ok(&s, breathe(json!(20000), json!(100)));
+    let reason = bad(&s, breathe(json!(999), json!(50)));
+    assert!(reason.contains("Period"), "names the parameter: {reason}");
+    bad(&s, breathe(json!(20001), json!(50)));
+    bad(&s, breathe(json!(5000), json!(101)));
+    bad(&s, breathe(json!("5000"), json!(50)));
+    bad(&s, breathe(json!(5000.5), json!(50)));
+}
+
+#[test]
+fn an_effects_choice_parameter_is_one_of_its_choices() {
+    let s = zone();
+    ok(&s, json!({"effect": 1, "color": "#000000", "ramp": 1}));
+    let reason = bad(&s, json!({"effect": 1, "color": "#000000", "ramp": 3}));
+    assert!(reason.contains("Ramp"), "names the parameter: {reason}");
+    bad(&s, json!({"effect": 1, "color": "#000000", "ramp": "Yes"}));
 }

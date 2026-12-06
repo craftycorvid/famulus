@@ -122,6 +122,7 @@ fn short(spec: &SettingSpec, text: &str, current: Option<&Value>) -> Result<Valu
         Kind::Color | Kind::Text => Ok(Value::String(text.into())),
         Kind::Action => unreachable!("an action has no short form"),
         Kind::Gradient => gradient(text),
+        Kind::Effect => todo!("m1-logitech: effects"),
     }
 }
 
