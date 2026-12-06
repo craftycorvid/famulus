@@ -843,3 +843,89 @@ fn led_control_and_zone_effects_as_solaar_does_them() {
         "every LED zone class has a vector"
     );
 }
+
+/// The groups whose vectors build settings.
+const SETTING_GROUPS: &[&str] = &[
+    "simple",
+    "performance",
+    "audio",
+    "input",
+    "keys",
+    "gestures",
+    "lighting",
+    "zones",
+];
+
+#[test]
+fn every_ported_class_battery_source_and_receiver_family_has_a_vector() {
+    // Setting classes: what the vectors' settings were built as.
+    let mut classes: Vec<String> = SETTING_GROUPS
+        .iter()
+        .flat_map(|name| group(name))
+        .flat_map(|vector| vector["settings"].as_array().cloned().unwrap_or_default())
+        .map(|setting| setting["class"].as_str().unwrap().to_string())
+        .collect();
+    classes.sort();
+    classes.dedup();
+    let mut ported: Vec<String> = CLASSES
+        .iter()
+        .filter(|c| matches!(c.status, Status::Ported(_)))
+        .map(|c| c.class.to_string())
+        .collect();
+    ported.sort();
+    assert_eq!(classes, ported, "every ported class, and only those");
+
+    // Battery sources: a read each answered, and solar's events.
+    let mut sources = Vec::new();
+    for vector in group("battery") {
+        for exchange in vector["exchanges"].as_array().unwrap() {
+            if exchange.get("reply").is_none() {
+                continue;
+            }
+            match (exchange["feature"].as_str(), exchange["sub_id"].as_str()) {
+                (Some(feature), _) => sources.push(feature.to_string()),
+                (None, Some("81")) => sources.push(format!(
+                    "register {}",
+                    exchange["address"].as_str().unwrap()
+                )),
+                _ => {}
+            }
+        }
+    }
+    for vector in group("battery_events") {
+        let report = from_hex(vector["report"].as_str().unwrap()).unwrap();
+        let n = receiver::notification(&report).unwrap();
+        if let Some(feature) = table_of(&vector).iter().find(|f| f.index == n.sub_id)
+            && vector.get("battery").is_some()
+        {
+            sources.push(format!("{:04x} event", feature.id));
+        }
+    }
+    for source in [
+        "1000",
+        "1001",
+        "1004",
+        "1f20",
+        "4301 event",
+        "register 07",
+        "register 0d",
+    ] {
+        assert!(
+            sources.iter().any(|s| s == source),
+            "no vector reads {source}"
+        );
+    }
+
+    // Receiver families: each one in the tables.
+    let families: Vec<ReceiverFamily> = group("receivers")
+        .iter()
+        .map(|vector| family(vector["family"].as_str().unwrap()))
+        .collect();
+    for receiver in famulus_devicedb::logitech::tables().receivers {
+        assert!(
+            families.contains(&receiver.family),
+            "no vector for {:?}'s family",
+            receiver.name
+        );
+    }
+}
