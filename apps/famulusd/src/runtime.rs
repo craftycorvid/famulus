@@ -223,6 +223,7 @@ impl Runtime {
                 });
                 Vec::new()
             }
+            SessionEvent::Described(_) => todo!("m1-logitech: described again"),
             SessionEvent::Gone { key } => {
                 if let Some(i) = self.index_by_key(&key) {
                     let device = self.devices.remove(i);

@@ -111,6 +111,10 @@ pub struct DeviceDesc {
 #[derive(Debug, Clone, PartialEq)]
 pub enum SessionEvent {
     Appeared(DeviceDesc),
+    /// A device that appeared is described again, with what its discovery
+    /// found: its settings, details and their order. Same key; the name, kind
+    /// and support it appeared with stay.
+    Described(DeviceDesc),
     Gone {
         key: String,
     },
