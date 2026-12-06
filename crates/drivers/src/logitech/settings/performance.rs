@@ -54,9 +54,9 @@ pub(super) const CLASSES: &[Complex] = &[
 
 const DPI_LABEL: &str = "Sensitivity (DPI)";
 const DPI_TEXT: &str =
-    "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.";
+    "Mouse movement sensitivity. May need Onboard Profiles set to Disable to be effective.";
 const RATE_LABEL: &str = "Report Rate";
-const RATE_TEXT: &str = "Frequency of device movement reports May need Onboard Profiles set \
+const RATE_TEXT: &str = "Frequency of device movement reports. May need Onboard Profiles set \
     to Disable to be effective.";
 
 /// A byte of `data`, or 0 past its end.
