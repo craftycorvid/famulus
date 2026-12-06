@@ -35,10 +35,12 @@ fn scratch(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("famulus-budget-test-{}-{name}", std::process::id()))
 }
 
-/// Budgets so large that no measurement can break them.
+/// Budgets so large that no measurement can break them. They set no wake-up
+/// limit: the demo's would be 0, which a daemon measured from its first
+/// second can break.
 fn roomy_budgets() -> String {
     let limits = "resident_kib = 100000000\nprivate_kib = 100000000\nidle_cpu_ms = 100000000\n";
-    format!("[linux]\n{limits}idle_wakeups = 100000000\n[macos]\n{limits}[windows]\n{limits}")
+    format!("[linux]\n{limits}[macos]\n{limits}[windows]\n{limits}")
 }
 
 #[test]
@@ -72,7 +74,6 @@ fn it_measures_the_daemon_and_writes_the_step_summary() {
     // Limits nothing can reach: this test is about the table and the summary.
     // A debug daemon measured from its first seconds isn't what budgets.toml is
     // for (that's the release daemon, settled; CI's `budget` job checks it).
-    // The demo may make no wake-ups at all, so it settles for a second first.
     let budgets = scratch("roomy.toml");
     std::fs::write(&budgets, roomy_budgets()).unwrap();
     let out = budget(
@@ -83,7 +84,7 @@ fn it_measures_the_daemon_and_writes_the_step_summary() {
             "--label",
             "famulusd (test)",
             "--settle",
-            "1",
+            "0",
             "--window",
             "1",
             "--budgets",
@@ -97,7 +98,7 @@ fn it_measures_the_daemon_and_writes_the_step_summary() {
     assert!(stdout.contains("| Process | Resident |"), "{stdout}");
     assert!(stdout.contains("| famulusd (test) | "), "{stdout}");
     assert!(
-        stdout.contains("1 s to settle, then a 1 s window"),
+        stdout.contains("0 s to settle, then a 1 s window"),
         "{stdout}"
     );
     assert_eq!(
