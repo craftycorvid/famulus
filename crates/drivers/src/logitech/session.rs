@@ -14,6 +14,7 @@ use super::battery::{self, Event, Reading};
 use super::channel::{Channel, FEATURE_SET, FeatureTable, ROOT, Wire};
 use super::discovery::{self, Firmware, FirmwareKind};
 use super::hidpp::{self, DIRECT, Error, Ping};
+use super::notify;
 use super::receiver::{self, Link, Paired};
 use super::settings::{self, Setting};
 use crate::clock::Clock;
@@ -554,8 +555,9 @@ impl Hidpp {
         let Some(i) = self.devices.iter().position(|d| d.index == n.slot) else {
             return;
         };
-        let event = if self.devices[i].hidpp10() {
-            battery::register_notification(n.sub_id, n.address, n.data)
+        let (event, change) = if self.devices[i].hidpp10() {
+            let event = battery::register_notification(n.sub_id, n.address, n.data);
+            (event, None)
         } else {
             let Some(feature) = self.devices[i]
                 .table
@@ -578,10 +580,17 @@ impl Hidpp {
                 long: true,
                 table: &mut dev.table,
             };
-            battery::notification(&mut ch, feature, n.address, n.data)
+            let event = battery::notification(&mut ch, feature, n.address, n.data)
                 .ok()
-                .flatten()
+                .flatten();
+            let change = notify::setting_change(&mut ch, feature, n.address, n.data)
+                .ok()
+                .flatten();
+            (event, change)
         };
+        if let Some((setting, value)) = change {
+            self.device_changed(cx, i, setting, value);
+        }
         match event {
             // A device that's offline as far as Famulus knows is back: the
             // online sequence reads its battery.
@@ -594,6 +603,33 @@ impl Hidpp {
             Some(Event::Inactive) => self.go_offline(cx, i),
             None => {}
         }
+    }
+
+    /// A setting the device changed itself: reported if the device has it
+    /// and the value is one it takes. A device that's offline as far as
+    /// Famulus knows comes online instead, which reads the new value.
+    fn device_changed(&mut self, cx: &mut Cx, i: usize, setting: &str, value: Value) {
+        if !self.devices[i].online {
+            self.come_online(cx, i);
+            return;
+        }
+        let dev = &self.devices[i];
+        let Some(spec) = dev
+            .settings
+            .iter()
+            .map(Setting::spec)
+            .find(|spec| spec.id == setting)
+        else {
+            return;
+        };
+        let (Ok(value), Some(key)) = (spec.validate(&value), dev.key.clone()) else {
+            return;
+        };
+        cx.emit(SessionEvent::SettingChanged {
+            key,
+            setting: setting.into(),
+            value,
+        });
     }
 
     fn find(&self, key: &str) -> Option<usize> {
