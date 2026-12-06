@@ -14,7 +14,7 @@
 
 use super::super::channel::Channel;
 use super::super::hidpp::Error;
-use super::{Complex, Custom, Setting, at, choices, invalid, spec, word};
+use super::{Complex, Custom, Setting, at, choices, invalid, item, on_off, spec, word};
 use famulus_model::Kind;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -50,14 +50,6 @@ const fn complex(
         min_version: 0,
         build,
     }
-}
-
-/// A value's item for `key`, in a `[[key, item], …]` map.
-fn item(value: &Value, key: i64) -> Option<&Value> {
-    value.as_array()?.iter().find_map(|pair| {
-        let pair = pair.as_array()?;
-        (pair.first()?.as_i64()? == key).then(|| pair.get(1))?
-    })
 }
 
 /// `ChoicesValidator`, for choices a device gives: one byte, read after
@@ -285,8 +277,6 @@ struct Toggles {
     bytes: usize,
 }
 
-const ON_OFF: [(bool, &str); 2] = [(true, "On"), (false, "Off")];
-
 impl Toggles {
     fn new(name: &'static str, feature: u16, read: Option<u8>, write: u8, keys: Vec<i64>) -> Self {
         let bits = keys
@@ -312,13 +302,9 @@ impl Toggles {
         labels: Vec<String>,
     ) -> Setting {
         let keys = self.keys.iter().map(|k| json!(k)).zip(labels).collect();
-        let on_off = ON_OFF
-            .iter()
-            .map(|(v, l)| famulus_model::Choice(json!(v), (*l).into()))
-            .collect();
         let mut spec = spec(self.name, label, description, Kind::ChoiceMap)
             .keys(keys)
-            .choices(on_off);
+            .choices(on_off());
         if self.read.is_none() {
             spec = spec.write_only();
         }
@@ -343,7 +329,7 @@ impl Custom for Toggles {
     fn write(&mut self, ch: &mut dyn Channel, value: &Value) -> Result<(), Error> {
         let mut bits = 0i64;
         for key in &self.keys {
-            let on = item(value, *key)
+            let on = item(value, &json!(key))
                 .and_then(Value::as_bool)
                 .ok_or_else(|| invalid(self.name, value))?;
             if on {

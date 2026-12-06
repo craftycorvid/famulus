@@ -13,7 +13,7 @@
 use super::super::channel::Channel;
 use super::super::hidpp::Error;
 use super::super::special_keys::{CONTROL, KEYS, TASK};
-use super::{Complex, Custom, Setting, at, choices, invalid, spec, word};
+use super::{Complex, Custom, Setting, at, choices, invalid, item, spec, word};
 use famulus_model::Kind;
 use serde_json::{Value, json};
 
@@ -49,14 +49,6 @@ fn task(tid: i64) -> String {
     TASK.binary_search_by_key(&tid, |(v, _)| i64::from(*v))
         .map(|i| TASK[i].1.to_string())
         .unwrap_or_else(|_| format!("unknown:{tid:04X}"))
-}
-
-/// A value's item for `key`, in a `[[key, item], …]` map.
-fn item(value: &Value, key: i64) -> Option<i64> {
-    value.as_array()?.iter().find_map(|pair| {
-        let pair = pair.as_array()?;
-        (pair.first()?.as_i64()? == key).then(|| pair.get(1)?.as_i64())?
-    })
 }
 
 /// A reprogrammable key: its control, and the controls whose tasks it can
@@ -173,7 +165,8 @@ impl Custom for Reprogrammable {
     fn write(&mut self, ch: &mut dyn Channel, value: &Value) -> Result<(), Error> {
         let mut writes = Vec::with_capacity(self.keys.len());
         for key in &self.keys {
-            let to = item(value, key.cid)
+            let to = item(value, &json!(key.cid))
+                .and_then(Value::as_i64)
                 .filter(|to| key.targets.contains(to))
                 .ok_or_else(|| invalid("reprogrammable-keys", value))?;
             writes.push((key.cid as u16, to as u16));
@@ -316,7 +309,8 @@ impl Custom for Persistent {
     fn write(&mut self, ch: &mut dyn Channel, value: &Value) -> Result<(), Error> {
         let mut writes = Vec::with_capacity(self.cids.len());
         for (index, cid) in self.cids.iter().enumerate() {
-            let action = item(value, *cid)
+            let action = item(value, &json!(cid))
+                .and_then(Value::as_i64)
                 .filter(|a| self.actions.binary_search(a).is_ok())
                 .ok_or_else(|| invalid("persistent-remappable-keys", value))?;
             writes.push((index as u8, *cid as u16, action));

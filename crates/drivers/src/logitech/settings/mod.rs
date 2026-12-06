@@ -9,6 +9,7 @@
 //! GPL-2.0-or-later.
 
 mod audio;
+mod gestures;
 mod input;
 mod keys;
 mod performance;
@@ -66,6 +67,7 @@ const COMPLEX: &[&[Complex]] = &[
     audio::CLASSES,
     input::CLASSES,
     keys::CLASSES,
+    gestures::CLASSES,
 ];
 
 fn complex(class: &str) -> Option<&'static Complex> {
@@ -99,6 +101,22 @@ fn word(data: &[u8], i: usize) -> i64 {
 
 fn invalid(name: &str, value: impl std::fmt::Display) -> Error {
     Error::Invalid(format!("{value} isn't a value of {name}"))
+}
+
+/// A value's item for `key`, in a `[[key, item], …]` map.
+fn item<'a>(value: &'a Value, key: &Value) -> Option<&'a Value> {
+    value.as_array()?.iter().find_map(|pair| {
+        let pair = pair.as_array()?;
+        (pair.first()? == key).then(|| pair.get(1))?
+    })
+}
+
+/// A map of toggles' choices, shared by every key.
+fn on_off() -> Vec<Choice> {
+    [(true, "On"), (false, "Off")]
+        .into_iter()
+        .map(|(value, label)| Choice(json!(value), label.into()))
+        .collect()
 }
 
 /// `[value, label]` choices.
