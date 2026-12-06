@@ -590,6 +590,7 @@ KINDS = {
     settings_validator.Kind.MAP_CHOICE: "choice_map",
     settings_validator.Kind.PACKED_RANGE: "multi_range",
     settings_validator.Kind.MULTIPLE_TOGGLE: "choice_map",
+    settings_validator.Kind.MULTIPLE_RANGE: "multi_range",
 }
 
 #: Solaar's settings that aren't instances of their class: the class that
@@ -655,9 +656,23 @@ def spec_json(setting):
         spec["keys"] = [[int(k), str(k)] for k in validator.keys]
         spec["minimum"], spec["maximum"] = validator.min_value, validator.max_value
     if setting.kind == settings_validator.Kind.MULTIPLE_TOGGLE:
-        spec["keys"] = [[int(k), str(k)] for k in setting._validator.options]
+        spec["keys"] = [[int(k), key_label(setting, k)] for k in setting._validator.options]
         spec["choices"] = ON_OFF
+    if setting.kind == settings_validator.Kind.MULTIPLE_RANGE:
+        spec["keys"] = [list(k) for k in setting.keys]
+        spec["minimum"], spec["maximum"] = setting.range
     return spec
+
+
+def key_label(setting, key):
+    """A toggle's label, as Solaar's window shows it: its label from the
+    setting's labels, or else its name. A gesture without a label is named by
+    its GestureId, where Solaar shows the bare number."""
+    if isinstance(key, hidpp20.Gesture):
+        label = setting._labels.get(key.gesture, (None, None))[0]
+        return label or key.gesture.name.replace("_", " ").capitalize()
+    label = getattr(setting, "_labels", {}).get(key, (None, None))[0]
+    return label or str(key)
 
 
 def value_json(value, setting=None):
@@ -666,10 +681,15 @@ def value_json(value, setting=None):
     if isinstance(value, bool) or value is None:
         return value
     if isinstance(value, dict):
-        return [[int(k), v if isinstance(v, bool) else int(v)] for k, v in sorted(value.items())]
+        return [[map_key(k), v if isinstance(v, bool) else int(v)] for k, v in value.items()]
     if setting is not None and setting.name in REPORT_RATES:
         return REPORT_RATES[setting.name][int(value)]
     return int(value)
+
+
+def map_key(key):
+    """A map's key: a sub-item's name, or else Solaar's number."""
+    return key if isinstance(key, str) else int(key)
 
 
 def echo(params):
@@ -695,6 +715,11 @@ def writes_for(setting, current):
             {n: validator.max_value for n in bands},
             {**current, 0: validator.max_value},
         ]
+    if setting.kind == settings_validator.Kind.MULTIPLE_RANGE:
+        # Every sub-item at its bounds, and the first moved.
+        low, high = setting.range
+        names = [name for name, _ in setting.keys]
+        return [{n: low for n in names}, {n: high for n in names}, {**current, names[0]: high}]
     if setting.kind == settings_validator.Kind.MAP_CHOICE:
         # Each key in turn takes its first other choice, and its last if
         # that's another; the rest stay.
@@ -758,12 +783,48 @@ class Part:
         return self.setting.write_key_value(self.key, value, save=False)
 
 
+class ParamPart:
+    """One parameter of Solaar's gesture2-params, which Famulus splits into a
+    setting per parameter, read and written by the parameter's own index as
+    Solaar's Param object does. Solaar's setting asks for (index << 1) | 0xFF
+    when reading, which is parameter 0 whatever the parameter."""
+
+    solaar_class = "Gesture2Params"
+    kind = settings_validator.Kind.MULTIPLE_RANGE
+
+    def __init__(self, setting, param):
+        self.setting, self.param = setting, param
+        self.name = f"{setting.name}-{param.param.name.lower().replace('_', '-')}"
+        label, tooltip = setting._labels.get(param.param, (None, None))
+        self.label = label or str(param)
+        self.description = tooltip or setting.description
+        subs = param.sub_params
+        self.keys = [(sub.id, setting._labels_sub.get(sub.id, (None, None))[0] or sub.id) for sub in subs]
+        ranges = {(sub.minimum, sub.maximum) for sub in subs}
+        assert len(ranges) == 1, f"{self.name}'s sub-items have ranges {ranges}"
+        self.range = ranges.pop()
+        self._value = None
+
+    def read(self, cached=False):
+        reply = self.setting._rw.read(self.setting._device, bytes([self.param.index, 0xFF]))
+        if not reply:
+            raise ValueError(f"no value for {self.name}")
+        return self.setting._validator.validate_read_item(reply, self.param)
+
+    def write(self, value, save=False):
+        data = self.setting._validator.prepare_write_item(self.param, value)
+        return self.setting._rw.write(self.setting._device, data) or None
+
+
 def split(built):
     """Solaar's settings as Famulus has them: force-sensing a range per
-    button, where there's more than one. Getting a button's range reads it."""
+    button, where there's more than one, and gesture2-params a setting per
+    parameter. Getting a button's range reads it."""
     out = []
     for setting in built:
-        if not isinstance(setting, settings_templates.ForceSensing):
+        if isinstance(setting, settings_templates.Gesture2Params):
+            out.extend(ParamPart(setting, param) for param in setting._validator.items)
+        elif not isinstance(setting, settings_templates.ForceSensing):
             out.append(setting)
         elif len(setting._device_object) == 1:
             out.append(Part(setting, 0, setting.name, setting.label))
@@ -773,9 +834,9 @@ def split(built):
     return out
 
 
-def exercise(fake, built):
-    """Reads each setting, then writes it: the requests, and what Solaar
-    makes of each."""
+def exercise(fake, built, writing=True):
+    """Reads each setting, then writes it unless `writing` is false: the
+    requests, and what Solaar makes of each."""
     reads, writes = [], []
     for setting in built:
         forget(built, reading=True)
@@ -784,13 +845,13 @@ def exercise(fake, built):
             value = setting.read(cached=False)
             read = {"setting": setting.name, "value": value_json(value, setting)}
             if isinstance(value, dict):
-                value = {int(k): v if isinstance(v, bool) else int(v) for k, v in value.items()}
+                value = {map_key(k): v if isinstance(v, bool) else int(v) for k, v in value.items()}
         except Exception:  # an answer that isn't a value: Solaar's assertion
             value = None
             read = {"setting": setting.name, "error": True}
         read["exchanges"] = without_lookups(fake.log)
         reads.append(read)
-        if "error" in read:
+        if "error" in read or not writing:
             continue
         for wanted in writes_for(setting, value):
             forget(built)
@@ -806,9 +867,9 @@ def exercise(fake, built):
     return reads, writes
 
 
-def feature_case(case, features, replies):
+def feature_case(case, features, replies, writing=True):
     """A HID++ 2.0 device with `features`: the settings Solaar builds for it,
-    then reads and writes of each."""
+    then reads of each, and writes unless `writing` is false."""
     fake = FakeDevice((4, 5), [(FEATURE_SET, 0, 0)] + features, replies)
     device = paired(fake)
     device.online = True
@@ -828,7 +889,7 @@ def feature_case(case, features, replies):
         vector["stopped"] = True
         return vector
     vector["settings"] = [spec_json(s) for s in built]
-    vector["reads"], vector["writes"] = exercise(fake, built)
+    vector["reads"], vector["writes"] = exercise(fake, built, writing)
     return vector
 
 
@@ -1434,6 +1495,123 @@ def keys():
     return [feature_case(*case) for case in KEYS]
 
 
+GESTURE_2 = 0x6501
+
+#: Solaar caches a device's gestures only once reading them succeeds, so it
+#: reads them again for each gesture class when the read fails. Famulus
+#: reads them once (the spec says so): here a failed read is kept, as the
+#: empty gestures of a device without the feature.
+SOLAAR_GESTURES = solaar_device.Device.gestures.fget
+
+
+def gestures_once(self):
+    if self._gestures is None:
+        try:
+            return SOLAAR_GESTURES(self)
+        except Exception:
+            self._gestures = ()
+            raise
+    return self._gestures
+
+
+solaar_device.Device.gestures = property(gestures_once)
+
+
+def gesture_fields(fields, enabled=(), params=None):
+    """0x6501's replies: its fields, as (high, low), eight a request and then
+    the end; which gestures are enabled, by their index; and each
+    parameter's value, by its index."""
+    fields = list(fields) + [(0x01, 0x00)]
+    params = params or {}
+
+    def chunk(request):
+        start = (request[0] << 8) | request[1]
+        return b"".join(bytes(f) for f in fields[start : start + 8]).ljust(16, b"\x00")
+
+    def enabled_bits(request):
+        offset, mask = request[0], request[2]
+        return bytes([sum(1 << (i % 8) for i in enabled if i // 8 == offset) & mask])
+
+    return {
+        (GESTURE_2, 0): chunk,
+        (GESTURE_2, 1): enabled_bits,
+        (GESTURE_2, 2): echo,
+        (GESTURE_2, 7): lambda request: params[request[0]],
+        (GESTURE_2, 8): echo,
+    }
+
+
+#: Gesture fields' high bytes: a gesture that can be enabled (and diverted,
+#: and shown), one that can only be diverted, and one enabled by default.
+ENABLE, ENABLE_DIVERT, ENABLE_DIVERT_SHOW, DIVERT, BY_DEFAULT = 0x81, 0x83, 0x87, 0x82, 0xA0
+#: A spec, a parameter of 2 and of 4 bytes, a grouping, and a field Solaar
+#: doesn't know.
+SPEC, PARAM_2, PARAM_4, GROUPING, UNKNOWN_FIELD = 0x41, 0x22, 0x24, 0x04, 0x05
+EXTRA_CAPABILITIES, PIXEL_ZONE, RATIO_ZONE, SCALE_FACTOR = 1, 2, 3, 4
+
+#: (case, features, replies[, writing]): gestures and their parameters.
+GESTURES = [
+    (
+        "gestures and their parameters",
+        [(GESTURE_2, 0, 0)],
+        gesture_fields(
+            [
+                # Two taps, out of order; a gesture that can't be enabled;
+                # one enabled by default, without a label.
+                (ENABLE_DIVERT, 2),
+                (ENABLE_DIVERT_SHOW, 1),
+                (DIVERT, 3),
+                (BY_DEFAULT, 4),
+                (SPEC, 1),
+                (0x31, EXTRA_CAPABILITIES),
+                (ENABLE, 10),
+                (ENABLE, 11),
+                # The second request: four more gestures, the last at index 8,
+                # in the second byte of enable bits.
+                (ENABLE, 12),
+                (ENABLE, 20),
+                (ENABLE, 21),
+                (ENABLE, 45),
+                (GROUPING, 0x00),
+                (PARAM_2, SCALE_FACTOR),
+                (PARAM_4, RATIO_ZONE),
+                (UNKNOWN_FIELD, 0x00),
+            ],
+            enabled={1, 2, 6, 8},
+            params={1: struct.pack("!H", 0x0100), 2: bytes([10, 20, 200, 100])},
+        ),
+    ),
+    (
+        "gestures: none can be enabled",
+        [(GESTURE_2, 0, 0)],
+        gesture_fields(
+            [(DIVERT, 1), (PARAM_4, PIXEL_ZONE)],
+            params={0: struct.pack("!HHHH", 0, 0, 0x0400, 0x0300)},
+        ),
+    ),
+    (
+        "gestures: one Solaar doesn't know",
+        [(GESTURE_2, 0, 0)],
+        gesture_fields([(ENABLE, 1), (ENABLE, 7)]),
+    ),
+    (
+        "gestures: a parameter Solaar doesn't know",
+        [(GESTURE_2, 0, 0)],
+        gesture_fields([(ENABLE, 1), (PARAM_2, 5)]),
+    ),
+    (
+        "gestures: every one Solaar knows, by label",
+        [(GESTURE_2, 0, 0)],
+        gesture_fields([(ENABLE, int(g)) for g in hidpp20.GestureId], enabled=range(0, 60, 3)),
+        False,
+    ),
+]
+
+
+def gestures():
+    return [feature_case(*case) for case in GESTURES]
+
+
 # Receivers
 
 #: What every receiver below answers alike: the configuration-pending,
@@ -1766,6 +1944,7 @@ def main():
         "host_name": HOST_NAME,
         "input": input_settings(),
         "keys": keys(),
+        "gestures": gestures(),
         "choice_tables": TABLES,
         "receivers": receivers(),
         "receiver_firmware": receiver_firmware(),

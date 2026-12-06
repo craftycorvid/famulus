@@ -781,3 +781,15 @@ fn reprogrammable_and_persistent_keys_as_solaar_does_them() {
         "every key class has a vector"
     );
 }
+
+#[test]
+fn gestures_and_their_parameters_as_solaar_does_them() {
+    let mut classes = settings_group("gestures");
+    classes.sort();
+    classes.dedup();
+    assert_eq!(
+        classes,
+        ["Gesture2Gestures", "Gesture2Params"],
+        "every gesture class has a vector"
+    );
+}
