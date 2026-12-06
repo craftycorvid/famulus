@@ -311,7 +311,7 @@ const POWER: u8 = 0x4B;
 const DJ_SHORT: u8 = 0x20;
 
 /// A notification: a report that isn't a reply.
-pub(crate) struct Notification<'a> {
+pub struct Notification<'a> {
     pub report: u8,
     pub slot: u8,
     pub sub_id: u8,
@@ -321,7 +321,7 @@ pub(crate) struct Notification<'a> {
 
 /// Whether `report` is a notification, and if so its parts (Solaar's
 /// `make_notification`, for the reports Solaar reads).
-pub(crate) fn notification(report: &[u8]) -> Option<Notification<'_>> {
+pub fn notification(report: &[u8]) -> Option<Notification<'_>> {
     let length = match *report.first()? {
         0x10 => 7,
         0x11 => 20,

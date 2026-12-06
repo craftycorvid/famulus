@@ -7,6 +7,7 @@
 //! `famulus-devicedb`, never from the usage page alone, so the kernel's own
 //! node for each paired device isn't claimed too.
 
+pub mod battery;
 pub mod channel;
 pub mod discovery;
 pub mod hidpp;

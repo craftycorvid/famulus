@@ -22,10 +22,14 @@ copies none of it.
 """
 
 import os
+import tempfile
 
 # Solaar translates its names when imported: read them untranslated.
 os.environ["LANGUAGE"] = "C"
 os.environ["LC_ALL"] = "C"
+# Solaar finds its configuration file when imported. Point it at an empty
+# directory, so nothing here can read or write the user's.
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="famulus-golden-")
 
 import importlib.metadata  # noqa: E402
 import json  # noqa: E402
@@ -33,10 +37,14 @@ import struct  # noqa: E402
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from logitech_receiver import base, base_usb, descriptors, exceptions, hidpp10, hidpp10_constants, hidpp20  # noqa: E402
+from logitech_receiver import base, base_usb, common, descriptors, exceptions, hidpp10, hidpp10_constants, hidpp20  # noqa: E402
 from logitech_receiver import device as solaar_device  # noqa: E402
 from logitech_receiver import notifications as solaar_notifications  # noqa: E402
 from logitech_receiver import receiver as solaar_receiver  # noqa: E402
+from solaar import configuration  # noqa: E402
+
+# And no device gets a persister: Solaar's saved values play no part.
+configuration.persister = lambda device: None
 
 EXPECTED_VERSION = "1.1.20"
 VERSION = importlib.metadata.version("solaar")
@@ -49,6 +57,9 @@ FEATURE_SET = 0x0001
 REPLY_LEN = 16
 #: The data of a short reply.
 SHORT_REPLY_LEN = 3
+#: HID++ 1.0 error codes the fakes answer with.
+INVALID_ADDRESS = 0x02
+UNKNOWN_DEVICE = 0x08
 
 
 class Script(Exception):
@@ -295,11 +306,228 @@ def discovery():
     return vectors
 
 
-# Receivers
+# Battery
 
-#: HID++ 1.0 error codes the fake receivers answer with.
-INVALID_ADDRESS = 0x02
-UNKNOWN_DEVICE = 0x08
+#: Solaar's battery statuses in Famulus's states.
+BATTERY_STATES = {
+    "DISCHARGING": "discharging",
+    "RECHARGING": "charging",
+    "ALMOST_FULL": "charging",
+    "SLOW_RECHARGE": "charging",
+    "FULL": "full",
+}
+
+
+def battery_json(battery):
+    """Solaar's Battery in Famulus form: the level in percent (an
+    approximation by its value), the state and the voltage; null for none,
+    or for a level outside 0-100."""
+    if battery is None:
+        return None
+    level = None if battery.level is None else int(battery.level)
+    if level is not None and not 0 <= level <= 100:
+        return None
+    status = battery.status
+    state = BATTERY_STATES.get(status.name, "unknown") if status is not None else "unknown"
+    return {"level": level, "state": state, "voltage_mv": battery.voltage}
+
+
+def status(level, next_level, state):
+    return bytes([level, next_level, state])
+
+
+def volts(millivolts, flags):
+    return struct.pack(">HB", millivolts, flags)
+
+
+STATUS, VOLTAGE, UNIFIED, ADC = 0x1000, 0x1001, 0x1004, 0x1F20
+
+#: (case, the device's features, its replies); HID++ 2.0.
+BATTERY_READS = [
+    ("0x1000: discharging", [(STATUS, 0, 0)], {(STATUS, 0): status(50, 20, 0x00)}),
+    ("0x1000: no level, recharging", [(STATUS, 0, 0)], {(STATUS, 0): status(0, 0, 0x01)}),
+    ("0x1000: almost full", [(STATUS, 0, 0)], {(STATUS, 0): status(90, 0, 0x02)}),
+    ("0x1000: full", [(STATUS, 0, 0)], {(STATUS, 0): status(100, 0, 0x03)}),
+    ("0x1000: slow recharge", [(STATUS, 0, 0)], {(STATUS, 0): status(40, 30, 0x04)}),
+    ("0x1000: an invalid battery", [(STATUS, 0, 0)], {(STATUS, 0): status(30, 0, 0x05)}),
+    ("0x1000: an unknown status", [(STATUS, 0, 0)], {(STATUS, 0): status(30, 0, 0x09)}),
+    ("0x1000: past 100", [(STATUS, 0, 0)], {(STATUS, 0): status(200, 0, 0x00)}),
+    ("0x1001: discharging", [(VOLTAGE, 0, 0)], {(VOLTAGE, 0): volts(3900, 0x00)}),
+    ("0x1001: a half, rounded to even", [(VOLTAGE, 0, 0)], {(VOLTAGE, 0): volts(3823, 0x00)}),
+    ("0x1001: charging", [(VOLTAGE, 0, 0)], {(VOLTAGE, 0): volts(4000, 0x80)}),
+    ("0x1001: fast charging", [(VOLTAGE, 0, 0)], {(VOLTAGE, 0): volts(4000, 0x88)}),
+    ("0x1001: charged", [(VOLTAGE, 0, 0)], {(VOLTAGE, 0): volts(4180, 0x81)}),
+    ("0x1001: slow charging", [(VOLTAGE, 0, 0)], {(VOLTAGE, 0): volts(3900, 0x90)}),
+    ("0x1001: critical", [(VOLTAGE, 0, 0)], {(VOLTAGE, 0): volts(3600, 0x20)}),
+    ("0x1001: above the table", [(VOLTAGE, 0, 0)], {(VOLTAGE, 0): volts(4300, 0x00)}),
+    ("0x1001: below the table", [(VOLTAGE, 0, 0)], {(VOLTAGE, 0): volts(3400, 0x00)}),
+    ("0x1001: below the table, critical", [(VOLTAGE, 0, 0)], {(VOLTAGE, 0): volts(3400, 0x20)}),
+    ("0x1004: a percentage", [(UNIFIED, 0, 3)], {(UNIFIED, 1): bytes([75, 4, 0x00, 0])}),
+    ("0x1004: approximately full, charged", [(UNIFIED, 0, 3)], {(UNIFIED, 1): bytes([0, 8, 0x03, 0])}),
+    ("0x1004: approximately low, recharging", [(UNIFIED, 0, 3)], {(UNIFIED, 1): bytes([0, 2, 0x01, 0])}),
+    ("0x1004: approximately critical", [(UNIFIED, 0, 3)], {(UNIFIED, 1): bytes([0, 1, 0x00, 0])}),
+    ("0x1004: empty", [(UNIFIED, 0, 3)], {(UNIFIED, 1): bytes([0, 0, 0x00, 0])}),
+    ("0x1004: an unknown status", [(UNIFIED, 0, 3)], {(UNIFIED, 1): bytes([60, 4, 0x08, 0])}),
+    ("0x1F20: discharging", [(ADC, 0, 0)], {(ADC, 0): volts(3950, 0x01)}),
+    ("0x1F20: charging", [(ADC, 0, 0)], {(ADC, 0): volts(4100, 0x03)}),
+    ("0x1F20: no measurement", [(ADC, 0, 0)], {(ADC, 0): volts(0, 0x00)}),
+    ("0x1F20: an inactive headset", [(ADC, 0, 0)], {(ADC, 0): 0x05}),
+    (
+        "two sources: the first in Solaar's order",
+        [(UNIFIED, 0, 3), (STATUS, 0, 0)],
+        {(STATUS, 0): status(60, 50, 0x00)},
+    ),
+    ("no battery", [(0x0005, 0, 0)], {}),
+]
+
+#: (case, the descriptor's registers, the device's register replies); HID++ 1.0.
+BATTERY_REGISTER_READS = [
+    ("0x07: full", [0x07], {(0x81, 0x07, None): bytes([7, 0x00])}),
+    ("0x07: good, recharging", [0x07], {(0x81, 0x07, None): bytes([5, 0x21])}),
+    ("0x07: low, charged", [0x07], {(0x81, 0x07, None): bytes([3, 0x22])}),
+    ("0x07: critical", [0x07], {(0x81, 0x07, None): bytes([1, 0x00])}),
+    ("0x07: charging, no level", [0x07], {(0x81, 0x07, None): bytes([0, 0x21])}),
+    ("0x07: an unknown charging byte", [0x07], {(0x81, 0x07, None): bytes([5, 0x10])}),
+    ("0x07: refused", [0x07], {(0x81, 0x07, None): INVALID_ADDRESS}),
+    ("0x0D: discharging", [0x0D], {(0x81, 0x0D, None): bytes([64, 0, 0x30])}),
+    ("0x0D: recharging", [0x0D], {(0x81, 0x0D, None): bytes([50, 0, 0x50])}),
+    ("0x0D: full", [0x0D], {(0x81, 0x0D, None): bytes([100, 0, 0x90])}),
+    ("0x0D: past 100", [0x0D], {(0x81, 0x0D, None): bytes([120, 0, 0x30])}),
+    ("0x0D: an unknown status", [0x0D], {(0x81, 0x0D, None): bytes([80, 0, 0x00])}),
+    ("neither listed: 0x0D answers", [], {(0x81, 0x0D, None): bytes([30, 0, 0x30])}),
+    (
+        "neither listed: 0x07 answers",
+        [],
+        {(0x81, 0x0D, None): INVALID_ADDRESS, (0x81, 0x07, None): bytes([5, 0x00])},
+    ),
+    (
+        "neither listed: neither answers",
+        [],
+        {(0x81, 0x0D, None): INVALID_ADDRESS, (0x81, 0x07, None): INVALID_ADDRESS},
+    ),
+]
+
+
+def without_lookups(log):
+    """The exchanges other than root and feature-set lookups: Solaar finds
+    features one by one, where Famulus has the table from discovery."""
+    return [e for e in log if e.get("feature") not in ("0000", "0001")]
+
+
+def battery():
+    vectors = []
+    for case, features, replies in BATTERY_READS:
+        fake = FakeDevice((4, 5), [(FEATURE_SET, 0, 0)] + features, replies)
+        reading = battery_json(paired(fake).battery())
+        vectors.append(
+            {
+                "case": case,
+                "protocol": "4.5",
+                "features": [[f"{fid:04x}", i + 1, flags, version] for i, (fid, flags, version) in enumerate(fake.table[1:])],
+                "registers": [],
+                "exchanges": without_lookups(fake.log),
+                "battery": reading,
+                "kept": [],
+            }
+        )
+    for case, registers, replies in BATTERY_REGISTER_READS:
+        fake = FakeDevice((1, 0), registers=replies)
+        device = paired(fake)
+        device.registers = list(registers)
+        reading = battery_json(device.battery())
+        vectors.append(
+            {
+                "case": case,
+                "protocol": "1.0",
+                "features": [],
+                "registers": list(registers),
+                "exchanges": fake.log,
+                "battery": reading,
+                # The registers Solaar knows the device has, after the read.
+                "kept": [int(r) for r in device.registers],
+            }
+        )
+    return vectors
+
+
+SOLAR = 0x4301
+
+#: A device with every battery feature that broadcasts, after the feature set.
+EVENT_FEATURES = [(STATUS, 0, 0), (VOLTAGE, 0, 0), (UNIFIED, 0, 3), (ADC, 0, 0), (SOLAR, 0, 0)]
+
+
+def solar(charge, lux, adc=0x0672, good=b"GOOD"):
+    return struct.pack("!BHH", charge, lux, adc) + good
+
+
+def feature_event(feature, address, data):
+    """A long report from slot 1: the feature's index, then the address."""
+    index = 2 + [f for f, _flags, _version in EVENT_FEATURES].index(feature)
+    return bytes([0x11, 0x01, index, address]) + bytes(data).ljust(16, b"\0")
+
+
+def register_event(sub_id, address, d0, d1):
+    return bytes([0x10, 0x01, sub_id, address, d0, d1, 0x00])
+
+
+#: (case, report). The device had 70%, discharging, before each.
+BATTERY_EVENTS = [
+    ("0x1000: an event", feature_event(STATUS, 0x00, status(60, 50, 0x00))),
+    ("0x1000: no level: the last stays", feature_event(STATUS, 0x00, status(0, 0, 0x00))),
+    ("0x1000: no level, charging: inferred", feature_event(STATUS, 0x00, status(0, 0, 0x01))),
+    ("0x1000: a spurious status", feature_event(STATUS, 0x10, status(60, 50, 0x00))),
+    ("0x1001: an event", feature_event(VOLTAGE, 0x00, volts(3900, 0x80))),
+    ("0x1004: an event", feature_event(UNIFIED, 0x00, bytes([80, 4, 0x01, 0]))),
+    ("0x1004: another function", feature_event(UNIFIED, 0x10, bytes([80, 4, 0x01, 0]))),
+    ("0x1F20: a measurement", feature_event(ADC, 0x00, volts(3950, 0x01))),
+    ("0x1F20: inactive", feature_event(ADC, 0x00, volts(0, 0x00))),
+    ("0x4301: in a drawer", feature_event(SOLAR, 0x00, solar(77, 0))),
+    ("0x4301: in the light", feature_event(SOLAR, 0x10, solar(77, 300))),
+    ("0x4301: in the dark", feature_event(SOLAR, 0x10, solar(77, 100))),
+    ("0x4301: the light check button", feature_event(SOLAR, 0x20, solar(77, 300))),
+    ("0x4301: not good", feature_event(SOLAR, 0x00, solar(77, 300, good=b"BAD!"))),
+]
+
+#: (case, report): a HID++ 1.0 device's battery notifications.
+BATTERY_REGISTER_EVENTS = [
+    ("0x07: an event", register_event(0x07, 0x05, 0x21, 0x00)),
+    ("0x07: charging, no level", register_event(0x07, 0x00, 0x21, 0x00)),
+    ("0x0D: an event", register_event(0x0D, 64, 0x00, 0x30)),
+    ("0x0D: no status", register_event(0x0D, 64, 0x00, 0x00)),
+]
+
+
+def battery_events():
+    vectors = []
+    cases = [(case, report, (4, 5)) for case, report in BATTERY_EVENTS]
+    cases += [(case, report, (1, 0)) for case, report in BATTERY_REGISTER_EVENTS]
+    for case, report, protocol in cases:
+        features = [(FEATURE_SET, 0, 0)] + EVENT_FEATURES if protocol >= (2, 0) else []
+        fake = FakeDevice(protocol, features, {(SOLAR, 0): b""})
+        device = paired(fake)
+        device.protocol  # pinged now, not while processing
+        previous = common.Battery(70, None, common.BatteryStatus.DISCHARGING, None)
+        device.battery_info = previous
+        changes = []
+        device.changed = lambda active=None, alert=None, reason=None, push=False: changes.append(active)
+        notification = base.make_notification(report[0], report[1], report[2:])
+        solaar_notifications.process(device, notification)
+        vector = {
+            "case": case,
+            "protocol": f"{protocol[0]}.{protocol[1]}",
+            "features": [[f"{fid:04x}", i + 1, flags, version] for i, (fid, flags, version) in enumerate(fake.table[1:])],
+            "report": report.hex(),
+            "previous": battery_json(previous),
+            "exchanges": without_lookups(fake.log),
+            "inactive": False in changes,
+        }
+        if device.battery_info is not previous:
+            vector["battery"] = battery_json(device.battery_info)
+        vectors.append(vector)
+    return vectors
+
+
+# Receivers
 
 #: What every receiver below answers alike: the configuration-pending,
 #: notification-flags and connected-devices writes.
@@ -622,6 +850,8 @@ def main():
         "solaar": VERSION,
         "generated_by": "tools/golden/solaar.py",
         "discovery": discovery(),
+        "battery": battery(),
+        "battery_events": battery_events(),
         "receivers": receivers(),
         "receiver_firmware": receiver_firmware(),
         "connections": connections(),

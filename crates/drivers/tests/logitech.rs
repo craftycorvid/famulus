@@ -10,7 +10,7 @@ use famulus_drivers::logitech::{LOGITECH, POLL, receiver};
 use famulus_drivers::{Cx, DeviceDesc, Driver, Session, SessionEvent};
 use famulus_hid::Transport;
 use famulus_hid::testing::FakeTransport;
-use famulus_model::{Connection, DeviceKind, HidInterface, SupportLevel};
+use famulus_model::{Battery, BatteryState, Connection, DeviceKind, HidInterface, SupportLevel};
 use serde_json::{Map, Value};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -250,6 +250,13 @@ fn call(index: u8, feature: u8, function: u8, params: &[u8], answer: &[u8]) -> E
     let mut data = vec![feature, (function << 4) | hidpp::SOFTWARE_ID];
     data.extend_from_slice(answer);
     (out, long(index, &data))
+}
+
+/// A feature call to `index`, framed long, refused with HID++ 2.0 error `code`.
+fn call_error(index: u8, feature: u8, function: u8, params: &[u8], code: u8) -> Exchange {
+    let out = Request::feature(index, feature, function, params, true).frame();
+    let id = (function << 4) | hidpp::SOFTWARE_ID;
+    (out, long(index, &[0xFF, feature, id, code]))
 }
 
 /// A ping to `index` with `mark`, answered with a HID++ version.
@@ -652,30 +659,55 @@ fn a_27mhz_device_appears_from_its_connection_notification() {
     rig.input(&short(3, &[0x41, 0x02, 0x00, 0x00, 0x65]));
     rig.expect(reg_at(3, 0x80, 0x00, &[0x10, 0x02, 0x04], &[]));
     rig.expect(reg_at(3, 0x81, 0x00, &[], &[0x10, 0x02, 0x04]));
+    // Its descriptor lists battery register 0x07: full, discharging.
+    rig.expect(reg_at(3, 0x81, 0x07, &[], &[0x07, 0x00, 0x00]));
     let events = rig.done();
-    assert_eq!(events.len(), 3, "{events:?}");
+    assert_eq!(events.len(), 4, "{events:?}");
     let desc = appeared(&events)[0];
     assert_eq!(desc.key, "wireless-keyboard-ex100");
     assert_eq!(desc.kind, DeviceKind::Keyboard);
     assert!(matches!(events[1], SessionEvent::Described(_)));
     assert_eq!(events[2], online("wireless-keyboard-ex100"));
+    assert_eq!(
+        events[3],
+        battery(
+            "wireless-keyboard-ex100",
+            Some(90),
+            BatteryState::Discharging,
+            None
+        )
+    );
 }
 
 // The session: a device on its own USB interface
 
 const HEADSET_MODEL: Model = Model {
-    features: &[(0x0001, 0, 0), (0x0005, 0, 0)],
+    features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x1F20, 0, 0)],
     name: "PRO X Wireless Gaming Headset",
     kind: 0x08,
 };
+/// The headset's 0x1F20 index in [`HEADSET_MODEL`].
+const HEADSET_ADC: u8 = 3;
+/// 3950 mV, discharging: Solaar's 74%.
+const HEADSET_MEASUREMENT: &[u8] = &[0x0F, 0x6E, 0x01];
+
+fn headset_battery() -> SessionEvent {
+    battery(HEADSET_KEY, Some(74), BatteryState::Discharging, Some(3950))
+}
+
+/// The headset's battery read, answered with [`HEADSET_MEASUREMENT`].
+fn headset_measured() -> Exchange {
+    call(hidpp::DIRECT, HEADSET_ADC, 0, &[], HEADSET_MEASUREMENT)
+}
 
 /// A headset session, started and online.
 fn headset_online() -> Rig {
     let mut rig = Rig::new(HEADSET);
     // Its descriptor gives the protocol: no ping.
     discovery(&mut rig, hidpp::DIRECT, &HEADSET_MODEL);
+    rig.expect(headset_measured());
     let events = rig.start();
-    assert_eq!(events.len(), 3, "{events:?}");
+    assert_eq!(events.len(), 4, "{events:?}");
     let desc = appeared(&events)[0];
     assert_eq!(desc.key, HEADSET_KEY);
     assert_eq!(desc.kind, DeviceKind::Headset);
@@ -684,6 +716,7 @@ fn headset_online() -> Rig {
     assert_eq!(detail(desc, "USB ID"), Some("046d:0aba"));
     assert!(matches!(events[1], SessionEvent::Described(_)));
     assert_eq!(events[2], online(HEADSET_KEY));
+    assert_eq!(events[3], headset_battery());
     rig
 }
 
@@ -693,14 +726,15 @@ fn a_headset_on_its_own_interface_is_checked_every_60_s() {
     let started = rig.clock.now();
     assert_eq!(rig.session.next_timer(), Some(started + POLL));
 
+    // A battery read, the same as before: nothing to report.
     rig.clock.advance(POLL);
-    rig.expect(call(hidpp::DIRECT, 0x00, 0, &[0x00, 0x01], &[1, 0, 0]));
+    rig.expect(headset_measured());
     assert_eq!(rig.timer(), []);
     assert_eq!(rig.session.next_timer(), Some(started + POLL * 2));
 
-    // Switched off.
+    // Switched off: the dongle answers for it, with an error.
     rig.clock.advance(POLL);
-    rig.silent(call(hidpp::DIRECT, 0x00, 0, &[0x00, 0x01], &[]));
+    rig.expect(call_error(hidpp::DIRECT, HEADSET_ADC, 0, &[], 0x05));
     assert_eq!(
         rig.timer(),
         [SessionEvent::Offline {
@@ -710,8 +744,23 @@ fn a_headset_on_its_own_interface_is_checked_every_60_s() {
 
     // On again.
     rig.clock.advance(POLL);
-    rig.expect(call(hidpp::DIRECT, 0x00, 0, &[0x00, 0x01], &[1, 0, 0]));
-    assert_eq!(rig.timer(), [online(HEADSET_KEY)]);
+    rig.expect(headset_measured());
+    assert_eq!(rig.timer(), [online(HEADSET_KEY), headset_battery()]);
+}
+
+#[test]
+fn a_headset_gone_inactive_is_offline_until_a_measurement() {
+    let mut rig = headset_online();
+    rig.input(&long(hidpp::DIRECT, &[HEADSET_ADC, 0x00, 0, 0, 0]));
+    assert_eq!(
+        rig.done(),
+        [SessionEvent::Offline {
+            key: HEADSET_KEY.into()
+        }]
+    );
+    rig.input(&long(hidpp::DIRECT, &[HEADSET_ADC, 0x00, 0x0F, 0x6E, 0x01]));
+    rig.expect(headset_measured());
+    assert_eq!(rig.done(), [online(HEADSET_KEY), headset_battery()]);
 }
 
 #[test]
@@ -744,4 +793,132 @@ fn a_probe_names_the_connection_and_features_but_no_serial_numbers() {
     );
     let text = probe.to_string().to_lowercase();
     assert!(!text.contains("serial") && !text.contains("unit"), "{text}");
+}
+
+// The session: battery
+
+fn battery(
+    key: &str,
+    level: Option<u8>,
+    state: BatteryState,
+    voltage_mv: Option<u32>,
+) -> SessionEvent {
+    SessionEvent::Battery {
+        key: key.into(),
+        battery: Some(Battery {
+            level,
+            state,
+            voltage_mv,
+        }),
+    }
+}
+
+/// The DEX with battery status (0x1000), at index 5.
+const DEX_BATTERY_MODEL: Model = Model {
+    features: &[
+        (0x0001, 0, 0),
+        (0x0003, 0, 4),
+        (0x0005, 0, 0),
+        (0x1D4B, 0, 0),
+        (0x1000, 0, 0),
+    ],
+    name: "PRO X 2 DEX",
+    kind: 3,
+};
+const DEX_STATUS: u8 = 5;
+
+/// A battery status read from the DEX: level, next level, status.
+fn dex_status(answer: [u8; 3]) -> Exchange {
+    call(1, DEX_STATUS, 0, &[], &answer)
+}
+
+/// A battery status event from the DEX.
+fn dex_status_event(data: [u8; 3]) -> Vec<u8> {
+    long(1, &[DEX_STATUS, 0x00, data[0], data[1], data[2]])
+}
+
+/// The DEX, with a battery, online at 75%.
+fn dex_with_battery() -> Rig {
+    let mut rig = dex_paired();
+    rig.input(&link(1, DEX_WPID, true));
+    rig.expect(ping(1, 1, 4, 2));
+    discovery(&mut rig, 1, &DEX_BATTERY_MODEL);
+    rig.expect(dex_status([75, 50, 0x00]));
+    let events = rig.done();
+    assert!(
+        matches!(events[0], SessionEvent::Described(_)),
+        "{events:?}"
+    );
+    assert_eq!(
+        events[1..],
+        [
+            online(DEX),
+            battery(DEX, Some(75), BatteryState::Discharging, None)
+        ]
+    );
+    rig
+}
+
+#[test]
+fn coming_online_reads_the_battery_and_reports_it_after_online() {
+    dex_with_battery();
+}
+
+#[test]
+fn once_discovered_a_battery_read_is_the_real_request() {
+    let mut rig = dex_with_battery();
+    rig.input(&long(1, &[DEX_RECONNECTION, 0x00, 0x01, 0x01, 0x01]));
+    rig.expect(dex_status([70, 50, 0x00]));
+    assert_eq!(
+        rig.done(),
+        [
+            online(DEX),
+            battery(DEX, Some(70), BatteryState::Discharging, None)
+        ]
+    );
+}
+
+#[test]
+fn a_battery_event_is_reported_and_a_missing_level_kept() {
+    let mut rig = dex_with_battery();
+    rig.input(&dex_status_event([60, 50, 0x01]));
+    assert_eq!(
+        rig.done(),
+        [battery(DEX, Some(60), BatteryState::Charging, None)]
+    );
+    // No level: the last one stays.
+    rig.input(&dex_status_event([0, 0, 0x00]));
+    assert_eq!(
+        rig.done(),
+        [battery(DEX, Some(60), BatteryState::Discharging, None)]
+    );
+    // The same again: nothing to report.
+    rig.input(&dex_status_event([60, 50, 0x00]));
+    assert_eq!(rig.done(), []);
+}
+
+#[test]
+fn a_battery_event_from_an_offline_device_brings_it_online() {
+    let mut rig = dex_with_battery();
+    rig.input(&link(1, DEX_WPID, false));
+    rig.expect(reg(0x80, 0x03, &[0xFF], &[]));
+    assert_eq!(rig.done(), [SessionEvent::Offline { key: DEX.into() }]);
+    rig.input(&dex_status_event([74, 50, 0x00]));
+    rig.expect(dex_status([74, 50, 0x00]));
+    assert_eq!(
+        rig.done(),
+        [
+            online(DEX),
+            battery(DEX, Some(74), BatteryState::Discharging, None)
+        ]
+    );
+}
+
+#[test]
+fn a_probe_has_the_raw_battery_reply() {
+    let mut rig = dex_with_battery();
+    let probe = rig.probe(DEX);
+    let mut reply = vec![75, 50, 0x00];
+    reply.resize(16, 0);
+    assert_eq!(probe["battery"], famulus_hid::to_hex(&reply));
 }

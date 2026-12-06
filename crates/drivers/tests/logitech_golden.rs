@@ -5,11 +5,13 @@
 //! One test per group.
 
 use famulus_devicedb::logitech::ReceiverFamily;
-use famulus_drivers::logitech::channel::{Channel, FeatureTable};
+use famulus_drivers::logitech::battery::{self, Event};
+use famulus_drivers::logitech::channel::{Channel, Feature, FeatureTable};
 use famulus_drivers::logitech::discovery::{self, FirmwareKind};
 use famulus_drivers::logitech::hidpp::{self, Error};
 use famulus_drivers::logitech::receiver::{self, Link};
 use famulus_hid::from_hex;
+use famulus_model::{Battery, BatteryState};
 use serde_json::Value;
 use std::collections::VecDeque;
 
@@ -294,6 +296,136 @@ fn receiver_firmware_reads_as_solaar_reads_it() {
             })
             .collect();
         assert_eq!(Value::from(firmware), vector["firmware"], "{case}");
+        script.assert_done();
+    }
+}
+
+/// A vector's feature table, as discovery would have found it.
+fn table_of(vector: &Value) -> FeatureTable {
+    let mut table = FeatureTable::new();
+    for f in vector["features"].as_array().unwrap() {
+        table.insert(Feature {
+            id: hex16(f[0].as_str().unwrap()),
+            index: f[1].as_u64().unwrap() as u8,
+            flags: f[2].as_u64().unwrap() as u8,
+            version: f[3].as_u64().unwrap() as u8,
+        });
+    }
+    table
+}
+
+fn battery_json(battery: &Option<Battery>) -> Value {
+    match battery {
+        None => Value::Null,
+        Some(b) => serde_json::json!({
+            "level": b.level,
+            "state": match b.state {
+                BatteryState::Unknown => "unknown",
+                BatteryState::Discharging => "discharging",
+                BatteryState::Charging => "charging",
+                BatteryState::Full => "full",
+            },
+            "voltage_mv": b.voltage_mv,
+        }),
+    }
+}
+
+fn battery_from(value: &Value) -> Battery {
+    Battery {
+        level: value["level"].as_u64().map(|l| l as u8),
+        state: match value["state"].as_str().unwrap() {
+            "discharging" => BatteryState::Discharging,
+            "charging" => BatteryState::Charging,
+            "full" => BatteryState::Full,
+            _ => BatteryState::Unknown,
+        },
+        voltage_mv: value["voltage_mv"].as_u64().map(|v| v as u32),
+    }
+}
+
+#[test]
+fn battery_reads_as_solaar_reads_it() {
+    let vectors = group("battery");
+    let mut sources = Vec::new();
+    for vector in vectors {
+        let mut script = Script::new(&vector);
+        let case = script.case.clone();
+        script.table = table_of(&vector);
+        let hidpp10 = vector["protocol"] == "1.0";
+        let mut registers: Vec<u16> = vector["registers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r.as_u64().unwrap() as u16)
+            .collect();
+        if !hidpp10 && let Some(source) = battery::source(&script.table) {
+            sources.push(format!("{source:04x}"));
+        }
+        if hidpp10 {
+            sources.extend(registers.iter().map(|r| format!("register {r:02x}")));
+        }
+        let battery = match battery::read(&mut script, hidpp10, &mut registers) {
+            Ok(reading) => reading.battery,
+            // The device answered with an error: Solaar reads no battery.
+            Err(Error::Refused(_)) => None,
+            Err(e) => panic!("{case}: {e:?}"),
+        };
+        assert_eq!(battery_json(&battery), vector["battery"], "{case}");
+        if hidpp10 {
+            assert_eq!(serde_json::json!(registers), vector["kept"], "{case}");
+        }
+        script.assert_done();
+    }
+    sources.sort();
+    sources.dedup();
+    assert_eq!(
+        sources,
+        ["1000", "1001", "1004", "1f20", "register 07", "register 0d"],
+        "every source read has a vector"
+    );
+}
+
+#[test]
+fn battery_events_read_as_solaar_reads_them() {
+    let vectors = group("battery_events");
+    for vector in vectors {
+        let mut script = Script::new(&vector);
+        let case = script.case.clone();
+        script.table = table_of(&vector);
+        let report = from_hex(vector["report"].as_str().unwrap()).unwrap();
+        let n = receiver::notification(&report).unwrap_or_else(|| panic!("{case}: a notification"));
+        let event = if vector["protocol"] == "1.0" {
+            battery::register_notification(n.sub_id, n.address, n.data)
+        } else {
+            let feature = script
+                .table
+                .iter()
+                .find(|f| f.index == n.sub_id)
+                .map(|f| f.id)
+                .unwrap_or_else(|| panic!("{case}: a feature at {}", n.sub_id));
+            battery::notification(&mut script, feature, n.address, n.data)
+                .unwrap_or_else(|e| panic!("{case}: {e:?}"))
+        };
+        let previous = battery_from(&vector["previous"]);
+        match event {
+            Some(Event::Battery(battery)) => {
+                let battery = battery.map(|b| battery::keep_level(Some(&previous), b));
+                assert_eq!(battery_json(&battery), vector["battery"], "{case}");
+                assert_eq!(vector["inactive"], false, "{case}");
+            }
+            Some(Event::Inactive) => {
+                assert_eq!(vector["inactive"], true, "{case}");
+                assert!(vector.get("battery").is_none(), "{case}");
+            }
+            None => {
+                assert_eq!(vector["inactive"], false, "{case}");
+                assert!(
+                    vector.get("battery").is_none(),
+                    "{case}: {}",
+                    vector["battery"]
+                );
+            }
+        }
         script.assert_done();
     }
 }

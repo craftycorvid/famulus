@@ -429,6 +429,2159 @@
    "firmware": []
   }
  ],
+ "battery": [
+  {
+   "case": "0x1000: discharging",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1000",
+     "function": 0,
+     "params": "",
+     "reply": "32140000000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 50,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1000: no level, recharging",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1000",
+     "function": 0,
+     "params": "",
+     "reply": "00000100000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 50,
+    "state": "charging",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1000: almost full",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1000",
+     "function": 0,
+     "params": "",
+     "reply": "5a000200000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 90,
+    "state": "charging",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1000: full",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1000",
+     "function": 0,
+     "params": "",
+     "reply": "64000300000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 100,
+    "state": "full",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1000: slow recharge",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1000",
+     "function": 0,
+     "params": "",
+     "reply": "281e0400000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 40,
+    "state": "charging",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1000: an invalid battery",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1000",
+     "function": 0,
+     "params": "",
+     "reply": "1e000500000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 30,
+    "state": "unknown",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1000: an unknown status",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1000",
+     "function": 0,
+     "params": "",
+     "reply": "1e000900000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 30,
+    "state": "unknown",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1000: past 100",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1000",
+     "function": 0,
+     "params": "",
+     "reply": "c8000000000000000000000000000000"
+    }
+   ],
+   "battery": null,
+   "kept": []
+  },
+  {
+   "case": "0x1001: discharging",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1001",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1001",
+     "function": 0,
+     "params": "",
+     "reply": "0f3c0000000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 67,
+    "state": "discharging",
+    "voltage_mv": 3900
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1001: a half, rounded to even",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1001",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1001",
+     "function": 0,
+     "params": "",
+     "reply": "0eef0000000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 52,
+    "state": "discharging",
+    "voltage_mv": 3823
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1001: charging",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1001",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1001",
+     "function": 0,
+     "params": "",
+     "reply": "0fa08000000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 81,
+    "state": "charging",
+    "voltage_mv": 4000
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1001: fast charging",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1001",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1001",
+     "function": 0,
+     "params": "",
+     "reply": "0fa08800000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 81,
+    "state": "charging",
+    "voltage_mv": 4000
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1001: charged",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1001",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1001",
+     "function": 0,
+     "params": "",
+     "reply": "10548100000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 99,
+    "state": "full",
+    "voltage_mv": 4180
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1001: slow charging",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1001",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1001",
+     "function": 0,
+     "params": "",
+     "reply": "0f3c9000000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 67,
+    "state": "charging",
+    "voltage_mv": 3900
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1001: critical",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1001",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1001",
+     "function": 0,
+     "params": "",
+     "reply": "0e102000000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 3,
+    "state": "discharging",
+    "voltage_mv": 3600
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1001: above the table",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1001",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1001",
+     "function": 0,
+     "params": "",
+     "reply": "10cc0000000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 100,
+    "state": "discharging",
+    "voltage_mv": 4300
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1001: below the table",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1001",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1001",
+     "function": 0,
+     "params": "",
+     "reply": "0d480000000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 50,
+    "state": "discharging",
+    "voltage_mv": 3400
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1001: below the table, critical",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1001",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1001",
+     "function": 0,
+     "params": "",
+     "reply": "0d482000000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 5,
+    "state": "discharging",
+    "voltage_mv": 3400
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1004: a percentage",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1004",
+     2,
+     0,
+     3
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1004",
+     "function": 1,
+     "params": "",
+     "reply": "4b040000000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 75,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1004: approximately full, charged",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1004",
+     2,
+     0,
+     3
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1004",
+     "function": 1,
+     "params": "",
+     "reply": "00080300000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 90,
+    "state": "full",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1004: approximately low, recharging",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1004",
+     2,
+     0,
+     3
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1004",
+     "function": 1,
+     "params": "",
+     "reply": "00020100000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 20,
+    "state": "charging",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1004: approximately critical",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1004",
+     2,
+     0,
+     3
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1004",
+     "function": 1,
+     "params": "",
+     "reply": "00010000000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 5,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1004: empty",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1004",
+     2,
+     0,
+     3
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1004",
+     "function": 1,
+     "params": "",
+     "reply": "00000000000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 0,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1004: an unknown status",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1004",
+     2,
+     0,
+     3
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1004",
+     "function": 1,
+     "params": "",
+     "reply": "3c040800000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 60,
+    "state": "unknown",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1F20: discharging",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1f20",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1f20",
+     "function": 0,
+     "params": "",
+     "reply": "0f6e0100000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 74,
+    "state": "discharging",
+    "voltage_mv": 3950
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1F20: charging",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1f20",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1f20",
+     "function": 0,
+     "params": "",
+     "reply": "10040300000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 93,
+    "state": "charging",
+    "voltage_mv": 4100
+   },
+   "kept": []
+  },
+  {
+   "case": "0x1F20: no measurement",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1f20",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1f20",
+     "function": 0,
+     "params": "",
+     "reply": "00000000000000000000000000000000"
+    }
+   ],
+   "battery": null,
+   "kept": []
+  },
+  {
+   "case": "0x1F20: an inactive headset",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1f20",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1f20",
+     "function": 0,
+     "params": "",
+     "error": 5
+    }
+   ],
+   "battery": null,
+   "kept": []
+  },
+  {
+   "case": "two sources: the first in Solaar's order",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1004",
+     2,
+     0,
+     3
+    ],
+    [
+     "1000",
+     3,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [
+    {
+     "feature": "1000",
+     "function": 0,
+     "params": "",
+     "reply": "3c320000000000000000000000000000"
+    }
+   ],
+   "battery": {
+    "level": 60,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "kept": []
+  },
+  {
+   "case": "no battery",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "0005",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "exchanges": [],
+   "battery": null,
+   "kept": []
+  },
+  {
+   "case": "0x07: full",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    7
+   ],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "07",
+     "params": "",
+     "reply": "070000"
+    }
+   ],
+   "battery": {
+    "level": 90,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "kept": [
+    7
+   ]
+  },
+  {
+   "case": "0x07: good, recharging",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    7
+   ],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "07",
+     "params": "",
+     "reply": "052100"
+    }
+   ],
+   "battery": {
+    "level": 50,
+    "state": "charging",
+    "voltage_mv": null
+   },
+   "kept": [
+    7
+   ]
+  },
+  {
+   "case": "0x07: low, charged",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    7
+   ],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "07",
+     "params": "",
+     "reply": "032200"
+    }
+   ],
+   "battery": {
+    "level": 20,
+    "state": "full",
+    "voltage_mv": null
+   },
+   "kept": [
+    7
+   ]
+  },
+  {
+   "case": "0x07: critical",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    7
+   ],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "07",
+     "params": "",
+     "reply": "010000"
+    }
+   ],
+   "battery": {
+    "level": 5,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "kept": [
+    7
+   ]
+  },
+  {
+   "case": "0x07: charging, no level",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    7
+   ],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "07",
+     "params": "",
+     "reply": "002100"
+    }
+   ],
+   "battery": {
+    "level": 50,
+    "state": "charging",
+    "voltage_mv": null
+   },
+   "kept": [
+    7
+   ]
+  },
+  {
+   "case": "0x07: an unknown charging byte",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    7
+   ],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "07",
+     "params": "",
+     "reply": "051000"
+    }
+   ],
+   "battery": {
+    "level": 50,
+    "state": "unknown",
+    "voltage_mv": null
+   },
+   "kept": [
+    7
+   ]
+  },
+  {
+   "case": "0x07: refused",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    7
+   ],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "07",
+     "params": "",
+     "error": 2
+    }
+   ],
+   "battery": null,
+   "kept": [
+    7
+   ]
+  },
+  {
+   "case": "0x0D: discharging",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    13
+   ],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "0d",
+     "params": "",
+     "reply": "400030"
+    }
+   ],
+   "battery": {
+    "level": 64,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "kept": [
+    13
+   ]
+  },
+  {
+   "case": "0x0D: recharging",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    13
+   ],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "0d",
+     "params": "",
+     "reply": "320050"
+    }
+   ],
+   "battery": {
+    "level": 50,
+    "state": "charging",
+    "voltage_mv": null
+   },
+   "kept": [
+    13
+   ]
+  },
+  {
+   "case": "0x0D: full",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    13
+   ],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "0d",
+     "params": "",
+     "reply": "640090"
+    }
+   ],
+   "battery": {
+    "level": 100,
+    "state": "full",
+    "voltage_mv": null
+   },
+   "kept": [
+    13
+   ]
+  },
+  {
+   "case": "0x0D: past 100",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    13
+   ],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "0d",
+     "params": "",
+     "reply": "780030"
+    }
+   ],
+   "battery": null,
+   "kept": [
+    13
+   ]
+  },
+  {
+   "case": "0x0D: an unknown status",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    13
+   ],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "0d",
+     "params": "",
+     "reply": "500000"
+    }
+   ],
+   "battery": {
+    "level": 80,
+    "state": "unknown",
+    "voltage_mv": null
+   },
+   "kept": [
+    13
+   ]
+  },
+  {
+   "case": "neither listed: 0x0D answers",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "0d",
+     "params": "",
+     "reply": "1e0030"
+    }
+   ],
+   "battery": {
+    "level": 30,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "kept": [
+    13
+   ]
+  },
+  {
+   "case": "neither listed: 0x07 answers",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "0d",
+     "params": "",
+     "error": 2
+    },
+    {
+     "sub_id": "81",
+     "address": "07",
+     "params": "",
+     "reply": "050000"
+    }
+   ],
+   "battery": {
+    "level": 50,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "kept": [
+    7
+   ]
+  },
+  {
+   "case": "neither listed: neither answers",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [],
+   "exchanges": [
+    {
+     "sub_id": "81",
+     "address": "0d",
+     "params": "",
+     "error": 2
+    },
+    {
+     "sub_id": "81",
+     "address": "07",
+     "params": "",
+     "error": 2
+    }
+   ],
+   "battery": null,
+   "kept": []
+  }
+ ],
+ "battery_events": [
+  {
+   "case": "0x1000: an event",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "110102003c320000000000000000000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false,
+   "battery": {
+    "level": 60,
+    "state": "discharging",
+    "voltage_mv": null
+   }
+  },
+  {
+   "case": "0x1000: no level: the last stays",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "1101020000000000000000000000000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false,
+   "battery": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   }
+  },
+  {
+   "case": "0x1000: no level, charging: inferred",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "1101020000000100000000000000000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false,
+   "battery": {
+    "level": 50,
+    "state": "charging",
+    "voltage_mv": null
+   }
+  },
+  {
+   "case": "0x1000: a spurious status",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "110102103c320000000000000000000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false
+  },
+  {
+   "case": "0x1001: an event",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "110103000f3c8000000000000000000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false,
+   "battery": {
+    "level": 67,
+    "state": "charging",
+    "voltage_mv": 3900
+   }
+  },
+  {
+   "case": "0x1004: an event",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "1101040050040100000000000000000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false,
+   "battery": {
+    "level": 80,
+    "state": "charging",
+    "voltage_mv": null
+   }
+  },
+  {
+   "case": "0x1004: another function",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "1101041050040100000000000000000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false
+  },
+  {
+   "case": "0x1F20: a measurement",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "110105000f6e0100000000000000000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false,
+   "battery": {
+    "level": 74,
+    "state": "discharging",
+    "voltage_mv": 3950
+   }
+  },
+  {
+   "case": "0x1F20: inactive",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "1101050000000000000000000000000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": true
+  },
+  {
+   "case": "0x4301: in a drawer",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "110106004d00000672474f4f4400000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false,
+   "battery": {
+    "level": 77,
+    "state": "discharging",
+    "voltage_mv": null
+   }
+  },
+  {
+   "case": "0x4301: in the light",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "110106104d012c0672474f4f4400000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false,
+   "battery": {
+    "level": 77,
+    "state": "charging",
+    "voltage_mv": null
+   }
+  },
+  {
+   "case": "0x4301: in the dark",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "110106104d00640672474f4f4400000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false,
+   "battery": {
+    "level": 77,
+    "state": "discharging",
+    "voltage_mv": null
+   }
+  },
+  {
+   "case": "0x4301: the light check button",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "110106204d012c0672474f4f4400000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [
+    {
+     "feature": "4301",
+     "function": 0,
+     "params": "0f02",
+     "reply": "00000000000000000000000000000000"
+    }
+   ],
+   "inactive": false
+  },
+  {
+   "case": "0x4301: not good",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "1000",
+     2,
+     0,
+     0
+    ],
+    [
+     "1001",
+     3,
+     0,
+     0
+    ],
+    [
+     "1004",
+     4,
+     0,
+     3
+    ],
+    [
+     "1f20",
+     5,
+     0,
+     0
+    ],
+    [
+     "4301",
+     6,
+     0,
+     0
+    ]
+   ],
+   "report": "110106004d012c06724241442100000000000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false
+  },
+  {
+   "case": "0x07: an event",
+   "protocol": "1.0",
+   "features": [],
+   "report": "10010705210000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false,
+   "battery": {
+    "level": 50,
+    "state": "charging",
+    "voltage_mv": null
+   }
+  },
+  {
+   "case": "0x07: charging, no level",
+   "protocol": "1.0",
+   "features": [],
+   "report": "10010700210000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false,
+   "battery": {
+    "level": 50,
+    "state": "charging",
+    "voltage_mv": null
+   }
+  },
+  {
+   "case": "0x0D: an event",
+   "protocol": "1.0",
+   "features": [],
+   "report": "10010d40003000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false,
+   "battery": {
+    "level": 64,
+    "state": "discharging",
+    "voltage_mv": null
+   }
+  },
+  {
+   "case": "0x0D: no status",
+   "protocol": "1.0",
+   "features": [],
+   "report": "10010d40000000",
+   "previous": {
+    "level": 70,
+    "state": "discharging",
+    "voltage_mv": null
+   },
+   "exchanges": [],
+   "inactive": false,
+   "battery": {
+    "level": 64,
+    "state": "unknown",
+    "voltage_mv": null
+   }
+  }
+ ],
  "receivers": [
   {
    "case": "lightspeed: one slot, a device with no descriptor and no codename",
