@@ -274,6 +274,9 @@ struct Rate {
     feature: u16,
     read: u8,
     write: u8,
+    /// The read asks for the connection in use: 0x01 wireless, 0x00 wired.
+    /// Solaar reads with no parameter, which gives the wired rate.
+    per_connection: bool,
     /// (the device's number, Hz)
     rates: Vec<(u8, i64)>,
 }
@@ -311,6 +314,7 @@ fn report_rate(ch: &mut dyn Channel, _host: &str) -> Result<Vec<Setting>, Error>
         feature: REPORT_RATE,
         read: 1,
         write: 2,
+        per_connection: false,
         rates,
     };
     Ok(rate_setting("ReportRate", "report_rate", rate)
@@ -328,6 +332,7 @@ fn extended_report_rate(ch: &mut dyn Channel, _host: &str) -> Result<Vec<Setting
         feature: EXTENDED_REPORT_RATE,
         read: 2,
         write: 3,
+        per_connection: true,
         rates,
     };
     Ok(
@@ -339,7 +344,13 @@ fn extended_report_rate(ch: &mut dyn Channel, _host: &str) -> Result<Vec<Setting
 
 impl Custom for Rate {
     fn read(&mut self, ch: &mut dyn Channel) -> Result<Value, Error> {
-        let number = at(&ch.feature(self.feature, self.read, &[])?, 0);
+        let connection = [u8::from(ch.wireless())];
+        let params: &[u8] = if self.per_connection {
+            &connection
+        } else {
+            &[]
+        };
+        let number = at(&ch.feature(self.feature, self.read, params)?, 0);
         self.rates
             .iter()
             .find(|(n, _)| *n == number)

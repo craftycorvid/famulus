@@ -98,6 +98,8 @@ pub struct Wire<'a, 'b> {
     /// Long reports even for parameters that fit a short one.
     pub long: bool,
     pub table: &'a mut FeatureTable,
+    /// See [`Channel::wireless`].
+    pub wireless: bool,
 }
 
 impl Channel for Wire<'_, '_> {
@@ -137,7 +139,7 @@ impl Channel for Wire<'_, '_> {
     }
 
     fn wireless(&self) -> bool {
-        todo!()
+        self.wireless
     }
 }
 

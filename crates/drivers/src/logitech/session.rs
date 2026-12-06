@@ -149,6 +149,7 @@ impl Hidpp {
                 index: DIRECT,
                 long: false,
                 table: &mut self.receiver_table,
+                wireless: false,
             };
             let started = receiver::start(&mut ch, r.family, r.max_devices, &described);
             let firmware = discovery::register_firmware(&mut ch);
@@ -173,6 +174,12 @@ impl Hidpp {
         if self.wireless() {
             self.next_poll = Some(self.clock.now() + POLL);
         }
+    }
+
+    /// Whether this session's devices are linked wirelessly: behind a
+    /// receiver, or through a wireless dongle.
+    fn wireless_link(&self) -> bool {
+        self.receiver.is_some() || self.wireless()
     }
 
     /// A device on its own interface whose USB ID is a wireless dongle.
@@ -239,7 +246,7 @@ impl Hidpp {
             (None, None) => DeviceKind::Other,
         };
         // A headset's USB ID is a wireless dongle.
-        let connection = if self.receiver.is_some() || self.wireless() {
+        let connection = if self.wireless_link() {
             Connection::Wireless
         } else {
             Connection::Wired
@@ -326,6 +333,7 @@ impl Hidpp {
         cx: &'a mut Cx<'b>,
         i: usize,
     ) -> (&'a mut Vec<Setting>, Wire<'a, 'b>) {
+        let wireless = self.wireless_link();
         let dev = &mut self.devices[i];
         let long = dev.protocol.is_some_and(|p| p.major >= 2) || dev.index == DIRECT;
         let Dev {
@@ -340,6 +348,7 @@ impl Hidpp {
             index: *index,
             long,
             table,
+            wireless,
         };
         (settings, ch)
     }
@@ -418,6 +427,7 @@ impl Hidpp {
                 }
             }
         };
+        let wireless = self.wireless_link();
         let dev = &mut self.devices[i];
         let mut ch = Wire {
             cx,
@@ -425,6 +435,7 @@ impl Hidpp {
             index,
             long: protocol.major >= 2 || index == DIRECT,
             table: &mut dev.table,
+            wireless,
         };
         let hidpp10 = protocol.major < 2;
         if hidpp10 {
@@ -520,6 +531,7 @@ impl Hidpp {
                 index: DIRECT,
                 long: false,
                 table: &mut self.receiver_table,
+                wireless: false,
             };
             if family == ReceiverFamily::Mhz27 {
                 let wpid = c.wpid?;
@@ -572,6 +584,7 @@ impl Hidpp {
                 self.come_online(cx, i);
                 return;
             }
+            let wireless = self.wireless_link();
             let dev = &mut self.devices[i];
             let mut ch = Wire {
                 cx: &mut *cx,
@@ -579,6 +592,7 @@ impl Hidpp {
                 index: dev.index,
                 long: true,
                 table: &mut dev.table,
+                wireless,
             };
             let event = battery::notification(&mut ch, feature, n.address, n.data)
                 .ok()
@@ -731,6 +745,7 @@ impl Session for Hidpp {
                     index: DIRECT,
                     long: false,
                     table: &mut self.receiver_table,
+                    wireless: false,
                 };
                 receiver::connection(&mut ch, report)
             };
