@@ -13,6 +13,7 @@ pub mod discovery;
 pub mod hidpp;
 pub mod receiver;
 mod session;
+pub mod settings;
 
 use crate::clock::{Clock, SystemClock};
 use crate::{Driver, Session};

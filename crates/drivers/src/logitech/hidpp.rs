@@ -57,6 +57,9 @@ pub enum Error {
     /// The interface is gone.
     Gone,
     Io(String),
+    /// An answer that isn't a value the setting has, such as a choice it
+    /// doesn't offer; or a value it can't take.
+    Invalid(String),
 }
 
 /// What a ping found.
@@ -287,7 +290,7 @@ impl From<Error> for DriverError {
             Error::Unreachable | Error::Gone => DriverError::Offline,
             Error::Refused(name) => DriverError::Rejected(name),
             Error::Timeout => DriverError::Rejected("the device didn't answer".into()),
-            Error::Io(e) => DriverError::Rejected(e),
+            Error::Io(e) | Error::Invalid(e) => DriverError::Rejected(e),
         }
     }
 }

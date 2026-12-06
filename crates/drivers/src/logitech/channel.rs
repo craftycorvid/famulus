@@ -126,6 +126,8 @@ pub(crate) fn soft(result: Result<Vec<u8>, Error>) -> Result<Option<Vec<u8>>, Er
     match result {
         Ok(reply) => Ok(Some(reply)),
         Err(e @ (Error::Gone | Error::Io(_))) => Err(e),
-        Err(Error::Unreachable | Error::Refused(_) | Error::Timeout) => Ok(None),
+        Err(Error::Unreachable | Error::Refused(_) | Error::Timeout | Error::Invalid(_)) => {
+            Ok(None)
+        }
     }
 }

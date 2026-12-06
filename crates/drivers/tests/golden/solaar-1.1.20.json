@@ -2582,6 +2582,3973 @@
    }
   }
  ],
+ "classes": [
+  [
+   "RegisterHandDetection",
+   "hand-detection",
+   "ported"
+  ],
+  [
+   "RegisterSmoothScroll",
+   "smooth-scroll",
+   "ported"
+  ],
+  [
+   "RegisterSideScroll",
+   "side-scroll",
+   "ported"
+  ],
+  [
+   "RegisterDpi",
+   "dpi-old",
+   "ported"
+  ],
+  [
+   "RegisterFnSwap",
+   "fn-swap",
+   "ported"
+  ],
+  [
+   "HiResScroll",
+   "hi-res-scroll",
+   "ported"
+  ],
+  [
+   "LowresMode",
+   "lowres-scroll-mode",
+   "ported"
+  ],
+  [
+   "HiresSmoothInvert",
+   "hires-smooth-invert",
+   "ported"
+  ],
+  [
+   "HiresSmoothResolution",
+   "hires-smooth-resolution",
+   "ported"
+  ],
+  [
+   "HiresMode",
+   "hires-scroll-mode",
+   "ported"
+  ],
+  [
+   "ScrollRatchet",
+   "scroll-ratchet",
+   "ported"
+  ],
+  [
+   "ScrollRatchetTorque",
+   "scroll-ratchet-torque",
+   "ported"
+  ],
+  [
+   "SmartShift",
+   "smart-shift",
+   "ported"
+  ],
+  [
+   "ScrollRatchetEnhanced",
+   "scroll-ratchet",
+   "ported"
+  ],
+  [
+   "SmartShiftEnhanced",
+   "smart-shift",
+   "ported"
+  ],
+  [
+   "ThumbInvert",
+   "thumb-scroll-invert",
+   "ported"
+  ],
+  [
+   "ThumbMode",
+   "thumb-scroll-mode",
+   "ported"
+  ],
+  [
+   "OnboardProfiles",
+   "onboard_profiles",
+   "ported"
+  ],
+  [
+   "ReportRate",
+   "report_rate",
+   "ported"
+  ],
+  [
+   "ExtendedReportRate",
+   "report_rate_extended",
+   "ported"
+  ],
+  [
+   "PointerSpeed",
+   "pointer_speed",
+   "ported"
+  ],
+  [
+   "AdjustableDpi",
+   "dpi",
+   "ported"
+  ],
+  [
+   "ExtendedAdjustableDpi",
+   "dpi_extended",
+   "ported"
+  ],
+  [
+   "SpeedChange",
+   "speed-change",
+   "excluded"
+  ],
+  [
+   "Backlight2",
+   "backlight",
+   "ported"
+  ],
+  [
+   "Backlight2Level",
+   "backlight_level",
+   "ported"
+  ],
+  [
+   "Backlight2DurationHandsOut",
+   "backlight_duration_hands_out",
+   "ported"
+  ],
+  [
+   "Backlight2DurationHandsIn",
+   "backlight_duration_hands_in",
+   "ported"
+  ],
+  [
+   "Backlight2DurationPowered",
+   "backlight_duration_powered",
+   "ported"
+  ],
+  [
+   "Backlight3",
+   "backlight-timed",
+   "ported"
+  ],
+  [
+   "LEDControl",
+   "led_control",
+   "ported"
+  ],
+  [
+   "LEDZoneSetting",
+   "led_zone_",
+   "ported"
+  ],
+  [
+   "RGBControl",
+   "rgb_control",
+   "ported"
+  ],
+  [
+   "RGBEffectSetting",
+   "rgb_zone_",
+   "ported"
+  ],
+  [
+   "PerKeyLighting",
+   "per-key-lighting",
+   "excluded"
+  ],
+  [
+   "BrightnessControl",
+   "brightness_control",
+   "ported"
+  ],
+  [
+   "RGBIdleEffect",
+   "rgb_idle_effect",
+   "ported"
+  ],
+  [
+   "RGBIdleTimeout",
+   "rgb_idle_timeout",
+   "ported"
+  ],
+  [
+   "RGBSleepTimeout",
+   "rgb_sleep_timeout",
+   "ported"
+  ],
+  [
+   "RgbStartupAnimation",
+   "rgb_startup_animation",
+   "ported"
+  ],
+  [
+   "RgbShutdownAnimation",
+   "rgb_shutdown_animation",
+   "ported"
+  ],
+  [
+   "FnSwap",
+   "fn-swap",
+   "ported"
+  ],
+  [
+   "NewFnSwap",
+   "fn-swap",
+   "ported"
+  ],
+  [
+   "K375sFnSwap",
+   "fn-swap",
+   "ported"
+  ],
+  [
+   "ReprogrammableKeys",
+   "reprogrammable-keys",
+   "ported"
+  ],
+  [
+   "PersistentRemappableAction",
+   "persistent-remappable-keys",
+   "ported"
+  ],
+  [
+   "DivertKeys",
+   "divert-keys",
+   "excluded"
+  ],
+  [
+   "DisableKeyboardKeys",
+   "disable-keyboard-keys",
+   "ported"
+  ],
+  [
+   "ForceSensing",
+   "force-sensing",
+   "ported"
+  ],
+  [
+   "CrownSmooth",
+   "crown-smooth",
+   "ported"
+  ],
+  [
+   "DivertCrown",
+   "divert-crown",
+   "excluded"
+  ],
+  [
+   "DivertGkeys",
+   "divert-gkeys",
+   "excluded"
+  ],
+  [
+   "MKeyLEDs",
+   "m-key-leds",
+   "ported"
+  ],
+  [
+   "MRKeyLED",
+   "mr-key-led",
+   "ported"
+  ],
+  [
+   "Multiplatform",
+   "multiplatform",
+   "ported"
+  ],
+  [
+   "DualPlatform",
+   "multiplatform",
+   "ported"
+  ],
+  [
+   "ChangeHost",
+   "change-host",
+   "ported"
+  ],
+  [
+   "Gesture2Gestures",
+   "gesture2-gestures",
+   "ported"
+  ],
+  [
+   "Gesture2Divert",
+   "gesture2-divert",
+   "excluded"
+  ],
+  [
+   "Gesture2Params",
+   "gesture2-params",
+   "ported"
+  ],
+  [
+   "AnalogButtonTuning",
+   "analog-button-tuning",
+   "ported"
+  ],
+  [
+   "HapticLevel",
+   "haptic-level",
+   "ported"
+  ],
+  [
+   "PlayHapticWaveForm",
+   "haptic-play",
+   "ported"
+  ],
+  [
+   "Sidetone",
+   "sidetone",
+   "ported"
+  ],
+  [
+   "Equalizer",
+   "equalizer",
+   "ported"
+  ],
+  [
+   "ADCPower",
+   "adc_power_management",
+   "ported"
+  ],
+  [
+   "HeadsetEcoMode",
+   "headset-eco-mode",
+   "excluded"
+  ],
+  [
+   "HeadsetDoNotDisturb",
+   "headset-do-not-disturb",
+   "excluded"
+  ],
+  [
+   "HeadsetMicMute",
+   "headset-mic-mute",
+   "excluded"
+  ],
+  [
+   "HeadsetMicSNR",
+   "headset-mic-snr",
+   "excluded"
+  ],
+  [
+   "HeadsetAINR",
+   "headset-ai-nr",
+   "excluded"
+  ],
+  [
+   "HeadsetAINRLevel",
+   "headset-ai-nr-level",
+   "excluded"
+  ],
+  [
+   "HeadsetSidetone",
+   "headset-sidetone",
+   "excluded"
+  ],
+  [
+   "HeadsetMicGain",
+   "headset-mic-gain",
+   "excluded"
+  ],
+  [
+   "HeadsetMixBalance",
+   "headset-mix-balance",
+   "excluded"
+  ],
+  [
+   "HeadsetAutoSleep",
+   "headset-auto-sleep",
+   "excluded"
+  ],
+  [
+   "HeadsetOnboardEQ",
+   "headset-onboard-eq",
+   "excluded"
+  ],
+  [
+   "HeadsetActiveEQPreset",
+   "headset-eq-active-preset",
+   "excluded"
+  ],
+  [
+   "HeadsetAdvancedEQ",
+   "headset-advanced-eq",
+   "excluded"
+  ],
+  [
+   "HeadsetLEDControl",
+   "headset_led_control",
+   "excluded"
+  ],
+  [
+   "HeadsetOnboardEffect",
+   "headset-onboard-effect",
+   "excluded"
+  ],
+  [
+   "HeadsetPerZoneLighting",
+   "headset_per_zone_lighting",
+   "excluded"
+  ],
+  [
+   "HeadsetSignatureStartupEffect",
+   "headset-signature-startup",
+   "excluded"
+  ],
+  [
+   "HeadsetSignatureShutdownEffect",
+   "headset-signature-shutdown",
+   "excluded"
+  ],
+  [
+   "HeadsetSignaturePassiveEffect",
+   "headset-signature-passive",
+   "excluded"
+  ],
+  [
+   "LogiVoice_nr_State",
+   "logivoice-nr-state",
+   "excluded"
+  ],
+  [
+   "LogiVoice_ng_State",
+   "logivoice-ng-state",
+   "excluded"
+  ],
+  [
+   "LogiVoice_comp_State",
+   "logivoice-comp-state",
+   "excluded"
+  ],
+  [
+   "LogiVoice_deesser_State",
+   "logivoice-deesser-state",
+   "excluded"
+  ],
+  [
+   "LogiVoice_depopper_State",
+   "logivoice-depopper-state",
+   "excluded"
+  ],
+  [
+   "LogiVoice_limiter_State",
+   "logivoice-limiter-state",
+   "excluded"
+  ],
+  [
+   "LogiVoice_hpf_State",
+   "logivoice-hpf-state",
+   "excluded"
+  ]
+ ],
+ "simple": [
+  {
+   "case": "hi-res-scroll",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2120",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "HiResScroll",
+     "id": "hi-res-scroll",
+     "label": "Scroll Wheel High Resolution",
+     "description": "High-sensitivity mode for vertical scroll with the wheel. Set to ignore if scrolling is abnormally fast or slow",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "hi-res-scroll",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "2120",
+       "function": 0,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "hi-res-scroll",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "2120",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "hi-res-scroll",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "2120",
+       "function": 1,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "an internal feature gives no setting",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2120",
+     2,
+     32,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [],
+   "reads": [],
+   "writes": []
+  },
+  {
+   "case": "a hidden feature still does",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2120",
+     2,
+     64,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "HiResScroll",
+     "id": "hi-res-scroll",
+     "label": "Scroll Wheel High Resolution",
+     "description": "High-sensitivity mode for vertical scroll with the wheel. Set to ignore if scrolling is abnormally fast or slow",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "hi-res-scroll",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "2120",
+       "function": 0,
+       "params": "",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "hi-res-scroll",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "2120",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "hi-res-scroll",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "2120",
+       "function": 1,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "lowres-scroll-mode",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2130",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "LowresMode",
+     "id": "lowres-scroll-mode",
+     "label": "Scroll Wheel Diversion",
+     "description": "Make scroll wheel send LOWRES_WHEEL HID++ notifications (which trigger Solaar rules but are otherwise ignored).",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "lowres-scroll-mode",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "2130",
+       "function": 0,
+       "params": "",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "lowres-scroll-mode",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "2130",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "lowres-scroll-mode",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "2130",
+       "function": 1,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "the hires wheel's three bits",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2121",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "HiresSmoothInvert",
+     "id": "hires-smooth-invert",
+     "label": "Scroll Wheel Direction",
+     "description": "Invert direction for vertical scroll with wheel.",
+     "kind": "toggle"
+    },
+    {
+     "class": "HiresSmoothResolution",
+     "id": "hires-smooth-resolution",
+     "label": "Scroll Wheel Resolution",
+     "description": "High-sensitivity mode for vertical scroll with the wheel. Set to ignore if scrolling is abnormally fast or slow",
+     "kind": "toggle"
+    },
+    {
+     "class": "HiresMode",
+     "id": "hires-scroll-mode",
+     "label": "Scroll Wheel Diversion",
+     "description": "Make scroll wheel send HIRES_WHEEL HID++ notifications (which trigger Solaar rules but are otherwise ignored).",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "hires-smooth-invert",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "2121",
+       "function": 1,
+       "params": "",
+       "reply": "06000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "hires-smooth-resolution",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "2121",
+       "function": 1,
+       "params": "",
+       "reply": "06000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "hires-scroll-mode",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "2121",
+       "function": 1,
+       "params": "",
+       "reply": "06000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "hires-smooth-invert",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "2121",
+       "function": 1,
+       "params": "",
+       "reply": "06000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "hires-smooth-invert",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "2121",
+       "function": 1,
+       "params": "",
+       "reply": "06000000000000000000000000000000"
+      },
+      {
+       "feature": "2121",
+       "function": 2,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "hires-smooth-resolution",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "2121",
+       "function": 1,
+       "params": "",
+       "reply": "06000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "hires-smooth-resolution",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "2121",
+       "function": 1,
+       "params": "",
+       "reply": "06000000000000000000000000000000"
+      },
+      {
+       "feature": "2121",
+       "function": 2,
+       "params": "04",
+       "reply": "04000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "hires-scroll-mode",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "2121",
+       "function": 1,
+       "params": "",
+       "reply": "06000000000000000000000000000000"
+      },
+      {
+       "feature": "2121",
+       "function": 2,
+       "params": "07",
+       "reply": "07000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "hires-scroll-mode",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "2121",
+       "function": 1,
+       "params": "",
+       "reply": "06000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "smart shift: ratcheted",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2110",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "ScrollRatchet",
+     "id": "scroll-ratchet",
+     "label": "Scroll Wheel Ratcheted",
+     "description": "Switch the mouse wheel between speed-controlled ratcheting and always freespin.",
+     "kind": "choice",
+     "choices": [
+      [
+       1,
+       "Freespinning"
+      ],
+      [
+       2,
+       "Ratcheted"
+      ]
+     ]
+    },
+    {
+     "class": "SmartShift",
+     "id": "smart-shift",
+     "label": "Scroll Wheel Ratchet Speed",
+     "description": "Use the mouse wheel speed to switch between ratcheted and freespinning. The mouse wheel is always ratcheted at 50.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 50
+    }
+   ],
+   "reads": [
+    {
+     "setting": "scroll-ratchet",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "020a0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 10,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "020a0000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "scroll-ratchet",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "020a0000000000000000000000000000"
+      },
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "0001",
+       "reply": "00010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "020a0000000000000000000000000000"
+      },
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "00ff",
+       "reply": "00ff0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 25,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "020a0000000000000000000000000000"
+      },
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "0019",
+       "reply": "00190000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 10,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "020a0000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "smart shift: freespinning",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2110",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "ScrollRatchet",
+     "id": "scroll-ratchet",
+     "label": "Scroll Wheel Ratcheted",
+     "description": "Switch the mouse wheel between speed-controlled ratcheting and always freespin.",
+     "kind": "choice",
+     "choices": [
+      [
+       1,
+       "Freespinning"
+      ],
+      [
+       2,
+       "Ratcheted"
+      ]
+     ]
+    },
+    {
+     "class": "SmartShift",
+     "id": "smart-shift",
+     "label": "Scroll Wheel Ratchet Speed",
+     "description": "Use the mouse wheel speed to switch between ratcheted and freespinning. The mouse wheel is always ratcheted at 50.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 50
+    }
+   ],
+   "reads": [
+    {
+     "setting": "scroll-ratchet",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "010a0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "010a0000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "scroll-ratchet",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "010a0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "010a0000000000000000000000000000"
+      },
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "00ff",
+       "reply": "00ff0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 25,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "010a0000000000000000000000000000"
+      },
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "0019",
+       "reply": "00190000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "smart shift: past 50",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2110",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "ScrollRatchet",
+     "id": "scroll-ratchet",
+     "label": "Scroll Wheel Ratcheted",
+     "description": "Switch the mouse wheel between speed-controlled ratcheting and always freespin.",
+     "kind": "choice",
+     "choices": [
+      [
+       1,
+       "Freespinning"
+      ],
+      [
+       2,
+       "Ratcheted"
+      ]
+     ]
+    },
+    {
+     "class": "SmartShift",
+     "id": "smart-shift",
+     "label": "Scroll Wheel Ratchet Speed",
+     "description": "Use the mouse wheel speed to switch between ratcheted and freespinning. The mouse wheel is always ratcheted at 50.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 50
+    }
+   ],
+   "reads": [
+    {
+     "setting": "scroll-ratchet",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "02ff0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "02ff0000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "scroll-ratchet",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "02ff0000000000000000000000000000"
+      },
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "0001",
+       "reply": "00010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "02ff0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 25,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "02ff0000000000000000000000000000"
+      },
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "0019",
+       "reply": "00190000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "smart shift enhanced, with torque",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2111",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "2111",
+     "function": 0,
+     "params": "",
+     "reply": "01000000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ScrollRatchetTorque",
+     "id": "scroll-ratchet-torque",
+     "label": "Scroll Wheel Ratchet Torque",
+     "description": "Change the torque needed to overcome the ratchet.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 100
+    },
+    {
+     "class": "ScrollRatchetEnhanced",
+     "id": "scroll-ratchet",
+     "label": "Scroll Wheel Ratcheted",
+     "description": "Switch the mouse wheel between speed-controlled ratcheting and always freespin.",
+     "kind": "choice",
+     "choices": [
+      [
+       1,
+       "Freespinning"
+      ],
+      [
+       2,
+       "Ratcheted"
+      ]
+     ]
+    },
+    {
+     "class": "SmartShiftEnhanced",
+     "id": "smart-shift",
+     "label": "Scroll Wheel Ratchet Speed",
+     "description": "Use the mouse wheel speed to switch between ratcheted and freespinning. The mouse wheel is always ratcheted at 50.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 50
+    }
+   ],
+   "reads": [
+    {
+     "setting": "scroll-ratchet-torque",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 10,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "scroll-ratchet-torque",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "020001",
+       "reply": "02000100000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet-torque",
+     "value": 100,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "020064",
+       "reply": "02006400000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet-torque",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "0001",
+       "reply": "00010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "00ff",
+       "reply": "00ff0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 25,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "0019",
+       "reply": "00190000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 10,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "smart shift enhanced, without torque",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2111",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "2111",
+     "function": 0,
+     "params": "",
+     "reply": "00000000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ScrollRatchetEnhanced",
+     "id": "scroll-ratchet",
+     "label": "Scroll Wheel Ratcheted",
+     "description": "Switch the mouse wheel between speed-controlled ratcheting and always freespin.",
+     "kind": "choice",
+     "choices": [
+      [
+       1,
+       "Freespinning"
+      ],
+      [
+       2,
+       "Ratcheted"
+      ]
+     ]
+    },
+    {
+     "class": "SmartShiftEnhanced",
+     "id": "smart-shift",
+     "label": "Scroll Wheel Ratchet Speed",
+     "description": "Use the mouse wheel speed to switch between ratcheted and freespinning. The mouse wheel is always ratcheted at 50.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 50
+    }
+   ],
+   "reads": [
+    {
+     "setting": "scroll-ratchet",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "010a3200000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "010a3200000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "scroll-ratchet",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "010a3200000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "010a3200000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "00ff",
+       "reply": "00ff0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 25,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "010a3200000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "0019",
+       "reply": "00190000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "both smart shifts: the first builds, and torque writes read its ratchet",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2110",
+     2,
+     0,
+     0
+    ],
+    [
+     "2111",
+     3,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "2111",
+     "function": 0,
+     "params": "",
+     "reply": "01000000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ScrollRatchet",
+     "id": "scroll-ratchet",
+     "label": "Scroll Wheel Ratcheted",
+     "description": "Switch the mouse wheel between speed-controlled ratcheting and always freespin.",
+     "kind": "choice",
+     "choices": [
+      [
+       1,
+       "Freespinning"
+      ],
+      [
+       2,
+       "Ratcheted"
+      ]
+     ]
+    },
+    {
+     "class": "ScrollRatchetTorque",
+     "id": "scroll-ratchet-torque",
+     "label": "Scroll Wheel Ratchet Torque",
+     "description": "Change the torque needed to overcome the ratchet.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 100
+    },
+    {
+     "class": "SmartShift",
+     "id": "smart-shift",
+     "label": "Scroll Wheel Ratchet Speed",
+     "description": "Use the mouse wheel speed to switch between ratcheted and freespinning. The mouse wheel is always ratcheted at 50.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 50
+    }
+   ],
+   "reads": [
+    {
+     "setting": "scroll-ratchet",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "01140000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet-torque",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "01140000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "scroll-ratchet",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet-torque",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      },
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "01140000000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "010001",
+       "reply": "01000100000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet-torque",
+     "value": 100,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      },
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "01140000000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "010064",
+       "reply": "01006400000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet-torque",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "01140000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "01140000000000000000000000000000"
+      },
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "00ff",
+       "reply": "00ff0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 25,
+     "exchanges": [
+      {
+       "feature": "2110",
+       "function": 0,
+       "params": "",
+       "reply": "01140000000000000000000000000000"
+      },
+      {
+       "feature": "2110",
+       "function": 1,
+       "params": "0019",
+       "reply": "00190000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "a build refused: that setting is skipped",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2111",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "2111",
+     "function": 0,
+     "params": "",
+     "error": 2
+    }
+   ],
+   "settings": [
+    {
+     "class": "ScrollRatchetEnhanced",
+     "id": "scroll-ratchet",
+     "label": "Scroll Wheel Ratcheted",
+     "description": "Switch the mouse wheel between speed-controlled ratcheting and always freespin.",
+     "kind": "choice",
+     "choices": [
+      [
+       1,
+       "Freespinning"
+      ],
+      [
+       2,
+       "Ratcheted"
+      ]
+     ]
+    },
+    {
+     "class": "SmartShiftEnhanced",
+     "id": "smart-shift",
+     "label": "Scroll Wheel Ratchet Speed",
+     "description": "Use the mouse wheel speed to switch between ratcheted and freespinning. The mouse wheel is always ratcheted at 50.",
+     "kind": "range",
+     "minimum": 1,
+     "maximum": 50
+    }
+   ],
+   "reads": [
+    {
+     "setting": "scroll-ratchet",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 10,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "scroll-ratchet",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "scroll-ratchet",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "0001",
+       "reply": "00010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 50,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "00ff",
+       "reply": "00ff0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 25,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      },
+      {
+       "feature": "2111",
+       "function": 2,
+       "params": "0019",
+       "reply": "00190000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "smart-shift",
+     "value": 10,
+     "exchanges": [
+      {
+       "feature": "2111",
+       "function": 1,
+       "params": "",
+       "reply": "020a3200000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "a build with a Logitech error: Solaar stops",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2111",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "2111",
+     "function": 0,
+     "params": "",
+     "error": 5
+    }
+   ],
+   "stopped": true
+  },
+  {
+   "case": "the thumb wheel",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2150",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "ThumbInvert",
+     "id": "thumb-scroll-invert",
+     "label": "Thumb Wheel Direction",
+     "description": "Invert thumb wheel scroll direction.",
+     "kind": "toggle"
+    },
+    {
+     "class": "ThumbMode",
+     "id": "thumb-scroll-mode",
+     "label": "Thumb Wheel Diversion",
+     "description": "Make thumb wheel send THUMB_WHEEL HID++ notifications (which trigger Solaar rules but are otherwise ignored).",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "thumb-scroll-invert",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "2150",
+       "function": 1,
+       "params": "",
+       "reply": "00010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "thumb-scroll-mode",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "2150",
+       "function": 1,
+       "params": "",
+       "reply": "00010000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "thumb-scroll-invert",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "2150",
+       "function": 1,
+       "params": "",
+       "reply": "00010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "thumb-scroll-invert",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "2150",
+       "function": 1,
+       "params": "",
+       "reply": "00010000000000000000000000000000"
+      },
+      {
+       "feature": "2150",
+       "function": 2,
+       "params": "0000",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "thumb-scroll-mode",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "2150",
+       "function": 1,
+       "params": "",
+       "reply": "00010000000000000000000000000000"
+      },
+      {
+       "feature": "2150",
+       "function": 2,
+       "params": "0101",
+       "reply": "01010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "thumb-scroll-mode",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "2150",
+       "function": 1,
+       "params": "",
+       "reply": "00010000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "pointer speed",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2205",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "PointerSpeed",
+     "id": "pointer_speed",
+     "label": "Sensitivity (Pointer Speed)",
+     "description": "Speed multiplier for mouse (256 is normal multiplier).",
+     "kind": "range",
+     "minimum": 46,
+     "maximum": 511
+    }
+   ],
+   "reads": [
+    {
+     "setting": "pointer_speed",
+     "value": 256,
+     "exchanges": [
+      {
+       "feature": "2205",
+       "function": 0,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "pointer_speed",
+     "value": 46,
+     "exchanges": [
+      {
+       "feature": "2205",
+       "function": 0,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "2205",
+       "function": 1,
+       "params": "002e",
+       "reply": "002e0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "pointer_speed",
+     "value": 511,
+     "exchanges": [
+      {
+       "feature": "2205",
+       "function": 0,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "2205",
+       "function": 1,
+       "params": "01ff",
+       "reply": "01ff0000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "pointer_speed",
+     "value": 278,
+     "exchanges": [
+      {
+       "feature": "2205",
+       "function": 0,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "2205",
+       "function": 1,
+       "params": "0116",
+       "reply": "01160000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "pointer_speed",
+     "value": 256,
+     "exchanges": [
+      {
+       "feature": "2205",
+       "function": 0,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "pointer speed: out of range",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2205",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "PointerSpeed",
+     "id": "pointer_speed",
+     "label": "Sensitivity (Pointer Speed)",
+     "description": "Speed multiplier for mouse (256 is normal multiplier).",
+     "kind": "range",
+     "minimum": 46,
+     "maximum": 511
+    }
+   ],
+   "reads": [
+    {
+     "setting": "pointer_speed",
+     "error": true,
+     "exchanges": [
+      {
+       "feature": "2205",
+       "function": 0,
+       "params": "",
+       "reply": "00100000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": []
+  },
+  {
+   "case": "fn inversion",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "40a0",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "FnSwap",
+     "id": "fn-swap",
+     "label": "Swap Fx function",
+     "description": "When set, the F1..F12 keys will activate their special function, and you must hold the FN key to activate their standard function.\n\nWhen unset, the F1..F12 keys will activate their standard function, and you must hold the FN key to activate their special function.",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "fn-swap",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "40a0",
+       "function": 0,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "fn-swap",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "40a0",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "fn-swap",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "40a0",
+       "function": 1,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "new fn inversion",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "40a2",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "NewFnSwap",
+     "id": "fn-swap",
+     "label": "Swap Fx function",
+     "description": "When set, the F1..F12 keys will activate their special function, and you must hold the FN key to activate their standard function.\n\nWhen unset, the F1..F12 keys will activate their standard function, and you must hold the FN key to activate their special function.",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "fn-swap",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "40a2",
+       "function": 0,
+       "params": "",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "fn-swap",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "40a2",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "fn-swap",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "40a2",
+       "function": 1,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "both fn inversions: the first",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "40a0",
+     2,
+     0,
+     0
+    ],
+    [
+     "40a2",
+     3,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "FnSwap",
+     "id": "fn-swap",
+     "label": "Swap Fx function",
+     "description": "When set, the F1..F12 keys will activate their special function, and you must hold the FN key to activate their standard function.\n\nWhen unset, the F1..F12 keys will activate their standard function, and you must hold the FN key to activate their special function.",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "fn-swap",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "40a0",
+       "function": 0,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "fn-swap",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "40a0",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "fn-swap",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "40a0",
+       "function": 1,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "K375s fn inversion, on the current host",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "40a3",
+     2,
+     0,
+     0
+    ],
+    [
+     "1815",
+     3,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "K375sFnSwap",
+     "id": "fn-swap",
+     "label": "Swap Fx function",
+     "description": "When set, the F1..F12 keys will activate their special function, and you must hold the FN key to activate their standard function.\n\nWhen unset, the F1..F12 keys will activate their standard function, and you must hold the FN key to activate their special function.",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "fn-swap",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "1815",
+       "function": 0,
+       "params": "",
+       "reply": "03010002000000000000000000000000"
+      },
+      {
+       "feature": "40a3",
+       "function": 0,
+       "params": "02",
+       "reply": "02010000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "fn-swap",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "40a3",
+       "function": 1,
+       "params": "0201",
+       "reply": "02010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "fn-swap",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "40a3",
+       "function": 1,
+       "params": "0200",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "K375s fn inversion, without hosts info",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "40a3",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "K375sFnSwap",
+     "id": "fn-swap",
+     "label": "Swap Fx function",
+     "description": "When set, the F1..F12 keys will activate their special function, and you must hold the FN key to activate their standard function.\n\nWhen unset, the F1..F12 keys will activate their standard function, and you must hold the FN key to activate their special function.",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "fn-swap",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "40a3",
+       "function": 0,
+       "params": "ff",
+       "reply": "ff000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "fn-swap",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "40a3",
+       "function": 1,
+       "params": "ff01",
+       "reply": "ff010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "fn-swap",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "40a3",
+       "function": 1,
+       "params": "ff00",
+       "reply": "ff000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "the crown",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "4600",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "CrownSmooth",
+     "id": "crown-smooth",
+     "label": "Crown smooth scroll",
+     "description": "Set crown smooth scroll",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "crown-smooth",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "4600",
+       "function": 1,
+       "params": "",
+       "reply": "00020000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "crown-smooth",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "4600",
+       "function": 2,
+       "params": "0001",
+       "reply": "00010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "crown-smooth",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "4600",
+       "function": 2,
+       "params": "0002",
+       "reply": "00020000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "the MR key's LED",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8030",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "MRKeyLED",
+     "id": "mr-key-led",
+     "label": "MR-Key LED",
+     "description": "Control the MR-Key LED. May need Onboard Profiles set to Disable to be effective. May need G Keys diverted to be effective.",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "mr-key-led",
+     "value": false,
+     "exchanges": []
+    }
+   ],
+   "writes": [
+    {
+     "setting": "mr-key-led",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "8030",
+       "function": 0,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "mr-key-led",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "8030",
+       "function": 0,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "dual platform",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "4530",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "DualPlatform",
+     "id": "multiplatform",
+     "label": "Set OS",
+     "description": "Change keys to match OS.",
+     "kind": "choice",
+     "choices": [
+      [
+       0,
+       "iOS, MacOS"
+      ],
+      [
+       1,
+       "Android, Windows"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "multiplatform",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "4530",
+       "function": 0,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "multiplatform",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "4530",
+       "function": 2,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "multiplatform",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "4530",
+       "function": 2,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "dual platform: an unknown platform",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "4530",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [],
+   "settings": [
+    {
+     "class": "DualPlatform",
+     "id": "multiplatform",
+     "label": "Set OS",
+     "description": "Change keys to match OS.",
+     "kind": "choice",
+     "choices": [
+      [
+       0,
+       "iOS, MacOS"
+      ],
+      [
+       1,
+       "Android, Windows"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "multiplatform",
+     "error": true,
+     "exchanges": [
+      {
+       "feature": "4530",
+       "function": 0,
+       "params": "",
+       "reply": "05000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": []
+  },
+  {
+   "case": "a mouse's registers",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    "dpi-old",
+    "smooth-scroll",
+    "side-scroll"
+   ],
+   "build": [],
+   "settings": [
+    {
+     "class": "RegisterDpi",
+     "id": "dpi-old",
+     "label": "Sensitivity (DPI - older mice)",
+     "description": "Mouse movement sensitivity",
+     "kind": "choice",
+     "choices": [
+      [
+       129,
+       "100"
+      ],
+      [
+       130,
+       "200"
+      ],
+      [
+       131,
+       "300"
+      ],
+      [
+       132,
+       "400"
+      ],
+      [
+       133,
+       "500"
+      ],
+      [
+       134,
+       "600"
+      ],
+      [
+       135,
+       "700"
+      ],
+      [
+       136,
+       "800"
+      ],
+      [
+       137,
+       "900"
+      ],
+      [
+       138,
+       "1000"
+      ],
+      [
+       139,
+       "1100"
+      ],
+      [
+       140,
+       "1200"
+      ],
+      [
+       141,
+       "1300"
+      ],
+      [
+       142,
+       "1400"
+      ],
+      [
+       143,
+       "1500"
+      ]
+     ]
+    },
+    {
+     "class": "RegisterSmoothScroll",
+     "id": "smooth-scroll",
+     "label": "Scroll Wheel Smooth Scrolling",
+     "description": "High-sensitivity mode for vertical scroll with the wheel.",
+     "kind": "toggle"
+    },
+    {
+     "class": "RegisterSideScroll",
+     "id": "side-scroll",
+     "label": "Side Scrolling",
+     "description": "When disabled, pushing the wheel sideways sends custom button events instead of the standard side-scrolling events.",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "dpi-old",
+     "value": 132,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "63",
+       "params": "",
+       "reply": "840000"
+      }
+     ]
+    },
+    {
+     "setting": "smooth-scroll",
+     "value": true,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "01",
+       "params": "",
+       "reply": "420000"
+      }
+     ]
+    },
+    {
+     "setting": "side-scroll",
+     "value": true,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "01",
+       "params": "",
+       "reply": "420000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "dpi-old",
+     "value": 129,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "81",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 130,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "82",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 131,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "83",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 132,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "84",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 133,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "85",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 134,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "86",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 135,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "87",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 136,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "88",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 137,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "89",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 138,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "8a",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 139,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "8b",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 140,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "8c",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 141,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "8d",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 142,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "8e",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi-old",
+     "value": 143,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "8f",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "smooth-scroll",
+     "value": true,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "01",
+       "params": "",
+       "reply": "420000"
+      }
+     ]
+    },
+    {
+     "setting": "smooth-scroll",
+     "value": false,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "01",
+       "params": "",
+       "reply": "420000"
+      },
+      {
+       "sub_id": "80",
+       "address": "01",
+       "params": "02",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "side-scroll",
+     "value": true,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "01",
+       "params": "",
+       "reply": "420000"
+      }
+     ]
+    },
+    {
+     "setting": "side-scroll",
+     "value": false,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "01",
+       "params": "",
+       "reply": "420000"
+      },
+      {
+       "sub_id": "80",
+       "address": "01",
+       "params": "40",
+       "reply": "000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "a keyboard's registers",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    "fn-swap",
+    "hand-detection"
+   ],
+   "build": [],
+   "settings": [
+    {
+     "class": "RegisterFnSwap",
+     "id": "fn-swap",
+     "label": "Swap Fx function",
+     "description": "When set, the F1..F12 keys will activate their special function, and you must hold the FN key to activate their standard function.\n\nWhen unset, the F1..F12 keys will activate their standard function, and you must hold the FN key to activate their special function.",
+     "kind": "toggle"
+    },
+    {
+     "class": "RegisterHandDetection",
+     "id": "hand-detection",
+     "label": "Hand Detection",
+     "description": "Turn on illumination when the hands hover over the keyboard.",
+     "kind": "toggle"
+    }
+   ],
+   "reads": [
+    {
+     "setting": "fn-swap",
+     "value": true,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "09",
+       "params": "",
+       "reply": "000100"
+      }
+     ]
+    },
+    {
+     "setting": "hand-detection",
+     "value": false,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "01",
+       "params": "",
+       "reply": "000030"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "fn-swap",
+     "value": true,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "09",
+       "params": "",
+       "reply": "000100"
+      }
+     ]
+    },
+    {
+     "setting": "fn-swap",
+     "value": false,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "09",
+       "params": "",
+       "reply": "000100"
+      },
+      {
+       "sub_id": "80",
+       "address": "09",
+       "params": "0000",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "hand-detection",
+     "value": true,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "01",
+       "params": "",
+       "reply": "000030"
+      },
+      {
+       "sub_id": "80",
+       "address": "01",
+       "params": "000000",
+       "reply": "000000"
+      }
+     ]
+    },
+    {
+     "setting": "hand-detection",
+     "value": false,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "01",
+       "params": "",
+       "reply": "000030"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "a register refused",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    "dpi-old"
+   ],
+   "build": [],
+   "settings": [
+    {
+     "class": "RegisterDpi",
+     "id": "dpi-old",
+     "label": "Sensitivity (DPI - older mice)",
+     "description": "Mouse movement sensitivity",
+     "kind": "choice",
+     "choices": [
+      [
+       129,
+       "100"
+      ],
+      [
+       130,
+       "200"
+      ],
+      [
+       131,
+       "300"
+      ],
+      [
+       132,
+       "400"
+      ],
+      [
+       133,
+       "500"
+      ],
+      [
+       134,
+       "600"
+      ],
+      [
+       135,
+       "700"
+      ],
+      [
+       136,
+       "800"
+      ],
+      [
+       137,
+       "900"
+      ],
+      [
+       138,
+       "1000"
+      ],
+      [
+       139,
+       "1100"
+      ],
+      [
+       140,
+       "1200"
+      ],
+      [
+       141,
+       "1300"
+      ],
+      [
+       142,
+       "1400"
+      ],
+      [
+       143,
+       "1500"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "dpi-old",
+     "value": null,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "63",
+       "params": "",
+       "error": 2
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "dpi-old",
+     "value": 129,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "81",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 130,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "82",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 131,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "83",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 132,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "84",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 133,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "85",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 134,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "86",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 135,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "87",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 136,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "88",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 137,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "89",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 138,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "8a",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 139,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "8b",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 140,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "8c",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 141,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "8d",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 142,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "8e",
+       "error": 2
+      }
+     ],
+     "error": true
+    },
+    {
+     "setting": "dpi-old",
+     "value": 143,
+     "exchanges": [
+      {
+       "sub_id": "80",
+       "address": "63",
+       "params": "8f",
+       "error": 2
+      }
+     ],
+     "error": true
+    }
+   ]
+  },
+  {
+   "case": "a register with an unknown choice",
+   "protocol": "1.0",
+   "features": [],
+   "registers": [
+    "dpi-old"
+   ],
+   "build": [],
+   "settings": [
+    {
+     "class": "RegisterDpi",
+     "id": "dpi-old",
+     "label": "Sensitivity (DPI - older mice)",
+     "description": "Mouse movement sensitivity",
+     "kind": "choice",
+     "choices": [
+      [
+       129,
+       "100"
+      ],
+      [
+       130,
+       "200"
+      ],
+      [
+       131,
+       "300"
+      ],
+      [
+       132,
+       "400"
+      ],
+      [
+       133,
+       "500"
+      ],
+      [
+       134,
+       "600"
+      ],
+      [
+       135,
+       "700"
+      ],
+      [
+       136,
+       "800"
+      ],
+      [
+       137,
+       "900"
+      ],
+      [
+       138,
+       "1000"
+      ],
+      [
+       139,
+       "1100"
+      ],
+      [
+       140,
+       "1200"
+      ],
+      [
+       141,
+       "1300"
+      ],
+      [
+       142,
+       "1400"
+      ],
+      [
+       143,
+       "1500"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "dpi-old",
+     "error": true,
+     "exchanges": [
+      {
+       "sub_id": "81",
+       "address": "63",
+       "params": "",
+       "reply": "900000"
+      }
+     ]
+    }
+   ],
+   "writes": []
+  }
+ ],
  "receivers": [
   {
    "case": "lightspeed: one slot, a device with no descriptor and no codename",

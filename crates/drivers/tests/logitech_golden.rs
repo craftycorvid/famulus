@@ -10,8 +10,10 @@ use famulus_drivers::logitech::channel::{Channel, Feature, FeatureTable};
 use famulus_drivers::logitech::discovery::{self, FirmwareKind};
 use famulus_drivers::logitech::hidpp::{self, Error};
 use famulus_drivers::logitech::receiver::{self, Link};
+use famulus_drivers::logitech::settings::solaar::{CLASSES, Status};
+use famulus_drivers::logitech::settings::{self, Setting};
 use famulus_hid::from_hex;
-use famulus_model::{Battery, BatteryState};
+use famulus_model::{Battery, BatteryState, Kind};
 use serde_json::Value;
 use std::collections::VecDeque;
 
@@ -101,6 +103,20 @@ impl Script {
                 .map(Exchange::parse)
                 .collect(),
             table: FeatureTable::new(),
+        }
+    }
+
+    /// One phase of a vector: its exchanges, against a device with `table`.
+    fn of(case: &str, exchanges: &Value, table: &FeatureTable) -> Script {
+        Script {
+            case: case.to_string(),
+            exchanges: exchanges
+                .as_array()
+                .unwrap_or_else(|| panic!("{case}: no exchanges"))
+                .iter()
+                .map(Exchange::parse)
+                .collect(),
+            table: table.clone(),
         }
     }
 
@@ -428,4 +444,222 @@ fn battery_events_read_as_solaar_reads_them() {
         }
         script.assert_done();
     }
+}
+
+/// The spec's "Kinds" table, by Solaar's setting names.
+fn spec_kinds(name: &str) -> &'static [Kind] {
+    use Kind::*;
+    match name {
+        "hand-detection"
+        | "smooth-scroll"
+        | "side-scroll"
+        | "fn-swap"
+        | "hi-res-scroll"
+        | "lowres-scroll-mode"
+        | "hires-smooth-invert"
+        | "hires-smooth-resolution"
+        | "hires-scroll-mode"
+        | "thumb-scroll-invert"
+        | "thumb-scroll-mode"
+        | "led_control"
+        | "rgb_control"
+        | "rgb_idle_effect"
+        | "rgb_startup_animation"
+        | "rgb_shutdown_animation"
+        | "crown-smooth"
+        | "mr-key-led" => &[Toggle],
+        "dpi-old"
+        | "dpi"
+        | "scroll-ratchet"
+        | "onboard_profiles"
+        | "report_rate"
+        | "report_rate_extended"
+        | "backlight"
+        | "rgb_idle_timeout"
+        | "rgb_sleep_timeout"
+        | "multiplatform"
+        | "change-host"
+        | "haptic-play" => &[Choice],
+        "haptic-level" => &[Choice, Range],
+        "scroll-ratchet-torque"
+        | "smart-shift"
+        | "pointer_speed"
+        | "backlight_level"
+        | "backlight_duration_hands_out"
+        | "backlight_duration_hands_in"
+        | "backlight_duration_powered"
+        | "backlight-timed"
+        | "brightness_control"
+        | "sidetone"
+        | "adc_power_management"
+        | "analog-button-tuning"
+        | "force-sensing" => &[Range],
+        "dpi_extended"
+        | "reprogrammable-keys"
+        | "persistent-remappable-keys"
+        | "disable-keyboard-keys"
+        | "m-key-leds"
+        | "gesture2-gestures" => &[ChoiceMap],
+        "equalizer" | "gesture2-params" => &[MultiRange],
+        "led_zone_" | "rgb_zone_" => &[Effect],
+        _ => &[],
+    }
+}
+
+#[test]
+fn every_solaar_setting_class_is_ported_or_excluded() {
+    let classes = golden()["classes"].as_array().unwrap().clone();
+    assert_eq!(classes.len(), 92, "Solaar 1.1.20 has 92 setting classes");
+    let names: Vec<&str> = CLASSES.iter().map(|c| c.class).collect();
+    let solaar: Vec<&str> = classes.iter().map(|c| c[0].as_str().unwrap()).collect();
+    assert_eq!(names, solaar, "the list is Solaar's, in its order");
+    let (mut ported, mut excluded) = (0, 0);
+    for (entry, class) in CLASSES.iter().zip(&classes) {
+        assert_eq!(entry.name, class[1], "{}", entry.class);
+        match (class[2].as_str().unwrap(), entry.status) {
+            ("ported", Status::Ported(kinds)) => {
+                assert_eq!(kinds, spec_kinds(entry.name), "{}'s kinds", entry.class);
+                ported += 1;
+            }
+            ("excluded", Status::Excluded(reason)) => {
+                assert!(!reason.is_empty(), "{} needs a reason", entry.class);
+                excluded += 1;
+            }
+            (status, _) => panic!("{} is {status} in the spec", entry.class),
+        }
+    }
+    assert_eq!((ported, excluded), (60, 32));
+}
+
+/// A built setting's spec as the golden file has it.
+fn spec_json(setting: &Setting) -> Value {
+    let spec = setting.spec();
+    let mut json = serde_json::json!({
+        "class": setting.class(),
+        "id": spec.id,
+        "label": spec.label,
+        "description": spec.description,
+        "kind": spec.kind,
+    });
+    match spec.kind {
+        Kind::Choice => {
+            json["choices"] = serde_json::to_value(&spec.choices).unwrap();
+        }
+        Kind::Range => {
+            json["minimum"] = spec.minimum.into();
+            json["maximum"] = spec.maximum.into();
+        }
+        _ => {}
+    }
+    json
+}
+
+fn find<'a>(built: &'a mut [Setting], case: &str, id: &Value) -> &'a mut Setting {
+    built
+        .iter_mut()
+        .find(|s| s.spec().id == id.as_str().unwrap())
+        .unwrap_or_else(|| panic!("{case}: no setting {id}"))
+}
+
+/// Builds each vector's settings as Solaar does, then reads and writes
+/// them; returns the classes built.
+fn settings_group(name: &str) -> Vec<String> {
+    let mut classes = Vec::new();
+    for vector in group(name) {
+        let case = vector["case"].as_str().unwrap().to_string();
+        let table = table_of(&vector);
+        let hidpp10 = vector["protocol"] == "1.0";
+        let registers: Vec<&str> = vector["registers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r.as_str().unwrap())
+            .collect();
+        let mut script = Script::of(&case, &vector["build"], &table);
+        let built = settings::build(&mut script, hidpp10, &registers);
+        script.assert_done();
+        if vector["stopped"] == true {
+            assert!(
+                matches!(built, Err(Error::Refused(_))),
+                "{case}: Solaar stopped"
+            );
+            continue;
+        }
+        let mut built = built.unwrap_or_else(|e| panic!("{case}: {e:?}"));
+        let specs: Vec<Value> = built.iter().map(spec_json).collect();
+        assert_eq!(Value::Array(specs), vector["settings"], "{case}");
+        classes.extend(built.iter().map(|s| s.class().to_string()));
+        for read in vector["reads"].as_array().unwrap() {
+            let mut script = Script::of(&case, &read["exchanges"], &table);
+            let setting = find(&mut built, &case, &read["setting"]);
+            if !setting.spec().readable {
+                // Solaar makes its value up, without asking.
+                script.assert_done();
+                continue;
+            }
+            let got = setting.read(&mut script);
+            let id = &read["setting"];
+            match got {
+                Ok(value) => assert_eq!(value, read["value"], "{case}: {id}"),
+                // A register refused: Solaar reads nothing.
+                Err(Error::Refused(_)) if hidpp10 => {
+                    assert_eq!(read["value"], Value::Null, "{case}: {id}")
+                }
+                Err(Error::Invalid(_)) => assert_eq!(read["error"], true, "{case}: {id}"),
+                Err(e) => panic!("{case}: {id}: {e:?}"),
+            }
+            script.assert_done();
+        }
+        for write in vector["writes"].as_array().unwrap() {
+            let mut script = Script::of(&case, &write["exchanges"], &table);
+            let setting = find(&mut built, &case, &write["setting"]);
+            let got = setting.write(&mut script, &write["value"]);
+            let id = &write["setting"];
+            assert_eq!(
+                got.is_err(),
+                write["error"] == true,
+                "{case}: {id} = {}: {got:?}",
+                write["value"]
+            );
+            script.assert_done();
+        }
+    }
+    classes
+}
+
+#[test]
+fn simple_settings_build_read_and_write_as_solaar_does() {
+    let mut classes = settings_group("simple");
+    classes.sort();
+    classes.dedup();
+    assert_eq!(
+        classes,
+        [
+            "CrownSmooth",
+            "DualPlatform",
+            "FnSwap",
+            "HiResScroll",
+            "HiresMode",
+            "HiresSmoothInvert",
+            "HiresSmoothResolution",
+            "K375sFnSwap",
+            "LowresMode",
+            "MRKeyLED",
+            "NewFnSwap",
+            "PointerSpeed",
+            "RegisterDpi",
+            "RegisterFnSwap",
+            "RegisterHandDetection",
+            "RegisterSideScroll",
+            "RegisterSmoothScroll",
+            "ScrollRatchet",
+            "ScrollRatchetEnhanced",
+            "ScrollRatchetTorque",
+            "SmartShift",
+            "SmartShiftEnhanced",
+            "ThumbInvert",
+            "ThumbMode",
+        ],
+        "every simple class has a vector"
+    );
 }

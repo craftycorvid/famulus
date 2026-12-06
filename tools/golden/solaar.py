@@ -41,10 +41,14 @@ from logitech_receiver import base, base_usb, common, descriptors, exceptions, h
 from logitech_receiver import device as solaar_device  # noqa: E402
 from logitech_receiver import notifications as solaar_notifications  # noqa: E402
 from logitech_receiver import receiver as solaar_receiver  # noqa: E402
+from logitech_receiver import settings_templates  # noqa: E402
+from logitech_receiver import settings_validator  # noqa: E402
 from solaar import configuration  # noqa: E402
 
-# And no device gets a persister: Solaar's saved values play no part.
-configuration.persister = lambda device: None
+# And every device gets an empty persister, so Solaar's saved values play no
+# part. It's falsy, so Solaar never writes to it, but its settings check can
+# still ask it what it holds.
+configuration.persister = lambda device: {}
 
 EXPECTED_VERSION = "1.1.20"
 VERSION = importlib.metadata.version("solaar")
@@ -96,7 +100,7 @@ class FakeDevice:
 
     def register_call(self, sub_id, address, params, return_error):
         key = (sub_id, address, params[0] if params else None)
-        reply = self.registers.get(key)
+        reply = self.registers.get(key, self.registers.get((sub_id, address, None)))
         if reply is None:
             raise Script(f"no reply for register {sub_id:02x} {address:02x} ({params.hex()})")
         if callable(reply):
@@ -527,6 +531,255 @@ def battery_events():
     return vectors
 
 
+# Settings
+
+#: Solaar's setting classes Famulus leaves out (m1-logitech, "Scope
+#: boundaries"): those that need Centurion, those that divert input to
+#: Solaar's rules, and per-key lighting.
+DIVERTING = {"DivertKeys", "DivertCrown", "DivertGkeys", "Gesture2Divert", "SpeedChange"}
+
+
+def excluded(sclass):
+    centurion = sclass.name.startswith(("headset-", "headset_", "logivoice-"))
+    return centurion or sclass.__name__ in DIVERTING or sclass.__name__ == "PerKeyLighting"
+
+
+def classes():
+    """Solaar's setting classes, in its order, and whether Famulus ports each."""
+    return [
+        [sclass.__name__, sclass.name, "excluded" if excluded(sclass) else "ported"]
+        for sclass in settings_templates.SETTINGS
+    ]
+
+
+def description(text):
+    """Solaar's description, unwrapped: a single line break joins, a blank line stays."""
+    return "\n\n".join(" ".join(part.split("\n")) for part in (text or "").split("\n\n"))
+
+
+KINDS = {
+    settings_validator.Kind.TOGGLE: "toggle",
+    settings_validator.Kind.CHOICE: "choice",
+    settings_validator.Kind.RANGE: "range",
+}
+
+
+def spec_json(setting):
+    """A setting's spec, in Famulus form, as far as Solaar says it."""
+    spec = {
+        "class": type(setting).__name__,
+        "id": setting.name,
+        "label": setting.label,
+        "description": description(setting.description),
+        "kind": KINDS[setting.kind],
+    }
+    if setting.kind == settings_validator.Kind.CHOICE:
+        spec["choices"] = [[int(c), str(c)] for c in setting.choices]
+    if setting.kind == settings_validator.Kind.RANGE:
+        spec["minimum"], spec["maximum"] = setting.range
+    return spec
+
+
+def value_json(value):
+    """A value in Famulus form: Solaar's numbers for its named ones."""
+    if isinstance(value, bool) or value is None:
+        return value
+    return int(value)
+
+
+def echo(params):
+    return params
+
+
+def writes_for(setting, current):
+    """What the vectors write: both toggle states, every choice, and a
+    range's bounds, middle and current value."""
+    if setting.kind == settings_validator.Kind.TOGGLE:
+        return [True, False]
+    if setting.kind == settings_validator.Kind.CHOICE:
+        return [int(c) for c in setting.choices]
+    low, high = setting.range
+    values = [low, high, (low + high) // 2]
+    if current is not None and current not in values:
+        values.append(current)
+    return values
+
+
+def forget(built):
+    """Clears Solaar's cached values. Famulus keeps none: a setting that needs
+    another's value (the ratchet torque its ratchet's) reads it every time."""
+    for setting in built:
+        setting._value = None
+
+
+def exercise(fake, built):
+    """Reads each setting, then writes it: the requests, and what Solaar
+    makes of each."""
+    reads, writes = [], []
+    for setting in built:
+        forget(built)
+        fake.log = []
+        try:
+            value = value_json(setting.read(cached=False))
+            read = {"setting": setting.name, "value": value}
+        except Exception:  # an answer that isn't a value: Solaar's assertion
+            value = None
+            read = {"setting": setting.name, "error": True}
+        read["exchanges"] = without_lookups(fake.log)
+        reads.append(read)
+        if "error" in read:
+            continue
+        for wanted in writes_for(setting, value):
+            forget(built)
+            fake.log = []
+            try:
+                ok = setting.write(wanted, save=False) is not None
+            except exceptions.FeatureCallError:
+                ok = False
+            entry = {"setting": setting.name, "value": wanted, "exchanges": without_lookups(fake.log)}
+            if not ok:
+                entry["error"] = True
+            writes.append(entry)
+    return reads, writes
+
+
+def feature_case(case, features, replies):
+    """A HID++ 2.0 device with `features`: the settings Solaar builds for it,
+    then reads and writes of each."""
+    fake = FakeDevice((4, 5), [(FEATURE_SET, 0, 0)] + features, replies)
+    device = paired(fake)
+    device.online = True
+    built = [s for s in device.settings if not excluded(type(s))]
+    vector = {
+        "case": case,
+        "protocol": "4.5",
+        "features": [[f"{fid:04x}", i + 1, flags, version] for i, (fid, flags, version) in enumerate(fake.table[1:])],
+        "registers": [],
+        "build": without_lookups(fake.log),
+    }
+    if not device.online:
+        # A Logitech error while building: Solaar stops, and the device is offline.
+        vector["stopped"] = True
+        return vector
+    vector["settings"] = [spec_json(s) for s in built]
+    vector["reads"], vector["writes"] = exercise(fake, built)
+    return vector
+
+
+#: Solaar's HID++ 1.0 register settings, by name.
+REGISTER_SETTINGS = {c.name: c for c in settings_templates.SETTINGS if getattr(c, "register", None) is not None}
+
+
+def register_case(case, names, registers):
+    """A HID++ 1.0 device whose descriptor gives it the register settings
+    `names`."""
+    fake = FakeDevice((1, 0), registers=registers)
+    device = paired(fake)
+    device.online = True
+    built = [s for s in (REGISTER_SETTINGS[n].build(device) for n in names) if s is not None]
+    vector = {
+        "case": case,
+        "protocol": "1.0",
+        "features": [],
+        "registers": list(names),
+        "build": fake.log,
+        "settings": [spec_json(s) for s in built],
+    }
+    vector["reads"], vector["writes"] = exercise(fake, built)
+    return vector
+
+
+HIRES_SCROLLING, HIRES_WHEEL, LOWRES_WHEEL, THUMB_WHEEL = 0x2120, 0x2121, 0x2130, 0x2150
+SMART_SHIFT, SMART_SHIFT_ENHANCED, POINTER_SPEED = 0x2110, 0x2111, 0x2205
+FN_INVERSION, NEW_FN_INVERSION, K375S_FN_INVERSION, HOSTS_INFO = 0x40A0, 0x40A2, 0x40A3, 0x1815
+CROWN, MR, DUALPLATFORM = 0x4600, 0x8030, 0x4530
+
+#: (case, features, replies): HID++ 2.0 devices with simple settings.
+SIMPLE_FEATURES = [
+    ("hi-res-scroll", [(HIRES_SCROLLING, 0, 0)], {(HIRES_SCROLLING, 0): b"\x01", (HIRES_SCROLLING, 1): echo}),
+    ("an internal feature gives no setting", [(HIRES_SCROLLING, 0x20, 0)], {}),
+    ("a hidden feature still does", [(HIRES_SCROLLING, 0x40, 0)], {(HIRES_SCROLLING, 0): b"\x00", (HIRES_SCROLLING, 1): echo}),
+    ("lowres-scroll-mode", [(LOWRES_WHEEL, 0, 0)], {(LOWRES_WHEEL, 0): b"\x00", (LOWRES_WHEEL, 1): echo}),
+    ("the hires wheel's three bits", [(HIRES_WHEEL, 0, 0)], {(HIRES_WHEEL, 1): b"\x06", (HIRES_WHEEL, 2): echo}),
+    ("smart shift: ratcheted", [(SMART_SHIFT, 0, 0)], {(SMART_SHIFT, 0): b"\x02\x0a", (SMART_SHIFT, 1): echo}),
+    ("smart shift: freespinning", [(SMART_SHIFT, 0, 0)], {(SMART_SHIFT, 0): b"\x01\x0a", (SMART_SHIFT, 1): echo}),
+    ("smart shift: past 50", [(SMART_SHIFT, 0, 0)], {(SMART_SHIFT, 0): b"\x02\xff", (SMART_SHIFT, 1): echo}),
+    (
+        "smart shift enhanced, with torque",
+        [(SMART_SHIFT_ENHANCED, 0, 0)],
+        {(SMART_SHIFT_ENHANCED, 0): b"\x01", (SMART_SHIFT_ENHANCED, 1): b"\x02\x0a\x32", (SMART_SHIFT_ENHANCED, 2): echo},
+    ),
+    (
+        "smart shift enhanced, without torque",
+        [(SMART_SHIFT_ENHANCED, 0, 0)],
+        {(SMART_SHIFT_ENHANCED, 0): b"\x00", (SMART_SHIFT_ENHANCED, 1): b"\x01\x0a\x32", (SMART_SHIFT_ENHANCED, 2): echo},
+    ),
+    (
+        "both smart shifts: the first builds, and torque writes read its ratchet",
+        [(SMART_SHIFT, 0, 0), (SMART_SHIFT_ENHANCED, 0, 0)],
+        {
+            (SMART_SHIFT, 0): b"\x01\x14",
+            (SMART_SHIFT, 1): echo,
+            (SMART_SHIFT_ENHANCED, 0): b"\x01",
+            (SMART_SHIFT_ENHANCED, 1): b"\x02\x0a\x32",
+            (SMART_SHIFT_ENHANCED, 2): echo,
+        },
+    ),
+    (
+        "a build refused: that setting is skipped",
+        [(SMART_SHIFT_ENHANCED, 0, 0)],
+        {(SMART_SHIFT_ENHANCED, 0): 0x02, (SMART_SHIFT_ENHANCED, 1): b"\x02\x0a\x32", (SMART_SHIFT_ENHANCED, 2): echo},
+    ),
+    ("a build with a Logitech error: Solaar stops", [(SMART_SHIFT_ENHANCED, 0, 0)], {(SMART_SHIFT_ENHANCED, 0): 0x05}),
+    ("the thumb wheel", [(THUMB_WHEEL, 0, 0)], {(THUMB_WHEEL, 1): b"\x00\x01", (THUMB_WHEEL, 2): echo}),
+    ("pointer speed", [(POINTER_SPEED, 0, 0)], {(POINTER_SPEED, 0): b"\x01\x00", (POINTER_SPEED, 1): echo}),
+    ("pointer speed: out of range", [(POINTER_SPEED, 0, 0)], {(POINTER_SPEED, 0): b"\x00\x10"}),
+    ("fn inversion", [(FN_INVERSION, 0, 0)], {(FN_INVERSION, 0): b"\x01", (FN_INVERSION, 1): echo}),
+    ("new fn inversion", [(NEW_FN_INVERSION, 0, 0)], {(NEW_FN_INVERSION, 0): b"\x00", (NEW_FN_INVERSION, 1): echo}),
+    (
+        "both fn inversions: the first",
+        [(FN_INVERSION, 0, 0), (NEW_FN_INVERSION, 0, 0)],
+        {(FN_INVERSION, 0): b"\x01", (FN_INVERSION, 1): echo},
+    ),
+    (
+        "K375s fn inversion, on the current host",
+        [(K375S_FN_INVERSION, 0, 0), (HOSTS_INFO, 0, 0)],
+        {(HOSTS_INFO, 0): b"\x03\x01\x00\x02", (K375S_FN_INVERSION, 0): b"\x02\x01", (K375S_FN_INVERSION, 1): echo},
+    ),
+    (
+        "K375s fn inversion, without hosts info",
+        [(K375S_FN_INVERSION, 0, 0)],
+        {(K375S_FN_INVERSION, 0): b"\xff\x00", (K375S_FN_INVERSION, 1): echo},
+    ),
+    ("the crown", [(CROWN, 0, 0)], {(CROWN, 1): b"\x00\x02", (CROWN, 2): echo}),
+    ("the MR key's LED", [(MR, 0, 0)], {(MR, 0): echo}),
+    ("dual platform", [(DUALPLATFORM, 0, 0)], {(DUALPLATFORM, 0): b"\x01", (DUALPLATFORM, 2): echo}),
+    ("dual platform: an unknown platform", [(DUALPLATFORM, 0, 0)], {(DUALPLATFORM, 0): b"\x05"}),
+]
+
+#: (case, the descriptor's register settings, replies): HID++ 1.0 devices.
+SIMPLE_REGISTERS = [
+    (
+        "a mouse's registers",
+        ["dpi-old", "smooth-scroll", "side-scroll"],
+        {(0x81, 0x63, None): b"\x84", (0x81, 0x01, None): b"\x42", (0x80, 0x63, None): b"", (0x80, 0x01, None): b""},
+    ),
+    (
+        "a keyboard's registers",
+        ["fn-swap", "hand-detection"],
+        {(0x81, 0x09, None): b"\x00\x01", (0x81, 0x01, None): b"\x00\x00\x30", (0x80, 0x09, None): b"", (0x80, 0x01, None): b""},
+    ),
+    ("a register refused", ["dpi-old"], {(0x81, 0x63, None): INVALID_ADDRESS, (0x80, 0x63, None): INVALID_ADDRESS}),
+    ("a register with an unknown choice", ["dpi-old"], {(0x81, 0x63, None): b"\x90"}),
+]
+
+
+def simple():
+    vectors = [feature_case(*case) for case in SIMPLE_FEATURES]
+    vectors += [register_case(*case) for case in SIMPLE_REGISTERS]
+    return vectors
+
+
 # Receivers
 
 #: What every receiver below answers alike: the configuration-pending,
@@ -852,6 +1105,8 @@ def main():
         "discovery": discovery(),
         "battery": battery(),
         "battery_events": battery_events(),
+        "classes": classes(),
+        "simple": simple(),
         "receivers": receivers(),
         "receiver_firmware": receiver_firmware(),
         "connections": connections(),

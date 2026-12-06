@@ -7,11 +7,14 @@ use famulus_drivers::logitech::channel::{Channel, FeatureTable};
 use famulus_drivers::logitech::discovery::{descriptor_kind, device_kind, slug};
 use famulus_drivers::logitech::hidpp::{self, Error, Request};
 use famulus_drivers::logitech::{LOGITECH, POLL, receiver};
-use famulus_drivers::{Cx, DeviceDesc, Driver, Session, SessionEvent};
+use famulus_drivers::{Cx, DeviceDesc, Driver, DriverError, Session, SessionEvent};
 use famulus_hid::Transport;
 use famulus_hid::testing::FakeTransport;
-use famulus_model::{Battery, BatteryState, Connection, DeviceKind, HidInterface, SupportLevel};
-use serde_json::{Map, Value};
+use famulus_model::{
+    Battery, BatteryState, Choice, Connection, DeviceKind, Group, HidInterface, Kind, Persistence,
+    SettingSpec, SupportLevel,
+};
+use serde_json::{Map, Value, json};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -252,6 +255,14 @@ fn call(index: u8, feature: u8, function: u8, params: &[u8], answer: &[u8]) -> E
     (out, long(index, &data))
 }
 
+/// A feature call to `index`, framed long, that the receiver answers for:
+/// it can't reach the device.
+fn unreachable(index: u8, feature: u8, function: u8, params: &[u8]) -> Exchange {
+    let out = Request::feature(index, feature, function, params, true).frame();
+    let id = (function << 4) | hidpp::SOFTWARE_ID;
+    (out, short(index, &[0x8F, feature, id, 0x08]))
+}
+
 /// A feature call to `index`, framed long, refused with HID++ 2.0 error `code`.
 fn call_error(index: u8, feature: u8, function: u8, params: &[u8], code: u8) -> Exchange {
     let out = Request::feature(index, feature, function, params, true).frame();
@@ -342,6 +353,25 @@ impl Rig {
     fn timer(&mut self) -> Vec<SessionEvent> {
         self.with(|session, cx| session.timer(cx));
         self.done()
+    }
+
+    fn read(
+        &mut self,
+        key: &str,
+        setting: &str,
+    ) -> (Result<Value, DriverError>, Vec<SessionEvent>) {
+        let got = self.with(|session, cx| session.read(cx, key, setting));
+        (got, self.done())
+    }
+
+    fn write(
+        &mut self,
+        key: &str,
+        setting: &str,
+        value: Value,
+    ) -> (Result<Value, DriverError>, Vec<SessionEvent>) {
+        let got = self.with(|session, cx| session.write(cx, key, setting, &value));
+        (got, self.done())
     }
 
     fn probe(&mut self, key: &str) -> Value {
@@ -921,4 +951,297 @@ fn a_probe_has_the_raw_battery_reply() {
     let mut reply = vec![75, 50, 0x00];
     reply.resize(16, 0);
     assert_eq!(probe["battery"], famulus_hid::to_hex(&reply));
+}
+
+// The session: settings
+
+/// The DEX with smart shift (0x2110) and the MR key (0x8030), as a test
+/// model: a ratchet choice and a speed range, and a write-only toggle.
+const SCROLL_MODEL: Model = Model {
+    features: &[
+        (0x0001, 0, 0),
+        (0x0005, 0, 0),
+        (0x2110, 0, 0),
+        (0x8030, 0, 0),
+    ],
+    name: "PRO X 2 DEX",
+    kind: 3,
+};
+const SMART_SHIFT: u8 = 3;
+const MR: u8 = 4;
+
+fn values(pairs: &[(&str, Value)]) -> Map<String, Value> {
+    pairs
+        .iter()
+        .map(|(id, value)| (id.to_string(), value.clone()))
+        .collect()
+}
+
+fn setting<'a>(desc: &'a DeviceDesc, id: &str) -> &'a SettingSpec {
+    desc.settings
+        .iter()
+        .find(|s| s.id == id)
+        .unwrap_or_else(|| panic!("no setting {id}"))
+}
+
+fn described(events: &[SessionEvent]) -> &DeviceDesc {
+    match &events[0] {
+        SessionEvent::Described(desc) => desc,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The DEX with [`SCROLL_MODEL`], online: ratcheted, smart shift at 10.
+fn dex_with_settings() -> (Rig, DeviceDesc) {
+    let mut rig = dex_paired();
+    rig.input(&link(1, DEX_WPID, true));
+    rig.expect(ping(1, 1, 4, 2));
+    discovery(&mut rig, 1, &SCROLL_MODEL);
+    // Every readable setting, in order: the ratchet, then smart shift.
+    rig.expect(call(1, SMART_SHIFT, 0, &[], &[2, 10]));
+    rig.expect(call(1, SMART_SHIFT, 0, &[], &[2, 10]));
+    let events = rig.done();
+    assert_eq!(events.len(), 2, "{events:?}");
+    let desc = described(&events).clone();
+    let ids: Vec<&str> = desc.settings.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["scroll-ratchet", "smart-shift", "mr-key-led"]);
+    assert_eq!(
+        events[1],
+        SessionEvent::Online {
+            key: DEX.into(),
+            values: values(&[("scroll-ratchet", json!(2)), ("smart-shift", json!(10))]),
+        }
+    );
+    (rig, desc)
+}
+
+#[test]
+fn discovery_finds_the_settings_and_online_carries_their_values() {
+    dex_with_settings();
+}
+
+#[test]
+fn settings_are_kept_by_the_host_grouped_by_name_and_readable_as_in_solaar() {
+    let (_, desc) = dex_with_settings();
+    let ratchet = setting(&desc, "scroll-ratchet");
+    assert_eq!(ratchet.kind, Kind::Choice);
+    assert_eq!(ratchet.label, "Scroll Wheel Ratcheted");
+    assert_eq!(
+        ratchet.choices,
+        [
+            Choice(json!(1), "Freespinning".into()),
+            Choice(json!(2), "Ratcheted".into())
+        ]
+    );
+    let speed = setting(&desc, "smart-shift");
+    assert_eq!(
+        (speed.kind, speed.minimum, speed.maximum, speed.step),
+        (Kind::Range, 1, 50, 1)
+    );
+    // Solaar can't read the MR key's LED: it's write-only.
+    let mr = setting(&desc, "mr-key-led");
+    assert_eq!(mr.kind, Kind::Toggle);
+    assert!(!mr.readable);
+    assert!(ratchet.readable && speed.readable);
+    for spec in &desc.settings {
+        assert_eq!(spec.persistence, Persistence::Host, "{}", spec.id);
+        assert_eq!(spec.role, None, "{}", spec.id);
+    }
+    assert_eq!(
+        (ratchet.group, speed.group, mr.group),
+        (Group::Input, Group::Input, Group::Lighting)
+    );
+}
+
+#[test]
+fn a_read_asks_the_device() {
+    let (mut rig, _) = dex_with_settings();
+    rig.expect(call(1, SMART_SHIFT, 0, &[], &[1, 10]));
+    assert_eq!(rig.read(DEX, "scroll-ratchet"), (Ok(json!(1)), vec![]));
+}
+
+#[test]
+fn a_write_is_read_back_and_the_value_read_returned() {
+    let (mut rig, _) = dex_with_settings();
+    // Solaar reads a range before writing it.
+    rig.expect(call(1, SMART_SHIFT, 0, &[], &[2, 10]));
+    rig.expect(call(1, SMART_SHIFT, 1, &[0, 25], &[0, 25]));
+    // The device keeps 24.
+    rig.expect(call(1, SMART_SHIFT, 0, &[], &[2, 24]));
+    assert_eq!(
+        rig.write(DEX, "smart-shift", json!(25)),
+        (Ok(json!(24)), vec![])
+    );
+}
+
+#[test]
+fn a_write_only_setting_returns_what_was_written() {
+    let (mut rig, _) = dex_with_settings();
+    rig.expect(call(1, MR, 0, &[1], &[1]));
+    assert_eq!(
+        rig.write(DEX, "mr-key-led", json!(true)),
+        (Ok(json!(true)), vec![])
+    );
+}
+
+#[test]
+fn an_error_reply_refuses_the_request_by_its_name() {
+    let (mut rig, _) = dex_with_settings();
+    rig.expect(call_error(1, SMART_SHIFT, 1, &[1], 0x02));
+    assert_eq!(
+        rig.write(DEX, "scroll-ratchet", json!(1)),
+        (
+            Err(DriverError::Rejected("invalid argument".into())),
+            vec![]
+        )
+    );
+}
+
+#[test]
+fn a_device_the_receiver_cant_reach_is_offline() {
+    let (mut rig, _) = dex_with_settings();
+    rig.expect(unreachable(1, SMART_SHIFT, 1, &[1]));
+    assert_eq!(
+        rig.write(DEX, "scroll-ratchet", json!(1)),
+        (
+            Err(DriverError::Offline),
+            vec![SessionEvent::Offline { key: DEX.into() }]
+        )
+    );
+}
+
+#[test]
+fn a_timeout_refuses_the_request_and_checks_the_device_again() {
+    let (mut rig, _) = dex_with_settings();
+    rig.silent(call(1, SMART_SHIFT, 0, &[], &[]));
+    // The check: a root request, as the device has no battery.
+    rig.silent(call(1, 0x00, 0, &[0x00, 0x01], &[]));
+    assert_eq!(
+        rig.read(DEX, "scroll-ratchet"),
+        (
+            Err(DriverError::Rejected("the device didn't answer".into())),
+            vec![SessionEvent::Offline { key: DEX.into() }]
+        )
+    );
+
+    // Still there, after a timeout: online all along.
+    let (mut rig, _) = dex_with_settings();
+    rig.silent(call(1, SMART_SHIFT, 0, &[], &[]));
+    rig.expect(call(1, 0x00, 0, &[0x00, 0x01], &[1, 0, 0]));
+    assert_eq!(
+        rig.read(DEX, "scroll-ratchet"),
+        (
+            Err(DriverError::Rejected("the device didn't answer".into())),
+            vec![]
+        )
+    );
+}
+
+#[test]
+fn a_setting_the_device_wont_read_is_left_out_of_online() {
+    let mut rig = dex_paired();
+    rig.input(&link(1, DEX_WPID, true));
+    rig.expect(ping(1, 1, 4, 2));
+    discovery(&mut rig, 1, &SCROLL_MODEL);
+    rig.expect(call_error(1, SMART_SHIFT, 0, &[], 0x02));
+    rig.expect(call(1, SMART_SHIFT, 0, &[], &[2, 10]));
+    let events = rig.done();
+    assert_eq!(
+        events[1],
+        SessionEvent::Online {
+            key: DEX.into(),
+            values: values(&[("smart-shift", json!(10))]),
+        }
+    );
+}
+
+/// The DEX with enhanced smart shift (0x2111), whose torque setting asks
+/// the device as it's built.
+const TORQUE_MODEL: Model = Model {
+    features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x2111, 0, 0)],
+    name: "PRO X 2 DEX",
+    kind: 3,
+};
+
+#[test]
+fn a_logitech_error_while_building_settings_leaves_discovery_to_redo() {
+    let mut rig = dex_paired();
+    rig.input(&link(1, DEX_WPID, true));
+    rig.expect(ping(1, 1, 4, 2));
+    discovery(&mut rig, 1, &TORQUE_MODEL);
+    rig.expect(call_error(1, 3, 0, &[], 0x05));
+    assert_eq!(rig.done(), []);
+
+    // Back: discovered again from the root, and this time no torque.
+    rig.input(&link(1, DEX_WPID, true));
+    discovery(&mut rig, 1, &TORQUE_MODEL);
+    rig.expect(call(1, 3, 0, &[], &[0x00]));
+    rig.expect(call(1, 3, 1, &[], &[2, 10, 50]));
+    rig.expect(call(1, 3, 1, &[], &[2, 10, 50]));
+    let events = rig.done();
+    let ids: Vec<&str> = described(&events)
+        .settings
+        .iter()
+        .map(|s| s.id.as_str())
+        .collect();
+    assert_eq!(ids, ["scroll-ratchet", "smart-shift"]);
+    assert!(matches!(events[1], SessionEvent::Online { .. }));
+}
+
+const PERFORMANCE_MX: u16 = 0x101A;
+const PERFORMANCE_MX_KEY: &str = "performance-mouse-mx";
+
+/// The Performance Mouse MX, HID++ 1.0, online: its descriptor names three
+/// register settings.
+fn performance_mx_online() -> (Rig, DeviceDesc) {
+    let mut rig = Rig::new(LIGHTSPEED);
+    lightspeed_start(&mut rig, &[(PERFORMANCE_MX, None)]);
+    rig.start();
+    rig.input(&link(1, PERFORMANCE_MX, true));
+    rig.expect(reg_at(1, 0x80, 0x00, &[0x10, 0x02, 0x04], &[]));
+    rig.expect(reg_at(1, 0x81, 0x00, &[], &[0x10, 0x02, 0x04]));
+    rig.expect(reg_at(1, 0x81, 0x07, &[], &[0x07, 0x00]));
+    rig.expect(reg_at(1, 0x81, 0x63, &[], &[0x84]));
+    rig.expect(reg_at(1, 0x81, 0x01, &[], &[0x42]));
+    rig.expect(reg_at(1, 0x81, 0x01, &[], &[0x42]));
+    let events = rig.done();
+    assert_eq!(events.len(), 3, "{events:?}");
+    let desc = described(&events).clone();
+    assert_eq!(
+        events[1],
+        SessionEvent::Online {
+            key: PERFORMANCE_MX_KEY.into(),
+            values: values(&[
+                ("dpi-old", json!(0x84)),
+                ("smooth-scroll", json!(true)),
+                ("side-scroll", json!(true)),
+            ]),
+        }
+    );
+    assert!(matches!(events[2], SessionEvent::Battery { .. }));
+    (rig, desc)
+}
+
+#[test]
+fn a_hidpp10_device_gets_the_register_settings_its_descriptor_names() {
+    let (_, desc) = performance_mx_online();
+    let ids: Vec<&str> = desc.settings.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["dpi-old", "smooth-scroll", "side-scroll"]);
+    let dpi = setting(&desc, "dpi-old");
+    assert_eq!(dpi.role.as_deref(), Some("dpi"));
+    assert_eq!(dpi.group, Group::Performance);
+    assert_eq!(dpi.choices.len(), 15);
+    assert_eq!(dpi.choices[3], Choice(json!(0x84), "400".into()));
+}
+
+#[test]
+fn a_register_write_keeps_the_register_s_other_bits() {
+    let (mut rig, _) = performance_mx_online();
+    rig.expect(reg_at(1, 0x81, 0x01, &[], &[0x42]));
+    rig.expect(reg_at(1, 0x80, 0x01, &[0x02], &[]));
+    rig.expect(reg_at(1, 0x81, 0x01, &[], &[0x02]));
+    assert_eq!(
+        rig.write(PERFORMANCE_MX_KEY, "smooth-scroll", json!(false)),
+        (Ok(json!(false)), vec![])
+    );
 }
