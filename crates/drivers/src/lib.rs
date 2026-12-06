@@ -9,6 +9,7 @@
 
 pub mod clock;
 pub mod demo;
+pub mod logitech;
 pub mod steelseries;
 
 use famulus_hid::{Transport, TransportError, exchange};
@@ -195,5 +196,16 @@ impl<'a> Cx<'a> {
         matches: &dyn Fn(&[u8]) -> bool,
     ) -> Result<Vec<u8>, TransportError> {
         exchange(self.io, request, timeout, matches, self.unmatched)
+    }
+
+    /// [`Cx::exchange`], waiting until `deadline`, from the session's clock.
+    pub fn exchange_until(
+        &mut self,
+        request: &[u8],
+        deadline: Instant,
+        matches: &dyn Fn(&[u8]) -> bool,
+    ) -> Result<Vec<u8>, TransportError> {
+        let _ = (request, deadline, matches);
+        todo!("m1-logitech: exchange until")
     }
 }
