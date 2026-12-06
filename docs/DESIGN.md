@@ -101,6 +101,9 @@ synthetic input such as software macros (anti-cheat risk).
   | macOS | ≤ 64 MiB | ≤ 16 MiB | ≤ 20 ms | not counted | 41.7 MiB / 9.4 MiB / 0 ms on CI; resident is mostly shared AppKit pages, private is `phys_footprint` |
   | Windows | ≤ 20 MiB | ≤ 4 MiB | ≤ 20 ms | not counted | 11.1 MiB / 1.9 MiB / 0 ms on CI |
 
+  With M1's drivers and all the reference hardware connected (the Aerox 9, the DEX's receiver and
+  the headset; no tray), the release daemon idles at 6.0 MiB / 1.7 MiB / 0 ms / 0 on Linux.
+
   The UI isn't budgeted yet; with the default software renderer it idles at 20 MiB resident and
   3.3 MiB private on Linux (section 5.4).
 - **P5. Device safety:**
@@ -431,6 +434,28 @@ runtime, receivers, notifications), Razer, and most headset protocols.
   HID++ errors 2 and 5. Model this with `locked_by` and explain it in the UI.
 - Save a value only after the device accepts it. Solaar records the attempted value first.
 
+Found on the reference hardware (M1, [m1-logitech](specs/2026-12-06-m1-logitech.md) criterion 11):
+- The DEX keeps a report rate per connection. The extended report rate's read takes the
+  connection, `00` wired or `01` wireless; Solaar 1.1.20 sends none, which reads the wired rate.
+  Famulus asks for the connection in use.
+- Over its cable the DEX is `046d:c0a0`, HID++ 4.2 on interface 2, with its features at the same
+  indexes. That ID is in neither Solaar's table nor its wired ranges, so Famulus lists it.
+- The DEX drops its link when it sleeps, and the receiver says so; moving it brings the link back.
+  It forgets host mode when it sleeps or is switched off, and comes back in onboard mode with
+  Profile 1, so host values are re-applied at every wake. At each link-up it sends two `0x1D4B`
+  reconnections, each read again, and on every change it broadcasts its DPI (`0x2202`) and report
+  rate (`0x8061`). Solaar ignores those broadcasts, and so does Famulus.
+- The headset's feature set is version 0, and reports every feature's version as 0. The root
+  reports the real ones (`0x1F20` is version 4, so it has auto-off), as Solaar's lookups by ID
+  find.
+- The headset's own `0x1F20` events say when it's switched off (no measurement) and on (a
+  measurement). While it's off, the dongle answers discovery for it, and refuses setting reads and
+  battery polls with error 5. A headset off when the daemon starts is found by the next poll: its
+  events name a feature index, which isn't known until discovery succeeds.
+- The kernel's `hid-logitech-hidpp` pings each device with software ID 1 when its link comes up.
+  Replies to other programs reach every open handle, and HID++ 1.0 register replies carry no
+  software ID; Famulus passes them over. Mouse movement doesn't reach the receiver's HID++ node.
+
 **SteelSeries**
 - Mouse settings can't be read back; keep a last-written cache and say so in the UI.
 - A wireless mouse that doesn't answer, because it's switched off or out of range, has no battery
@@ -558,7 +583,8 @@ detects these programs and warns instead of fighting them.
 - **CI on Linux, macOS and Windows:** build, lint, tests, and the memory/CPU budget test (section 6).
 - **Hardware coverage:** `famulusctl probe` writes a report (descriptors, discovered features,
   responses) that users can attach to an issue. Each devicedb entry carries a support level:
-  - `verified`: tested on reference hardware (so far the Aerox 9 Wireless);
+  - `verified`: tested on reference hardware (so far the Aerox 9 Wireless, the Lightspeed receiver,
+    the PRO X 2 DEX and the PRO X Wireless headset);
   - `reported`: known to work, either with the project its definition comes from, whose bytes
     Famulus is tested to match (every other rivalcfg mouse, and every Solaar receiver and device),
     or from a user's probe report;
@@ -695,8 +721,8 @@ Contributors can add simple devices as data (section 7.3), which should speed up
 
 | Device | Connection | Notes |
 |---|---|---|
-| Logitech PRO X 2 DEX | Lightspeed receiver (046d:c54d), HID++ 4.2 | Extended DPI (0x2202), extended report rate (0x8061), onboard profiles (0x8100), unified battery (0x1004). Ships in On-Board mode, which locks DPI and report rate |
-| Logitech PRO X Wireless Gaming Headset | USB dongle (046d:0aba), HID++ 4.2 | Equalizer (0x8310), sidetone (0x8300), ADC measurement (0x1F20: battery voltage and auto-off). The dongle answers pings while the headset is off |
+| Logitech PRO X 2 DEX | Lightspeed receiver (046d:c54d), HID++ 4.2; over its cable 046d:c0a0 | Extended DPI (0x2202), extended report rate (0x8061, one rate per connection), onboard profiles (0x8100), unified battery (0x1004). Ships in On-Board mode, which locks DPI and report rate, and returns to it when it sleeps |
+| Logitech PRO X Wireless Gaming Headset | USB dongle (046d:0aba), HID++ 4.2 | Equalizer (0x8310), sidetone (0x8300), ADC measurement (0x1F20 version 4: battery voltage and auto-off), behind a version 0 feature set. The dongle answers pings and discovery while the headset is off |
 | SteelSeries Aerox 9 Wireless | 2.4 GHz dongle (1038:1858); wired mode 1038:185a | rivalcfg profile; settings are write-only; battery is readable |
 
 Also connected, for when scope widens (D3): a Glorious GMMK V2 96 keyboard (320f:504b) and a Valve

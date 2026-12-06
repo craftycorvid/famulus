@@ -92,9 +92,10 @@ Logitech's HID++ devices work as Solaar 1.1.20 drives them: through its 25 recei
 Bolt, Lightspeed, Nano and 27 MHz), and headsets and wired devices on their own USB interface. The
 settings are Solaar's, 50 of its 92 kinds, ported from
 [Solaar](https://github.com/pwr-Solaar/Solaar) with tests that Famulus sends the same requests and
-makes the same of the answers. The PRO X 2 DEX on its Lightspeed receiver and the PRO X Wireless
-headset are tested on real hardware; the rest are marked `reported`. A device's id is its model
-name, such as `logitech:pro-x-2-dex`.
+makes the same of the answers. The PRO X 2 DEX, on its Lightspeed receiver and on its cable, and the
+PRO X Wireless headset are tested on real hardware; the rest are marked `reported`. A device's id
+is its model name, such as `logitech:pro-x-2-dex`, and a mouse on both its receiver and its cable
+is one device.
 
 ```sh
 famulusctl show dex                              # settings, read from the mouse
