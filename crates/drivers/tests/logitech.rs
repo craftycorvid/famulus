@@ -826,19 +826,16 @@ fn the_headsets_sidetone_equalizer_and_auto_off_have_their_roles() {
     ));
     rig.expect(headset_measured());
     // Sidetone 60, the equalizer flat but its first band, off after 30 minutes.
-    rig.expect(call(hidpp::DIRECT, HEADSET_ADC, 1, &[], &[30]));
     rig.expect(call(hidpp::DIRECT, SIDETONE, 0, &[], &[60]));
-    rig.expect(call(
-        hidpp::DIRECT,
-        EQUALIZER,
-        2,
-        &[0],
-        &[0, 0xFE, 0, 0, 0, 0],
-    ));
+    rig.expect(call(hidpp::DIRECT, EQUALIZER, 2, &[0], &[0xFE, 0, 0, 0, 0]));
+    rig.expect(call(hidpp::DIRECT, HEADSET_ADC, 1, &[], &[30]));
     let events = rig.start();
-    let desc = described(&events);
+    // A device on its own interface appears first, then is described.
+    assert!(matches!(events[0], SessionEvent::Appeared(_)), "{events:?}");
+    let desc = described(&events[1..]);
     let ids: Vec<&str> = desc.settings.iter().map(|s| s.id.as_str()).collect();
-    assert_eq!(ids, ["adc_power_management", "sidetone", "equalizer"]);
+    // In Solaar's order.
+    assert_eq!(ids, ["sidetone", "equalizer", "adc_power_management"]);
     for (id, role, group) in [
         ("adc_power_management", "sleep_timer", Group::Power),
         ("sidetone", "sidetone", Group::Audio),
@@ -857,12 +854,12 @@ fn the_headsets_sidetone_equalizer_and_auto_off_have_their_roles() {
         SessionEvent::Online {
             key: HEADSET_KEY.into(),
             values: values(&[
-                ("adc_power_management", json!(30)),
                 ("sidetone", json!(60)),
                 (
                     "equalizer",
                     json!([[0, -2], [1, 0], [2, 0], [3, 0], [4, 0]])
                 ),
+                ("adc_power_management", json!(30)),
             ]),
         }
     );

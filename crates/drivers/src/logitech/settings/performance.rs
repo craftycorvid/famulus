@@ -9,7 +9,7 @@
 
 use super::super::channel::Channel;
 use super::super::hidpp::Error;
-use super::{Complex, Custom, Setting, choices, spec};
+use super::{Complex, Custom, Setting, at, choices, invalid, spec, word};
 use famulus_model::Kind;
 use serde_json::{Value, json};
 
@@ -58,20 +58,6 @@ const DPI_TEXT: &str =
 const RATE_LABEL: &str = "Report Rate";
 const RATE_TEXT: &str = "Frequency of device movement reports. May need Onboard Profiles set \
     to Disable to be effective.";
-
-/// A byte of `data`, or 0 past its end.
-fn at(data: &[u8], i: usize) -> u8 {
-    data.get(i).copied().unwrap_or(0)
-}
-
-/// Two big-endian bytes of `data` from `i`.
-fn word(data: &[u8], i: usize) -> i64 {
-    i64::from(u16::from_be_bytes([at(data, i), at(data, i + 1)]))
-}
-
-fn invalid(name: &str, value: impl std::fmt::Display) -> Error {
-    Error::Invalid(format!("{value} isn't a value of {name}"))
-}
 
 /// `produce_dpi_list`: the DPI values a sensor offers, read in chunks
 /// until two zero bytes; a word with its top three bits set is a step,

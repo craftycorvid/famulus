@@ -8,6 +8,7 @@
 //! Solaar: Copyright (C) 2012-2013 Daniel Pavel, and contributors;
 //! GPL-2.0-or-later.
 
+mod audio;
 mod performance;
 pub mod solaar;
 mod table;
@@ -52,7 +53,7 @@ struct Complex {
 }
 
 /// The classes with code of their own.
-const COMPLEX: &[&[Complex]] = &[performance::CLASSES];
+const COMPLEX: &[&[Complex]] = &[performance::CLASSES, audio::CLASSES];
 
 fn complex(class: &str) -> Option<&'static Complex> {
     COMPLEX
@@ -71,6 +72,20 @@ fn spec(name: &str, label: &str, description: &str, kind: Kind) -> SettingSpec {
         spec = spec.role(role);
     }
     spec
+}
+
+/// A byte of `data`, or 0 past its end.
+fn at(data: &[u8], i: usize) -> u8 {
+    data.get(i).copied().unwrap_or(0)
+}
+
+/// Two big-endian bytes of `data` from `i`.
+fn word(data: &[u8], i: usize) -> i64 {
+    i64::from(u16::from_be_bytes([at(data, i), at(data, i + 1)]))
+}
+
+fn invalid(name: &str, value: impl std::fmt::Display) -> Error {
+    Error::Invalid(format!("{value} isn't a value of {name}"))
 }
 
 /// `[value, label]` choices.
@@ -179,7 +194,7 @@ pub fn build(
         }
         let (feature, min_version) = match (table::row(class.class), complex(class.class)) {
             (Some(row), _) => match row.at {
-                At::Feature { id, .. } => (id, 0),
+                At::Feature { id, version, .. } => (id, version),
                 At::Register(_) => continue,
             },
             (None, Some(complex)) => (complex.feature, complex.min_version),

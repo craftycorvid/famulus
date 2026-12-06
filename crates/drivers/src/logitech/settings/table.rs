@@ -12,6 +12,7 @@
 
 use super::super::channel::Channel;
 use super::super::hidpp::Error;
+use super::at;
 use serde_json::Value;
 
 /// One of Solaar's simple setting classes.
@@ -29,11 +30,13 @@ pub(super) struct Row {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum At {
     /// A feature's functions: the one that reads it (`None`: it can't be
-    /// read), and the one that writes it.
+    /// read), and the one that writes it; and the feature's version it
+    /// needs.
     Feature {
         id: u16,
         read: Option<u8>,
         write: u8,
+        version: u8,
     },
     /// A HID++ 1.0 register.
     Register(u8),
@@ -124,6 +127,7 @@ const fn feature(id: u16, read: u8, write: u8) -> At {
         id,
         read: Some(read),
         write,
+        version: 0,
     }
 }
 
@@ -419,6 +423,7 @@ pub(super) const ROWS: &[Row] = &[
             id: 0x8030,
             read: None,
             write: 0,
+            version: 0,
         },
         codec: ONE_ZERO,
         quirk: Quirk::None,
@@ -432,6 +437,42 @@ pub(super) const ROWS: &[Row] = &[
         codec: Codec::Choice {
             choices: &[(0x00, "iOS, MacOS"), (0x01, "Android, Windows")],
             bytes: 1,
+        },
+        quirk: Quirk::None,
+    },
+    Row {
+        class: "Sidetone",
+        name: "sidetone",
+        label: "Sidetone",
+        description: "Set sidetone level.",
+        at: feature(0x8300, 0, 1),
+        codec: Codec::Range {
+            min: 0,
+            max: 100,
+            bytes: 1,
+            skip: 0,
+            prefix: &[],
+        },
+        quirk: Quirk::None,
+    },
+    Row {
+        class: "ADCPower",
+        name: "adc_power_management",
+        label: "Power Management",
+        description: "Power off in minutes (0 for never).",
+        // Version 1's documentation doesn't mention it.
+        at: At::Feature {
+            id: 0x1F20,
+            read: Some(1),
+            write: 2,
+            version: 2,
+        },
+        codec: Codec::Range {
+            min: 0,
+            max: 0xFF,
+            bytes: 1,
+            skip: 0,
+            prefix: &[],
         },
         quirk: Quirk::None,
     },
@@ -590,11 +631,6 @@ fn smart_shift_read(raw: &[u8]) -> Vec<u8> {
 fn smart_shift_write(data: &[u8]) -> Vec<u8> {
     let speed = at(data, 0);
     vec![0x00, if speed >= 50 { 0xFF } else { speed }]
-}
-
-/// A byte of `data`, or 0 past its end.
-fn at(data: &[u8], i: usize) -> u8 {
-    data.get(i).copied().unwrap_or(0)
 }
 
 /// Big-endian bytes as a number, as `common.bytes2int`; missing bytes are 0.
