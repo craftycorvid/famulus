@@ -34,17 +34,30 @@ impl Default for FeatureTable {
 impl FeatureTable {
     /// Only the root feature.
     pub fn new() -> Self {
-        todo!("m1-logitech: channel")
+        Self {
+            features: vec![Feature {
+                id: ROOT,
+                index: 0,
+                flags: 0,
+                version: 0,
+            }],
+        }
     }
 
+    /// Adds a feature, or replaces the one at its index or with its ID.
     pub fn insert(&mut self, feature: Feature) {
-        let _ = feature;
-        todo!("m1-logitech: channel")
+        self.features
+            .retain(|f| f.index != feature.index && f.id != feature.id);
+        let at = self
+            .features
+            .iter()
+            .position(|f| f.index > feature.index)
+            .unwrap_or(self.features.len());
+        self.features.insert(at, feature);
     }
 
     pub fn get(&self, id: u16) -> Option<&Feature> {
-        let _ = id;
-        todo!("m1-logitech: channel")
+        self.features.iter().find(|f| f.id == id)
     }
 
     pub fn has(&self, id: u16) -> bool {
