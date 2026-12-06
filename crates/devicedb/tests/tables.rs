@@ -468,3 +468,240 @@ fn a_button_named_like_a_special_of_the_same_bytes_keeps_the_specials_aliases() 
     // In the order every other scroll-down action lists them.
     assert_eq!(scrolldown.aliases, ["scrolldwn", "scrolldn"]);
 }
+
+// Logitech, as tools/solaar-import made it from Solaar 1.1.20 (m1-logitech)
+
+mod logitech {
+    use famulus_devicedb::logitech::*;
+    use famulus_devicedb::{SupportLevel, UsbId};
+    use std::collections::BTreeMap;
+    use std::path::PathBuf;
+
+    fn logitech() -> &'static Tables {
+        tables()
+    }
+
+    fn files() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("devices/logitech")
+    }
+
+    /// Every USB ID in the Logitech tables, each with what lists it.
+    fn usb_ids() -> Vec<(UsbId, String)> {
+        let t = logitech();
+        t.receivers
+            .iter()
+            .map(|r| (r.usb, r.name.to_string()))
+            .chain(
+                t.devices
+                    .iter()
+                    .filter_map(|d| Some((d.usb?.0, d.name.to_string()))),
+            )
+            .chain(t.wired.iter().map(|id| (*id, "wired".to_string())))
+            .collect()
+    }
+
+    #[test]
+    fn there_are_solaars_25_receivers_by_family() {
+        let mut families: BTreeMap<String, usize> = BTreeMap::new();
+        for r in logitech().receivers {
+            *families.entry(format!("{:?}", r.family)).or_default() += 1;
+        }
+        assert_eq!(
+            families,
+            BTreeMap::from([
+                ("Bolt".to_string(), 1),
+                ("Lightspeed".to_string(), 8),
+                ("Mhz27".to_string(), 1),
+                ("Nano".to_string(), 13),
+                ("Unifying".to_string(), 2),
+            ])
+        );
+        let bolt = logitech().receiver(0x046d, 0xc548, 2).expect("Bolt");
+        assert_eq!(
+            (bolt.family, bolt.max_devices),
+            (ReceiverFamily::Bolt, Some(6))
+        );
+        let lenovo = logitech()
+            .receiver(0x17ef, 0x6042, 1)
+            .expect("Lenovo's nano");
+        assert_eq!(lenovo.family, ReceiverFamily::Nano);
+    }
+
+    #[test]
+    fn there_are_solaars_112_descriptors_and_the_pro_x_2_dex() {
+        let devices = logitech().devices;
+        assert_eq!(devices.len(), 113);
+        let ours: Vec<&str> = devices
+            .iter()
+            .filter(|d| d.famulus)
+            .map(|d| d.name)
+            .collect();
+        assert_eq!(ours, ["PRO X 2 DEX"]);
+        let dex = logitech().by_wpid(0x40b8).expect("the DEX");
+        assert_eq!(dex.name, "PRO X 2 DEX");
+        assert_eq!(dex.kind, DeviceType::Mouse);
+        assert!(dex.usb.is_none());
+    }
+
+    #[test]
+    fn every_usb_id_and_wpid_is_listed_once() {
+        let ids = usb_ids();
+        let mut seen = BTreeMap::new();
+        for (id, what) in &ids {
+            assert!(seen.insert(*id, what).is_none(), "{id} twice: {what}");
+        }
+        let mut wpids = BTreeMap::new();
+        for d in logitech().devices {
+            for wpid in d.wpids {
+                assert!(wpids.insert(*wpid, d.name).is_none(), "{wpid:04x} twice");
+            }
+        }
+        assert_eq!(wpids.len(), 88, "Solaar's 87 and the DEX's");
+    }
+
+    #[test]
+    fn solaars_wired_ranges_are_all_there_the_described_ones_from_their_descriptors() {
+        let range = (0xc07d..=0xc094).chain(0xc32b..=0xc344);
+        let mut described = 0;
+        for product in range {
+            let id = UsbId {
+                vendor: 0x046d,
+                product,
+            };
+            if logitech().wired.contains(&id) {
+                assert!(
+                    matches!(
+                        logitech().usb_device(0x046d, product, WIRED_INTERFACE),
+                        Some(UsbDevice::Unnamed(_))
+                    ),
+                    "{id}"
+                );
+            } else {
+                let device = logitech()
+                    .devices
+                    .iter()
+                    .find(|d| d.usb.is_some_and(|(usb, _)| usb == id))
+                    .unwrap_or_else(|| panic!("{id} is neither wired nor described"));
+                assert!(device.usb.is_some());
+                described += 1;
+            }
+        }
+        assert_eq!(described, 22);
+        assert_eq!(logitech().wired.len(), 50 - 22);
+        let g502 = logitech().usb_device(0x046d, 0xc07d, 1);
+        assert!(
+            matches!(g502, Some(UsbDevice::Known(d)) if d.name == "G502 Gaming Mouse"),
+            "on its descriptor's interface: {g502:?}"
+        );
+    }
+
+    #[test]
+    fn only_the_reference_hardware_is_verified() {
+        let receivers: Vec<String> = logitech()
+            .receivers
+            .iter()
+            .filter(|r| r.support == SupportLevel::Verified)
+            .map(|r| r.usb.to_string())
+            .collect();
+        assert_eq!(receivers, ["046d:c54d"]);
+        let devices: Vec<&str> = logitech()
+            .devices
+            .iter()
+            .filter(|d| d.support == SupportLevel::Verified)
+            .map(|d| d.name)
+            .collect();
+        assert_eq!(devices, ["PRO X Wireless Gaming Headset", "PRO X 2 DEX"]);
+        assert!(
+            logitech()
+                .receivers
+                .iter()
+                .map(|r| r.support)
+                .chain(logitech().devices.iter().map(|d| d.support))
+                .all(|s| matches!(s, SupportLevel::Verified | SupportLevel::Reported))
+        );
+    }
+
+    #[test]
+    fn the_reference_headset_is_on_interface_3() {
+        let Some(UsbDevice::Known(headset)) = logitech().usb_device(0x046d, 0x0aba, 3) else {
+            panic!("the PRO X headset")
+        };
+        assert_eq!(headset.name, "PRO X Wireless Gaming Headset");
+        assert_eq!(headset.kind, DeviceType::Headset);
+        assert_eq!(headset.protocol, Some(Protocol { major: 2, minor: 0 }));
+        let headsets = logitech()
+            .devices
+            .iter()
+            .filter(|d| d.kind == DeviceType::Headset)
+            .count();
+        assert_eq!(headsets, 6);
+    }
+
+    #[test]
+    fn hid_pp_1_0_descriptors_keep_their_register_settings() {
+        let with: Vec<&Device> = logitech()
+            .devices
+            .iter()
+            .filter(|d| !d.settings.is_empty())
+            .collect();
+        assert_eq!(with.len(), 19);
+        let k800 = with
+            .iter()
+            .find(|d| d.name == "Wireless Illuminated Keyboard K800")
+            .unwrap();
+        assert_eq!(k800.settings, ["fn-swap", "hand-detection"]);
+        let performance = with
+            .iter()
+            .find(|d| d.name == "Performance Mouse MX")
+            .unwrap();
+        assert_eq!(
+            performance.settings,
+            ["dpi-old", "smooth-scroll", "side-scroll"]
+        );
+        let ex110 = logitech()
+            .devices
+            .iter()
+            .find(|d| d.name == "Wireless Keyboard EX110")
+            .unwrap();
+        assert_eq!(ex110.registers, [0x07]);
+        assert_eq!(ex110.protocol, Some(Protocol { major: 1, minor: 0 }));
+    }
+
+    #[test]
+    fn the_directory_holds_the_two_files_and_each_names_its_sources() {
+        let mut names: Vec<String> = std::fs::read_dir(files())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["devices.toml", "receivers.toml"]);
+        for (name, sources) in [
+            ("receivers.toml", &["logitech_receiver/base_usb.py"][..]),
+            (
+                "devices.toml",
+                &[
+                    "logitech_receiver/descriptors.py",
+                    "logitech_receiver/base.py",
+                    "logitech_receiver/settings_templates.py",
+                ][..],
+            ),
+        ] {
+            let text = std::fs::read_to_string(files().join(name)).unwrap();
+            let header: String = text
+                .lines()
+                .take_while(|l| l.starts_with('#'))
+                .map(|l| l.trim_start_matches('#').trim())
+                .collect::<Vec<_>>()
+                .join(" ");
+            for needle in sources.iter().copied().chain([
+                "Solaar 1.1.20",
+                "Copyright (C) 2012-2013 Daniel Pavel",
+                "GPL-2.0-or-later",
+                "tools/solaar-import",
+                "Don't edit by hand",
+            ]) {
+                assert!(header.contains(needle), "{name}: {needle:?} in {header:?}");
+            }
+        }
+    }
+}
