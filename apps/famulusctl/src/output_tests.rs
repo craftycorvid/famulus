@@ -3,8 +3,8 @@
 use super::*;
 use famulus_ipc::Event;
 use famulus_model::{
-    Battery, BatteryState, Choice, DeviceInfo, DeviceKind, DeviceStatus, Group, Kind, SettingSpec,
-    Snapshot, SupportLevel,
+    Battery, BatteryState, Choice, DeviceInfo, DeviceKind, DeviceStatus, EffectSpec, Group, Kind,
+    ParamSpec, SettingSpec, Snapshot, SupportLevel,
 };
 use serde_json::{Value, json};
 
@@ -333,6 +333,89 @@ fn a_gradient_shows_in_its_short_form_and_says_what_it_takes() {
     ] {
         assert!(accepts.contains(part), "{part:?} in {accepts}");
     }
+}
+
+fn zone() -> SettingSpec {
+    let form = vec![
+        Choice(json!(0), "Default".into()),
+        Choice(json!(1), "Sine".into()),
+    ];
+    SettingSpec::new("led_zone_1", "LEDs Primary", Kind::Effect, Group::Lighting).effects(vec![
+        EffectSpec {
+            value: json!(0),
+            label: "Disabled".into(),
+            params: vec![],
+        },
+        EffectSpec {
+            value: json!(10),
+            label: "Breathe".into(),
+            params: vec![
+                ParamSpec::color("color", "Color"),
+                ParamSpec::range("period", "Period", 1000, 20000).default_value(json!(5000)),
+                ParamSpec::choice("form", "Waveform", form),
+            ],
+        },
+    ])
+}
+
+#[test]
+fn an_effect_shows_in_its_short_form_and_lists_each_effect_it_takes() {
+    let mut snapshot = snapshot(0);
+    snapshot.settings.push(zone());
+    snapshot.values.insert(
+        "led_zone_1".into(),
+        json!({"effect": 10, "color": "#00ff00", "period": 3000, "form": 1}),
+    );
+    let shown = show(&snapshot);
+    let zone = setting(&shown, "LEDs Primary");
+    assert!(
+        zone[0].contains("Breathe color=#00ff00,period=3000,form=Sine"),
+        "{zone:?}"
+    );
+    let accepts = zone.iter().position(|l| l.contains("accepts")).unwrap();
+    assert!(
+        zone[accepts].contains("<effect> <parameter>=<value>,"),
+        "{zone:?}"
+    );
+    let disabled = zone
+        .iter()
+        .find(|l| l.trim_start().starts_with("Disabled"))
+        .unwrap();
+    assert!(disabled.contains("no parameters"), "{disabled}");
+    let breathe = zone
+        .iter()
+        .find(|l| l.trim_start().starts_with("Breathe"))
+        .unwrap();
+    for part in [
+        "color #rrggbb",
+        "period 1000 to 20000, default 5000",
+        "form one of Default, Sine",
+    ] {
+        assert!(breathe.contains(part), "{part:?} in {breathe}");
+    }
+}
+
+#[test]
+fn a_map_whose_keys_share_their_choices_says_so_once() {
+    let mut snapshot = snapshot(0);
+    snapshot.settings.push(
+        SettingSpec::new("remap", "Remapping", Kind::ChoiceMap, Group::Input)
+            .keys(vec![
+                (json!(83), "Back".into()),
+                (json!(86), "Forward".into()),
+            ])
+            .choices(vec![
+                Choice(json!(56), "Left Click".into()),
+                Choice(json!(58), "Mouse Back Button".into()),
+            ]),
+    );
+    let shown = show(&snapshot);
+    let remap = setting(&shown, "Remapping");
+    let accepts = remap.iter().find(|l| l.contains("accepts")).unwrap();
+    assert!(
+        accepts.contains("each one of 56 (Left Click), 58 (Mouse Back Button)"),
+        "{accepts}"
+    );
 }
 
 #[test]

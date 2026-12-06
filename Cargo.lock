@@ -1161,6 +1161,7 @@ dependencies = [
  "famulus-devicedb",
  "famulus-hid",
  "famulus-model",
+ "gethostname",
  "serde_json",
 ]
 

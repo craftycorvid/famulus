@@ -348,3 +348,103 @@ fn each_codec_keeps_its_parameters() {
     );
     assert_eq!(setting("rainbow_effect").codec, Codec::NoValue);
 }
+
+// Logitech (m1-logitech)
+
+mod logitech {
+    use super::LOGITECH;
+    use famulus_devicedb::logitech::*;
+    use famulus_devicedb::{SupportLevel, UsbId};
+
+    fn usb(vendor: u16, product: u16) -> UsbId {
+        UsbId { vendor, product }
+    }
+
+    #[test]
+    fn a_receiver_is_found_by_usb_id_on_its_interface() {
+        let r = LOGITECH.receiver(0x046d, 0xff00, 2).expect("found");
+        assert_eq!(r.name, "Fixture Lightspeed Receiver");
+        assert_eq!(r.usb, usb(0x046d, 0xff00));
+        assert_eq!(r.family, ReceiverFamily::Lightspeed);
+        assert_eq!(r.max_devices, None, "the receiver says");
+        assert_eq!(r.support, SupportLevel::Verified);
+        assert!(
+            LOGITECH.receiver(0x046d, 0xff00, 1).is_none(),
+            "another interface"
+        );
+        assert!(LOGITECH.receiver(0x046d, 0xff12, 1).is_none(), "a device");
+
+        let bolt = LOGITECH.receiver(0x046d, 0xff01, 2).expect("found");
+        assert_eq!(
+            (bolt.family, bolt.max_devices),
+            (ReceiverFamily::Bolt, Some(6))
+        );
+        let nano = LOGITECH
+            .receiver(0x17ef, 0xff02, 1)
+            .expect("another vendor");
+        assert_eq!(nano.family, ReceiverFamily::Nano);
+        assert_eq!(LOGITECH.receivers.len(), 3);
+    }
+
+    #[test]
+    fn a_device_is_found_by_usb_id_on_its_interface() {
+        let Some(UsbDevice::Known(headset)) = LOGITECH.usb_device(0x046d, 0xff13, 3) else {
+            panic!("the headset")
+        };
+        assert_eq!(headset.name, "Fixture Headset");
+        assert_eq!(headset.kind, DeviceType::Headset);
+        assert_eq!(headset.usb, Some((usb(0x046d, 0xff13), 3)));
+        assert_eq!(headset.protocol, Some(Protocol { major: 2, minor: 0 }));
+        assert!(headset.wpids.is_empty());
+        assert!(
+            LOGITECH.usb_device(0x046d, 0xff13, 2).is_none(),
+            "another interface"
+        );
+        assert!(
+            LOGITECH.usb_device(0x046d, 0xff00, 2).is_none(),
+            "a receiver"
+        );
+    }
+
+    #[test]
+    fn a_wired_id_from_solaars_ranges_names_itself_on_interface_2() {
+        let Some(UsbDevice::Unnamed(id)) = LOGITECH.usb_device(0x046d, 0xff11, WIRED_INTERFACE)
+        else {
+            panic!("unnamed")
+        };
+        assert_eq!(id, usb(0x046d, 0xff11));
+        assert!(LOGITECH.usb_device(0x046d, 0xff11, 1).is_none());
+        assert_eq!(LOGITECH.wired, [usb(0x046d, 0xff10), usb(0x046d, 0xff11)]);
+    }
+
+    #[test]
+    fn a_device_is_found_by_any_of_its_wpids() {
+        let mouse = LOGITECH
+            .by_wpid(0xff21)
+            .expect("its second wpid, written in capitals");
+        assert_eq!(mouse.name, "Fixture Gaming Mouse");
+        assert_eq!(mouse.wpids, [0xff20, 0xff21]);
+        assert_eq!(mouse.usb, Some((usb(0x046d, 0xff12), 1)), "and its cable");
+        assert_eq!(mouse.protocol, Some(Protocol { major: 4, minor: 5 }));
+        assert!(!mouse.famulus);
+        assert!(LOGITECH.by_wpid(0xff99).is_none());
+    }
+
+    #[test]
+    fn hid_pp_1_0_devices_keep_their_registers_and_register_settings() {
+        let keyboard = LOGITECH.by_wpid(0xff22).expect("found");
+        assert_eq!(keyboard.kind, DeviceType::Keyboard);
+        assert_eq!(keyboard.protocol, Some(Protocol { major: 1, minor: 0 }));
+        assert_eq!(keyboard.registers, [0x07]);
+        assert_eq!(keyboard.settings, ["fn-swap", "hand-detection"]);
+    }
+
+    #[test]
+    fn a_device_famulus_lists_says_so_and_may_have_no_protocol() {
+        let mouse = LOGITECH.by_wpid(0xff23).expect("found");
+        assert!(mouse.famulus);
+        assert_eq!(mouse.protocol, None);
+        assert_eq!(mouse.support, SupportLevel::Verified);
+        assert_eq!(LOGITECH.devices.len(), 4);
+    }
+}

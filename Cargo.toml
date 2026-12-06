@@ -18,6 +18,7 @@ famulus-drivers = { path = "crates/drivers" }
 famulus-devicedb = { path = "crates/devicedb" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+gethostname = "1.1"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

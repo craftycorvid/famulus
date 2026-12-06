@@ -9,6 +9,7 @@
 
 pub mod clock;
 pub mod demo;
+pub mod logitech;
 pub mod steelseries;
 
 use famulus_hid::{Transport, TransportError, exchange};
@@ -18,10 +19,9 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 /// Every driver for real hardware, in the order they're asked to claim an
-/// interface. The first that claims it gets it. (Logitech arrives with M1's
-/// next spec.)
+/// interface. The first that claims it gets it.
 pub fn all() -> Vec<&'static dyn Driver> {
-    vec![&steelseries::STEELSERIES]
+    vec![&steelseries::STEELSERIES, &logitech::LOGITECH]
 }
 
 pub trait Driver: Send + Sync {
@@ -111,6 +111,10 @@ pub struct DeviceDesc {
 #[derive(Debug, Clone, PartialEq)]
 pub enum SessionEvent {
     Appeared(DeviceDesc),
+    /// A device that appeared is described again, with what its discovery
+    /// found: its settings, details and their order. Same key; the name, kind
+    /// and support it appeared with stay.
+    Described(DeviceDesc),
     Gone {
         key: String,
     },
@@ -191,5 +195,22 @@ impl<'a> Cx<'a> {
         matches: &dyn Fn(&[u8]) -> bool,
     ) -> Result<Vec<u8>, TransportError> {
         exchange(self.io, request, timeout, matches, self.unmatched)
+    }
+
+    /// [`Cx::exchange`], waiting until `deadline`, from the session's clock.
+    pub fn exchange_until(
+        &mut self,
+        request: &[u8],
+        deadline: Instant,
+        matches: &dyn Fn(&[u8]) -> bool,
+    ) -> Result<Vec<u8>, TransportError> {
+        self.io.write(request)?;
+        loop {
+            let report = self.io.read(deadline)?;
+            if matches(&report) {
+                return Ok(report);
+            }
+            self.unmatched.push_back(report);
+        }
     }
 }

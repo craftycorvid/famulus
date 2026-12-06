@@ -4,8 +4,9 @@
 //! parser and the definitions cost no heap until a device matches.
 //!
 //! The SteelSeries definitions are generated from rivalcfg by
-//! `tools/rivalcfg-import`; `build/compile.rs` describes the format and
-//! refuses a definition that breaks it.
+//! `tools/rivalcfg-import`, and the Logitech ones ([`logitech`]) from Solaar by
+//! `tools/solaar-import`; `build/compile.rs` describes the format and refuses a
+//! definition that breaks it.
 
 // The generated tables name this crate's types by its own name, so the same
 // code serves the crate and its tests.
@@ -17,6 +18,8 @@ use serde_json::Value;
 use std::fmt;
 
 include!(concat!(env!("OUT_DIR"), "/tables.rs"));
+
+pub mod logitech;
 
 /// One definition file: the models it covers, how each connection is
 /// reached, and the settings they share.
@@ -251,7 +254,7 @@ pub struct Match {
 
 /// Every family this build knows.
 /// The udev rules that let the logged-in user open the hidraw nodes of
-/// every mouse in the definitions, and no other: one rule per USB ID, in
+/// every device in the definitions, and no other: one rule per USB ID, in
 /// order, each named after its model. dist/linux/70-famulus.rules holds them.
 pub fn udev_rules() -> String {
     let mut rules: Vec<(UsbId, String)> = families()
@@ -264,6 +267,27 @@ pub fn udev_rules() -> String {
                 .map(|(over, usb)| (*usb, format!("{}, {}", model.name, over.label())))
         })
         .collect();
+    let logitech = logitech::tables();
+    let branded = |name: &str| {
+        if name.starts_with("Logitech ") {
+            name.to_string()
+        } else {
+            format!("Logitech {name}")
+        }
+    };
+    rules.extend(logitech.receivers.iter().map(|r| (r.usb, branded(r.name))));
+    rules.extend(
+        logitech
+            .devices
+            .iter()
+            .filter_map(|d| Some((d.usb?.0, branded(d.name)))),
+    );
+    rules.extend(logitech.wired.iter().map(|usb| {
+        (
+            *usb,
+            "Logitech wired device, from Solaar's range".to_string(),
+        )
+    }));
     rules.sort_by_key(|(usb, _)| (usb.vendor, usb.product));
     let mut out = String::from(UDEV_HEADER);
     for (usb, name) in rules {
@@ -277,7 +301,7 @@ pub fn udev_rules() -> String {
 }
 
 const UDEV_HEADER: &str = "\
-# Famulus: lets the logged-in user open the hidraw nodes of the mice Famulus
+# Famulus: lets the logged-in user open the hidraw nodes of the devices Famulus
 # supports, and of no other device: one rule per USB ID.
 #
 # Generated from crates/devicedb's definitions; don't edit by hand. Regenerate with

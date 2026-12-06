@@ -4,7 +4,8 @@
 use crate::values;
 use famulus_ipc::Event;
 use famulus_model::{
-    Battery, Choice, DeviceKind, DeviceStatus, Group, Kind, SettingSpec, Snapshot,
+    Battery, Choice, DeviceKind, DeviceStatus, EffectSpec, Group, Kind, ParamKind, SettingSpec,
+    Snapshot,
 };
 use serde_json::Value;
 
@@ -188,14 +189,16 @@ pub fn accepts(spec: &SettingSpec) -> String {
         Kind::Range => range(spec),
         Kind::MultiRange => format!("key=value for {}; each {}", keys(spec), range(spec)),
         Kind::ChoiceMap => {
-            let first = spec.key_choices.first().map(|(_, c)| c);
-            let each = if spec.key_choices.iter().all(|(_, c)| Some(c) == first) {
-                format!(
-                    "each one of {}",
-                    choices(first.map_or(&[][..], Vec::as_slice))
-                )
+            let per_key: Vec<(&Value, &[Choice])> = spec
+                .keys
+                .iter()
+                .map(|(key, _)| (key, values::choices_for(spec, key)))
+                .collect();
+            let first = per_key.first().map_or(&[][..], |(_, c)| *c);
+            let each = if per_key.iter().all(|(_, c)| *c == first) {
+                format!("each one of {}", choices(first))
             } else {
-                spec.key_choices
+                per_key
                     .iter()
                     .map(|(key, c)| format!("{} one of {}", values::plain(key), choices(c)))
                     .collect::<Vec<_>>()
@@ -216,7 +219,48 @@ pub fn accepts(spec: &SettingSpec) -> String {
             "#rrggbb, or <ms>ms <position>%:#rrggbb,… with 1 to {} stops, over {} to {} ms",
             spec.max_items, spec.minimum, spec.maximum
         ),
+        Kind::Effect => {
+            let mut text = "<effect> <parameter>=<value>,…, the effect one of:".to_string();
+            for effect in &spec.effects {
+                text += &format!("\n        {}: {}", effect.label, params(effect));
+            }
+            text
+        }
     }
+}
+
+/// An effect's parameters, each with what it takes and its default.
+fn params(effect: &EffectSpec) -> String {
+    if effect.params.is_empty() {
+        return "no parameters".into();
+    }
+    effect
+        .params
+        .iter()
+        .map(|p| {
+            let mut text = match p.kind {
+                ParamKind::Color => format!("{} #rrggbb", p.key),
+                ParamKind::Range => format!("{} {} to {}", p.key, p.minimum, p.maximum),
+                ParamKind::Choice => {
+                    let labels: Vec<&str> = p.choices.iter().map(|c| c.1.as_str()).collect();
+                    format!("{} one of {}", p.key, labels.join(", "))
+                }
+            };
+            if let Some(default) = &p.default {
+                let default = match p.kind {
+                    ParamKind::Choice => p
+                        .choices
+                        .iter()
+                        .find(|c| c.0 == *default)
+                        .map_or_else(|| values::plain(default), |c| c.1.clone()),
+                    _ => values::plain(default),
+                };
+                text += &format!(", default {default}");
+            }
+            text
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 fn range(spec: &SettingSpec) -> String {

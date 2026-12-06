@@ -2,8 +2,8 @@
 //! Setting values on the command line: each kind's short form, `--json`, and
 //! the same short form back for printing.
 
-use famulus_model::{Choice, Kind, SettingSpec};
-use serde_json::{Value, json};
+use famulus_model::{Choice, EffectSpec, Kind, ParamKind, SettingSpec};
+use serde_json::{Map, Value, json};
 
 /// What `set` was given after the setting.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,7 +42,7 @@ pub fn text(spec: &SettingSpec, value: &Value) -> String {
         (_, Value::Null) => "none".into(),
         (Kind::Toggle, Value::Bool(on)) => if *on { "on" } else { "off" }.into(),
         (Kind::Choice, value) => choice_text(&spec.choices, value),
-        (Kind::MultiRange | Kind::ChoiceMap, Value::Array(pairs)) => pairs
+        (Kind::MultiRange, Value::Array(pairs)) => pairs
             .iter()
             .filter_map(|pair| match pair.as_array().map(Vec::as_slice) {
                 Some([key, item]) => Some(format!("{}={}", plain(key), plain(item))),
@@ -50,6 +50,15 @@ pub fn text(spec: &SettingSpec, value: &Value) -> String {
             })
             .collect::<Vec<_>>()
             .join(","),
+        (Kind::ChoiceMap, Value::Array(pairs)) => pairs
+            .iter()
+            .filter_map(|pair| match pair.as_array().map(Vec::as_slice) {
+                Some([key, item]) => Some(format!("{}={}", plain(key), item_text(spec, key, item))),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+        (Kind::Effect, Value::Object(object)) => effect_text(spec, object),
         (Kind::DpiPresets, Value::Array(items)) => {
             items.iter().map(plain).collect::<Vec<_>>().join(",")
         }
@@ -71,6 +80,55 @@ pub fn text(spec: &SettingSpec, value: &Value) -> String {
         }
         (_, value) => plain(value),
     }
+}
+
+/// A choice map's item: a name as it is, and a number or true/false, which
+/// mean nothing on their own, as its label.
+fn item_text(spec: &SettingSpec, key: &Value, item: &Value) -> String {
+    if item.is_string() {
+        plain(item)
+    } else {
+        choice_text(choices_for(spec, key), item)
+    }
+}
+
+/// `<effect> <parameter>=<value>,…`, the effect by its label unless that
+/// would read back as another effect, and choices by their labels.
+fn effect_text(spec: &SettingSpec, object: &Map<String, Value>) -> String {
+    let id = object.get("effect").unwrap_or(&Value::Null);
+    let Some(effect) = spec.effects.iter().find(|e| e.value == *id) else {
+        return Value::Object(object.clone()).to_string();
+    };
+    let name = if find_effect(spec, &effect.label).map(|e| &e.value) == Some(id) {
+        effect.label.clone()
+    } else {
+        plain(id)
+    };
+    let params: Vec<String> = effect
+        .params
+        .iter()
+        .filter_map(|p| {
+            let value = object.get(&p.key)?;
+            let text = match p.kind {
+                ParamKind::Choice => choice_text(&p.choices, value),
+                ParamKind::Color | ParamKind::Range => plain(value),
+            };
+            Some(format!("{}={text}", p.key))
+        })
+        .collect();
+    if params.is_empty() {
+        name
+    } else {
+        format!("{name} {}", params.join(","))
+    }
+}
+
+/// A choice map key's choices: its own, or else the ones its keys share.
+pub fn choices_for<'a>(spec: &'a SettingSpec, key: &Value) -> &'a [Choice] {
+    spec.key_choices
+        .iter()
+        .find(|(k, _)| k == key)
+        .map_or(spec.choices.as_slice(), |(_, choices)| choices.as_slice())
 }
 
 /// A key or value as the user types it: strings without their quotes.
@@ -122,6 +180,7 @@ fn short(spec: &SettingSpec, text: &str, current: Option<&Value>) -> Result<Valu
         Kind::Color | Kind::Text => Ok(Value::String(text.into())),
         Kind::Action => unreachable!("an action has no short form"),
         Kind::Gradient => gradient(text),
+        Kind::Effect => effect(spec, text, current),
     }
 }
 
@@ -157,6 +216,112 @@ fn gradient(text: &str) -> Result<Value, String> {
         })
         .collect::<Result<Vec<_>, String>>()?;
     Ok(json!({"duration": duration, "stops": stops}))
+}
+
+/// `<effect> <parameter>=<value>,…`. A parameter left out keeps the current
+/// value's when the effect stays the same, or else takes its default.
+fn effect(spec: &SettingSpec, text: &str, current: Option<&Value>) -> Result<Value, String> {
+    let (name, rest) = text
+        .split_once(char::is_whitespace)
+        .map_or((text, ""), |(name, rest)| (name, rest.trim()));
+    let effect = find_effect(spec, name).ok_or_else(|| {
+        let labels: Vec<&str> = spec.effects.iter().map(|e| e.label.as_str()).collect();
+        format!("{name:?} isn't one of the effects: {}", labels.join(", "))
+    })?;
+    let same = current
+        .and_then(Value::as_object)
+        .filter(|current| current.get("effect") == Some(&effect.value));
+    let mut values: Vec<Option<Value>> = effect
+        .params
+        .iter()
+        .map(|p| {
+            same.and_then(|current| current.get(&p.key))
+                .cloned()
+                .or_else(|| p.default.clone())
+        })
+        .collect();
+    for part in rest.split(',').filter(|part| !part.trim().is_empty()) {
+        let (key, item) = part
+            .split_once('=')
+            .ok_or_else(|| format!("expected <parameter>=<value>, not {:?}", part.trim()))?;
+        let (key, item) = (key.trim(), item.trim());
+        let index = find_param(effect, key).ok_or_else(|| {
+            format!(
+                "{} has no parameter {key:?}; it takes {}",
+                effect.label,
+                param_keys(effect)
+            )
+        })?;
+        let param = &effect.params[index];
+        values[index] = Some(match param.kind {
+            ParamKind::Range => integer(item)?,
+            ParamKind::Choice => find_choice(&param.choices, item)
+                .cloned()
+                .ok_or_else(|| format!("{item:?} isn't one of the choices for {}", param.key))?,
+            ParamKind::Color => Value::String(item.into()),
+        });
+    }
+    let missing: Vec<&str> = effect
+        .params
+        .iter()
+        .zip(&values)
+        .filter(|(_, value)| value.is_none())
+        .map(|(p, _)| p.key.as_str())
+        .collect();
+    if !missing.is_empty() {
+        return Err(format!(
+            "{} needs {}: there's no current value or default for it",
+            effect.label,
+            missing.join(", ")
+        ));
+    }
+    let mut out = Map::new();
+    out.insert("effect".into(), effect.value.clone());
+    for (param, value) in effect.params.iter().zip(values) {
+        out.insert(param.key.clone(), value.unwrap_or_default());
+    }
+    Ok(Value::Object(out))
+}
+
+/// The effect whose value reads as `text`, or else the one labelled `text` in
+/// any case.
+fn find_effect<'a>(spec: &'a SettingSpec, text: &str) -> Option<&'a EffectSpec> {
+    let lower = text.to_lowercase();
+    spec.effects
+        .iter()
+        .find(|e| plain(&e.value) == text)
+        .or_else(|| {
+            spec.effects
+                .iter()
+                .find(|e| e.label.to_lowercase() == lower)
+        })
+}
+
+/// A parameter by its key, or else by its label, in any case.
+fn find_param(effect: &EffectSpec, text: &str) -> Option<usize> {
+    let lower = text.to_lowercase();
+    effect
+        .params
+        .iter()
+        .position(|p| p.key == text)
+        .or_else(|| {
+            effect
+                .params
+                .iter()
+                .position(|p| p.key.to_lowercase() == lower || p.label.to_lowercase() == lower)
+        })
+}
+
+fn param_keys(effect: &EffectSpec) -> String {
+    if effect.params.is_empty() {
+        return "none".into();
+    }
+    effect
+        .params
+        .iter()
+        .map(|p| p.key.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// `key=value,...`, merged into the current value, or into the default when
@@ -207,11 +372,7 @@ fn map(spec: &SettingSpec, text: &str, current: Option<&Value>) -> Result<Value,
         let value = match spec.kind {
             Kind::MultiRange => integer(item)?,
             _ => {
-                let choices = spec
-                    .key_choices
-                    .iter()
-                    .find(|(k, _)| k == items[index].0)
-                    .map_or(&[][..], |(_, choices)| choices.as_slice());
+                let choices = choices_for(spec, items[index].0);
                 find_choice(choices, item)
                     .cloned()
                     .ok_or_else(|| format!("{item:?} isn't one of the choices for {key}"))?

@@ -12,6 +12,7 @@ publish.workspace = true
 famulus-devicedb.workspace = true
 famulus-hid.workspace = true
 famulus-model.workspace = true
+gethostname.workspace = true
 serde_json.workspace = true
 
 [lints]

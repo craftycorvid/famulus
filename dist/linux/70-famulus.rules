@@ -1,4 +1,4 @@
-# Famulus: lets the logged-in user open the hidraw nodes of the mice Famulus
+# Famulus: lets the logged-in user open the hidraw nodes of the devices Famulus
 # supports, and of no other device: one rule per USB ID.
 #
 # Generated from crates/devicedb's definitions; don't edit by hand. Regenerate with
@@ -7,6 +7,270 @@
 # To install by hand, until packages do it:
 #   sudo cp dist/linux/70-famulus.rules /etc/udev/rules.d/
 #   sudo udevadm control --reload && sudo udevadm trigger
+
+# Logitech G533 Gaming Headset
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="0a66", TAG+="uaccess"
+
+# Logitech G935 Gaming Headset
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="0a87", TAG+="uaccess"
+
+# Logitech G733 Gaming Headset
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="0ab5", TAG+="uaccess"
+
+# Logitech PRO X Wireless Gaming Headset
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="0aba", TAG+="uaccess"
+
+# Logitech G535 Gaming Headset
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="0ac4", TAG+="uaccess"
+
+# Logitech G733 Gaming Headset
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="0afe", TAG+="uaccess"
+
+# Logitech G9 Laser Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c048", TAG+="uaccess"
+
+# Logitech G9x Laser Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c066", TAG+="uaccess"
+
+# Logitech G500 Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c068", TAG+="uaccess"
+
+# Logitech G700 Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c06b", TAG+="uaccess"
+
+# Logitech G700s Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c07c", TAG+="uaccess"
+
+# Logitech G502 Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c07d", TAG+="uaccess"
+
+# Logitech G402 Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c07e", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c07f", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c080", TAG+="uaccess"
+
+# Logitech G900 Chaos Spectrum Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c081", TAG+="uaccess"
+
+# Logitech G403 Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c082", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c083", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c084", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c085", TAG+="uaccess"
+
+# Logitech G903 Lightspeed Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c086", TAG+="uaccess"
+
+# Logitech G703 Lightspeed Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c087", TAG+="uaccess"
+
+# Logitech GPro Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c088", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c089", TAG+="uaccess"
+
+# Logitech MX Vertical Wireless Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c08a", TAG+="uaccess"
+
+# Logitech G502 SE Hero Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c08b", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c08c", TAG+="uaccess"
+
+# Logitech G502 Lightspeed Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c08d", TAG+="uaccess"
+
+# Logitech MX518 Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c08e", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c08f", TAG+="uaccess"
+
+# Logitech G703 Hero Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c090", TAG+="uaccess"
+
+# Logitech G903 Hero Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c091", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c092", TAG+="uaccess"
+
+# Logitech M500S Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c093", TAG+="uaccess"
+
+# Logitech PRO X Wireless
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c094", TAG+="uaccess"
+
+# Logitech PRO X 2 DEX
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c0a0", TAG+="uaccess"
+
+# Logitech G500s Gaming Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c24e", TAG+="uaccess"
+
+# Logitech Illuminated Keyboard
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c318", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c32b", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c32c", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c32d", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c32e", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c32f", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c330", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c331", TAG+="uaccess"
+
+# Logitech G502 Proteus Spectrum Optical Mouse
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c332", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c333", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c334", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c335", TAG+="uaccess"
+
+# Logitech G213 Prodigy Gaming Keyboard
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c336", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c337", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c338", TAG+="uaccess"
+
+# Logitech PRO Gaming Keyboard
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c339", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c33a", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c33b", TAG+="uaccess"
+
+# Logitech G512 RGB Mechanical Gaming Keyboard
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c33c", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c33d", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c33e", TAG+="uaccess"
+
+# Logitech G815 Mechanical Keyboard
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c33f", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c340", TAG+="uaccess"
+
+# Logitech K845 Mechanical Keyboard
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c341", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c342", TAG+="uaccess"
+
+# Logitech G915 TKL LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c343", TAG+="uaccess"
+
+# Logitech wired device, from Solaar's range
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c344", TAG+="uaccess"
+
+# Logitech EX100 Receiver 27 Mhz
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c517", TAG+="uaccess"
+
+# Logitech Nano Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c518", TAG+="uaccess"
+
+# Logitech Nano Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c51a", TAG+="uaccess"
+
+# Logitech Nano Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c51b", TAG+="uaccess"
+
+# Logitech Nano Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c521", TAG+="uaccess"
+
+# Logitech Nano Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c525", TAG+="uaccess"
+
+# Logitech Nano Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c526", TAG+="uaccess"
+
+# Logitech Unifying Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c52b", TAG+="uaccess"
+
+# Logitech Nano Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c52e", TAG+="uaccess"
+
+# Logitech Nano Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c52f", TAG+="uaccess"
+
+# Logitech Nano Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c531", TAG+="uaccess"
+
+# Logitech Unifying Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c532", TAG+="uaccess"
+
+# Logitech Nano Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c534", TAG+="uaccess"
+
+# Logitech Nano Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c535", TAG+="uaccess"
+
+# Logitech Nano Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c537", TAG+="uaccess"
+
+# Logitech Lightspeed Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c539", TAG+="uaccess"
+
+# Logitech Lightspeed Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c53a", TAG+="uaccess"
+
+# Logitech Lightspeed Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c53d", TAG+="uaccess"
+
+# Logitech Lightspeed Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c53f", TAG+="uaccess"
+
+# Logitech Lightspeed Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c541", TAG+="uaccess"
+
+# Logitech Lightspeed Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c545", TAG+="uaccess"
+
+# Logitech Lightspeed Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c547", TAG+="uaccess"
+
+# Logitech Bolt Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c548", TAG+="uaccess"
+
+# Logitech Lightspeed Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c54d", TAG+="uaccess"
 
 # SteelSeries Sensei [RAW] Diablo III Edition, wired
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1362", TAG+="uaccess"
@@ -235,3 +499,6 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1878", TAG+="ua
 
 # SteelSeries Aerox 3 Wireless CS2 Dragon Lore Edition, wired
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="187a", TAG+="uaccess"
+
+# Logitech Nano Receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="17ef", ATTRS{idProduct}=="6042", TAG+="uaccess"

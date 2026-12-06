@@ -287,9 +287,9 @@ fn it_claims_only_interfaces_in_the_definitions() {
 }
 
 #[test]
-fn real_hardware_gets_the_steelseries_driver() {
+fn real_hardware_gets_the_steelseries_and_logitech_drivers() {
     let names: Vec<&str> = famulus_drivers::all().iter().map(|d| d.name()).collect();
-    assert_eq!(names, ["steelseries"]);
+    assert_eq!(names, ["steelseries", "logitech"]);
 }
 
 // What a session reports

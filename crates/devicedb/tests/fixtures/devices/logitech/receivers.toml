@@ -1,0 +1,26 @@
+# Hand-written Logitech receivers for devicedb's own tests, in the format
+# tools/solaar-import writes. Not real receivers: the USB IDs are made up.
+
+sources = ["logitech_receiver/base_usb.py"]
+
+[[receiver]]
+name = "Fixture Lightspeed Receiver"
+usb = "046d:ff00"
+interface = 2
+family = "lightspeed"
+support = "verified"
+
+[[receiver]]
+name = "Fixture Bolt Receiver"
+usb = "046d:ff01"
+interface = 2
+family = "bolt"
+max_devices = 6
+support = "reported"
+
+[[receiver]]
+name = "Fixture Nano Receiver"
+usb = "17ef:ff02"
+interface = 1
+family = "nano"
+support = "reported"

@@ -223,6 +223,24 @@ impl Runtime {
                 });
                 Vec::new()
             }
+            SessionEvent::Described(desc) => {
+                if let Some(i) = self.index_by_key(&desc.key) {
+                    let device = &mut self.devices[i];
+                    device
+                        .values
+                        .retain(|id, _| desc.settings.iter().any(|s| s.id == *id));
+                    for spec in desc.settings.iter().filter(|s| !s.readable) {
+                        if let Some(value) = device.stored.get(&spec.id) {
+                            device
+                                .values
+                                .entry(spec.id.clone())
+                                .or_insert_with(|| value.clone());
+                        }
+                    }
+                    device.desc = desc;
+                }
+                Vec::new()
+            }
             SessionEvent::Gone { key } => {
                 if let Some(i) = self.index_by_key(&key) {
                     let device = self.devices.remove(i);
@@ -359,6 +377,29 @@ impl Runtime {
         more
     }
 
+    /// A setting's spec. An offline device may not have described its settings
+    /// yet, so a setting it lacks gets its last look first: refused as offline
+    /// if it stays so, as unknown if it wakes without the setting.
+    fn find_setting(
+        &mut self,
+        io: &mut dyn Transport,
+        link: &mut dyn Link,
+        id: &str,
+        i: usize,
+        setting: &str,
+    ) -> Result<(usize, SettingSpec), RpcError> {
+        let device = &self.devices[i];
+        match setting_spec(device, setting) {
+            Ok(spec) => Ok((i, spec)),
+            Err(unknown) if device.online => Err(unknown),
+            Err(_) => {
+                let refusal = offline(device);
+                let i = self.check(io, link, id).ok_or(refusal)?;
+                Ok((i, setting_spec(&self.devices[i], setting)?))
+            }
+        }
+    }
+
     fn handle(
         &mut self,
         io: &mut dyn Transport,
@@ -378,7 +419,7 @@ impl Runtime {
                 Ok(report)
             }
             Op::Read { setting } => {
-                let spec = setting_spec(&self.devices[i], &setting)?;
+                let (i, spec) = self.find_setting(io, link, id, i, &setting)?;
                 let device = &self.devices[i];
                 if !spec.readable {
                     return Ok(device.values.get(&setting).cloned().unwrap_or(Value::Null));
@@ -405,7 +446,7 @@ impl Runtime {
                 Ok(value)
             }
             Op::Write { setting, value } => {
-                let spec = setting_spec(&self.devices[i], &setting)?;
+                let (i, spec) = self.find_setting(io, link, id, i, &setting)?;
                 let value = spec.validate(&value).map_err(|reason| {
                     RpcError::new(
                         codes::INVALID_VALUE,

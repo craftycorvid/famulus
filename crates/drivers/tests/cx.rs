@@ -5,7 +5,7 @@ use famulus_drivers::{Cx, DriverError, SessionEvent};
 use famulus_hid::TransportError;
 use famulus_hid::testing::FakeTransport;
 use std::collections::VecDeque;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[test]
 fn a_cx_collects_events_and_unmatched_reports() {
@@ -36,4 +36,38 @@ fn transport_errors_become_driver_errors() {
         DriverError::from(TransportError::Io("broken pipe".into())),
         DriverError::Rejected("broken pipe".into())
     );
+}
+
+/// Records each read's deadline; has one report to read.
+struct Deadlines(Vec<Instant>, Vec<Vec<u8>>);
+
+impl famulus_hid::Transport for Deadlines {
+    fn write(&mut self, _report: &[u8]) -> Result<(), TransportError> {
+        Ok(())
+    }
+    fn write_feature(&mut self, _report: &[u8]) -> Result<(), TransportError> {
+        Ok(())
+    }
+    fn read(&mut self, deadline: Instant) -> Result<Vec<u8>, TransportError> {
+        self.0.push(deadline);
+        self.1.pop().ok_or(TransportError::Timeout)
+    }
+}
+
+#[test]
+fn exchange_until_waits_until_the_deadline_it_is_given() {
+    let deadline = Instant::now() + Duration::from_secs(1000);
+    let mut io = Deadlines(Vec::new(), vec![vec![0x11], vec![0x20]]);
+    let (mut events, mut unmatched) = (Vec::new(), VecDeque::new());
+    let mut cx = Cx::new(&mut io, &mut events, &mut unmatched);
+    assert_eq!(
+        cx.exchange_until(&[0x10], deadline, &|r| r[0] == 0x11),
+        Ok(vec![0x11])
+    );
+    assert_eq!(
+        cx.exchange_until(&[0x10], deadline, &|r| r[0] == 0x11),
+        Err(TransportError::Timeout)
+    );
+    assert_eq!(io.0, [deadline; 3]);
+    assert_eq!(unmatched, [vec![0x20]]);
 }

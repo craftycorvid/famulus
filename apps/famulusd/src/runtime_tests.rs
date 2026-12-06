@@ -39,6 +39,17 @@ type Shared = Arc<Mutex<Device>>;
 struct FakeSession {
     desc: DeviceDesc,
     device: Shared,
+    /// Appears without settings, as a device whose discovery needs it awake,
+    /// and is described when it wakes (or says "described").
+    undiscovered: bool,
+}
+
+impl FakeSession {
+    fn described(&mut self, cx: &mut Cx) {
+        if std::mem::take(&mut self.undiscovered) {
+            cx.emit(SessionEvent::Described(self.desc.clone()));
+        }
+    }
 }
 
 fn readable_values(desc: &DeviceDesc, device: &Device) -> Map<String, Value> {
@@ -51,7 +62,12 @@ fn readable_values(desc: &DeviceDesc, device: &Device) -> Map<String, Value> {
 
 impl Session for FakeSession {
     fn start(&mut self, cx: &mut Cx) {
-        cx.emit(SessionEvent::Appeared(self.desc.clone()));
+        let mut desc = self.desc.clone();
+        if self.undiscovered {
+            desc.settings.clear();
+            desc.details.clear();
+        }
+        cx.emit(SessionEvent::Appeared(desc));
     }
 
     fn read(&mut self, cx: &mut Cx, _key: &str, setting: &str) -> Result<Value, DriverError> {
@@ -98,6 +114,8 @@ impl Session for FakeSession {
         device.checks.push(key.into());
         if device.wakes {
             let values = readable_values(&self.desc, &device);
+            drop(device);
+            self.described(cx);
             cx.emit(SessionEvent::Online {
                 key: key.into(),
                 values,
@@ -139,6 +157,7 @@ impl Session for FakeSession {
                 });
             }
             b"gone" => cx.emit(SessionEvent::Gone { key }),
+            b"described" => self.described(cx),
             _ => {}
         }
     }
@@ -290,12 +309,22 @@ struct Rig {
 impl Rig {
     /// Started, with the device appeared but not yet online.
     fn new(device: Shared, stored: Value) -> Rig {
+        Rig::started(device, stored, false)
+    }
+
+    /// Started, with the device appeared without settings: not yet discovered.
+    fn undiscovered(device: Shared, stored: Value) -> Rig {
+        Rig::started(device, stored, true)
+    }
+
+    fn started(device: Shared, stored: Value, undiscovered: bool) -> Rig {
         let Value::Object(stored) = stored else {
             panic!("stored values are an object")
         };
         let session = FakeSession {
             desc: mouse(),
             device: device.clone(),
+            undiscovered,
         };
         let mut rig = Rig {
             runtime: Runtime::new(Box::new(session)),
@@ -586,6 +615,7 @@ fn invalid_maps_never_reach_the_driver() {
             ..mouse()
         },
         device: device.clone(),
+        undiscovered: false,
     };
     let mut rig = Rig {
         runtime: Runtime::new(Box::new(session)),
@@ -896,6 +926,99 @@ fn a_value_the_driver_finds_invalid_is_refused_with_32012_and_not_stored() {
     assert_eq!(err.data, Some(json!("too short for 3 stops")));
     assert!(rig.core.take().is_empty(), "no store, no setting.changed");
     assert_eq!(rig.snapshot().values["color"], Value::Null);
+}
+
+// Described again, once discovery finds the settings
+
+#[test]
+fn a_device_described_again_gets_its_settings_and_its_stored_write_only_values() {
+    let mut rig = Rig::undiscovered(usual_device(), json!({"color": "#123456", "rate": 125}));
+    let before = rig.snapshot();
+    assert!(before.settings.is_empty(), "{before:?}");
+    assert!(before.values.is_empty());
+
+    rig.say(b"described");
+    let after = rig.snapshot();
+    assert_eq!(after.settings, mouse().settings);
+    assert_eq!(after.details, mouse().details);
+    assert_eq!(after.status.info, before.status.info, "the same device");
+    assert!(!after.status.online, "described isn't online");
+    assert_eq!(
+        after.values["color"],
+        json!("#123456"),
+        "a stored write-only value shows as last written"
+    );
+    assert_eq!(
+        after.values["rate"],
+        Value::Null,
+        "a readable one waits for the device"
+    );
+    assert_eq!(rig.core.appeared, [KEY], "the core isn't asked again");
+    assert!(rig.core.take().is_empty(), "nothing to tell clients");
+    assert!(rig.writes().is_empty());
+}
+
+#[test]
+fn a_device_described_on_waking_reapplies_its_stored_values() {
+    let mut rig = Rig::undiscovered(usual_device(), json!({"rate": 125}));
+    rig.say(b"described");
+    rig.say(b"online");
+    assert_eq!(rig.writes(), [("rate".to_string(), json!(125))]);
+    assert_eq!(
+        rig.core.events(),
+        [changed("rate", json!(125)), online_event(true)]
+    );
+}
+
+#[test]
+fn a_setting_an_offline_device_does_not_have_yet_is_refused_as_offline() {
+    let mut rig = Rig::undiscovered(usual_device(), json!({}));
+    let err = rig.write("rate", json!(500)).unwrap_err();
+    assert_eq!(err.code, codes::OFFLINE, "{err:?}");
+    let err = rig
+        .ask(Op::Read {
+            setting: "sidetone".into(),
+        })
+        .unwrap_err();
+    assert_eq!(err.code, codes::OFFLINE, "{err:?}");
+    assert_eq!(
+        rig.device.lock().unwrap().checks,
+        [KEY, KEY],
+        "after a last look each time"
+    );
+    assert!(rig.writes().is_empty());
+}
+
+#[test]
+fn a_device_that_wakes_on_the_last_look_takes_a_setting_it_did_not_have() {
+    let device = usual_device();
+    device.lock().unwrap().wakes = true;
+    let mut rig = Rig::undiscovered(device, json!({}));
+    assert_eq!(rig.write("rate", json!(500)), Ok(json!(500)));
+    assert_eq!(rig.writes(), [("rate".to_string(), json!(500))]);
+    assert_eq!(
+        rig.core.events(),
+        [online_event(true), changed("rate", json!(500))]
+    );
+}
+
+#[test]
+fn a_device_online_after_the_last_look_without_the_setting_says_it_is_unknown() {
+    let device = usual_device();
+    device.lock().unwrap().wakes = true;
+    let mut rig = Rig::undiscovered(device, json!({}));
+    let err = rig.write("turbo", json!(true)).unwrap_err();
+    assert_eq!(err.code, codes::UNKNOWN_SETTING, "{err:?}");
+    assert_eq!(rig.device.lock().unwrap().checks, [KEY]);
+}
+
+#[test]
+fn a_described_device_offline_is_checked_before_an_unknown_setting_too() {
+    // Known settings or not, an offline device can't say which it has.
+    let mut rig = Rig::new(usual_device(), json!({}));
+    let err = rig.write("turbo", json!(true)).unwrap_err();
+    assert_eq!(err.code, codes::OFFLINE, "{err:?}");
+    assert_eq!(rig.device.lock().unwrap().checks, [KEY]);
 }
 
 // Stopping

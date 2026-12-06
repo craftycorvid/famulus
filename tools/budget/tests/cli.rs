@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! famulus-budget end to end, against the real famulusd that `cargo test
 //! --workspace` builds next to it, with a short window to keep tests quick.
+//! The daemon always runs as `--demo`: in real mode it would open whatever
+//! devices are plugged in, and tests never touch hardware.
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -33,10 +35,12 @@ fn scratch(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("famulus-budget-test-{}-{name}", std::process::id()))
 }
 
-/// Budgets so large that no measurement can break them.
+/// Budgets so large that no measurement can break them. They set no wake-up
+/// limit: the demo's would be 0, which a daemon measured from its first
+/// second can break.
 fn roomy_budgets() -> String {
     let limits = "resident_kib = 100000000\nprivate_kib = 100000000\nidle_cpu_ms = 100000000\n";
-    format!("[linux]\n{limits}idle_wakeups = 100000000\n[macos]\n{limits}[windows]\n{limits}")
+    format!("[linux]\n{limits}[macos]\n{limits}[windows]\n{limits}")
 }
 
 #[test]
@@ -68,7 +72,7 @@ fn it_measures_the_daemon_and_writes_the_step_summary() {
     let summary = scratch("summary.md");
     let _ = std::fs::remove_file(&summary);
     // Limits nothing can reach: this test is about the table and the summary.
-    // A debug daemon measured from its first second isn't what budgets.toml is
+    // A debug daemon measured from its first seconds isn't what budgets.toml is
     // for (that's the release daemon, settled; CI's `budget` job checks it).
     let budgets = scratch("roomy.toml");
     std::fs::write(&budgets, roomy_budgets()).unwrap();
@@ -76,6 +80,7 @@ fn it_measures_the_daemon_and_writes_the_step_summary() {
         &[
             &famulusd(),
             "--no-tray",
+            "--demo",
             "--label",
             "famulusd (test)",
             "--settle",
@@ -118,6 +123,7 @@ fn going_over_budget_fails_and_says_why() {
         &[
             &famulusd(),
             "--no-tray",
+            "--demo",
             "--settle",
             "0",
             "--window",

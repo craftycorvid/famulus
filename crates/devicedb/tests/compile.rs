@@ -326,3 +326,151 @@ fn a_bad_usb_id_is_refused() {
     let error = refusal(&broken("1038:fff0", "1038-fff0"));
     assert_mentions(&error, &["1038-fff0"]);
 }
+
+// Logitech's tables (m1-logitech)
+
+const RECEIVERS: &str = include_str!("fixtures/devices/logitech/receivers.toml");
+const DEVICES: &str = include_str!("fixtures/devices/logitech/devices.toml");
+
+/// The Logitech fixture, as `logitech/receivers.toml` and `logitech/devices.toml`.
+fn logitech(receivers: &str, devices: &str) -> Result<String, String> {
+    compile_files(&[
+        ("logitech/devices.toml", devices),
+        ("logitech/receivers.toml", receivers),
+    ])
+}
+
+/// The compiler's complaint about the Logitech fixture with `old` replaced by
+/// `new` in `file` ("receivers" or "devices"); it names that file.
+fn logitech_refusal(file: &str, old: &str, new: &str) -> String {
+    let (receivers, devices) = match file {
+        "receivers" => {
+            assert!(RECEIVERS.contains(old), "receivers.toml has no {old:?}");
+            (RECEIVERS.replacen(old, new, 1), DEVICES.to_string())
+        }
+        _ => {
+            assert!(DEVICES.contains(old), "devices.toml has no {old:?}");
+            (RECEIVERS.to_string(), DEVICES.replacen(old, new, 1))
+        }
+    };
+    let error = logitech(&receivers, &devices).expect_err("the definition should be refused");
+    let name = format!("logitech/{file}.toml: ");
+    assert!(
+        error.starts_with(&name),
+        "the message names {name}: {error}"
+    );
+    error
+}
+
+#[test]
+fn the_logitech_fixture_compiles_into_its_own_tables() {
+    let tables = logitech(RECEIVERS, DEVICES).unwrap();
+    for name in [
+        "Fixture Lightspeed Receiver",
+        "Fixture Gaming Mouse",
+        "Fixture New Mouse",
+    ] {
+        assert!(tables.contains(name), "{name} in {tables}");
+    }
+    assert!(
+        !tables.contains("Family {"),
+        "Logitech files aren't SteelSeries families: {tables}"
+    );
+}
+
+#[test]
+fn another_file_under_logitech_is_refused() {
+    let error = compile_files(&[("logitech/mice.toml", DEVICES)]).unwrap_err();
+    assert!(error.starts_with("logitech/mice.toml: "), "{error}");
+    assert_mentions(&error, &["receivers.toml", "devices.toml"]);
+}
+
+#[test]
+fn an_unknown_receiver_family_is_refused() {
+    let error = logitech_refusal("receivers", r#"family = "bolt""#, r#"family = "zigbee""#);
+    assert_mentions(&error, &["zigbee"]);
+}
+
+#[test]
+fn an_unknown_device_kind_is_refused() {
+    let error = logitech_refusal("devices", r#"kind = "headset""#, r#"kind = "toaster""#);
+    assert_mentions(&error, &["toaster"]);
+}
+
+#[test]
+fn an_unknown_logitech_field_is_refused() {
+    let error = logitech_refusal(
+        "devices",
+        "famulus = true",
+        "famulus = true\ncodename = \"FNM\"",
+    );
+    assert_mentions(&error, &["codename"]);
+    let error = logitech_refusal(
+        "receivers",
+        "max_devices = 6",
+        "max_devices = 6\nunpair = true",
+    );
+    assert_mentions(&error, &["unpair"]);
+}
+
+#[test]
+fn a_wpid_twice_is_refused() {
+    let error = logitech_refusal("devices", r#"wpids = ["ff22"]"#, r#"wpids = ["FF20"]"#);
+    assert_mentions(&error, &["ff20", "Fixture Old Keyboard"]);
+}
+
+#[test]
+fn a_bad_wpid_is_refused() {
+    let error = logitech_refusal("devices", r#"wpids = ["ff22"]"#, r#"wpids = ["ff2"]"#);
+    assert_mentions(&error, &["ff2"]);
+}
+
+#[test]
+fn a_usb_id_twice_within_logitech_is_refused_naming_both_files() {
+    // A receiver's USB ID given to a device.
+    let error = logitech_refusal("devices", r#"usb = "046d:ff13""#, r#"usb = "046d:ff00""#);
+    assert_mentions(&error, &["046d:ff00", "logitech/receivers.toml"]);
+    // A wired ID that has a descriptor.
+    let error = logitech_refusal("devices", r#""046d:ff11"]"#, r#""046d:ff12"]"#);
+    assert_mentions(&error, &["046d:ff12"]);
+}
+
+#[test]
+fn a_usb_id_in_two_brands_is_refused() {
+    let devices = DEVICES.replacen(r#"usb = "046d:ff13""#, r#"usb = "1038:fff0""#, 1);
+    let error = compile_files(&[
+        ("logitech/devices.toml", &devices),
+        ("logitech/receivers.toml", RECEIVERS),
+        ("steelseries/fixture.toml", GOOD),
+    ])
+    .unwrap_err();
+    assert_mentions(&error, &["1038:fff0", "steelseries/fixture.toml"]);
+}
+
+#[test]
+fn a_usb_device_needs_its_interface_and_only_it_has_one() {
+    let error = logitech_refusal(
+        "devices",
+        "usb = \"046d:ff13\"\ninterface = 3\n",
+        "usb = \"046d:ff13\"\n",
+    );
+    assert_mentions(&error, &["Fixture Headset", "interface"]);
+    let error = logitech_refusal(
+        "devices",
+        "registers = [0x07]",
+        "registers = [0x07]\ninterface = 2",
+    );
+    assert_mentions(&error, &["Fixture Old Keyboard", "interface"]);
+}
+
+#[test]
+fn an_unknown_register_setting_is_refused() {
+    let error = logitech_refusal("devices", r#""hand-detection"]"#, r#""hand-waving"]"#);
+    assert_mentions(&error, &["hand-waving", "Fixture Old Keyboard"]);
+}
+
+#[test]
+fn a_protocol_that_isnt_a_version_is_refused() {
+    let error = logitech_refusal("devices", "protocol = 4.5", "protocol = 4.55");
+    assert_mentions(&error, &["4.55"]);
+}
