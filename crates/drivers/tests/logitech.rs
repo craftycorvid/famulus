@@ -905,6 +905,39 @@ fn change_host_is_sent_without_waiting_and_not_read_back() {
     );
 }
 
+/// The DEX, as if it had a lit logo.
+const ZONES_MODEL: Model = Model {
+    features: &[(0x0001, 0, 0), (0x0005, 0, 0), (0x8070, 0, 0)],
+    name: "PRO X 2 DEX",
+    kind: 3,
+};
+const LED_EFFECTS: u8 = 3;
+
+#[test]
+fn zone_effects_have_the_lighting_role() {
+    let mut rig = dex_paired();
+    rig.input(&link(1, DEX_WPID, true));
+    rig.expect(ping(1, 1, 4, 2));
+    discovery(&mut rig, 1, &ZONES_MODEL);
+    // One zone, which reports its effect: the logo, which can be static.
+    rig.expect(call(1, LED_EFFECTS, 0, &[], &[1, 0, 0, 0, 1]));
+    rig.expect(call(1, LED_EFFECTS, 1, &[0, 0xFF, 0], &[0, 0, 2, 1]));
+    rig.expect(call(1, LED_EFFECTS, 2, &[0, 0, 0], &[0, 0, 0, 1]));
+    // LED control is on, and the logo is red.
+    rig.expect(call(1, LED_EFFECTS, 7, &[], &[1]));
+    rig.expect(call(1, LED_EFFECTS, 14, &[0], &[0, 0xFF, 0, 0, 0]));
+    let events = rig.done();
+    let desc = described(&events);
+    let ids: Vec<&str> = desc.settings.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["led_control", "led_zone_2"]);
+    let zone = setting(desc, "led_zone_2");
+    assert_eq!(zone.role.as_deref(), Some("lighting"));
+    assert_eq!(zone.group, Group::Lighting);
+    let control = setting(desc, "led_control");
+    assert_eq!(control.role, None);
+    assert_eq!(control.group, Group::Lighting);
+}
+
 #[test]
 fn a_receiver_session_needs_no_timer() {
     let rig = dex_paired();
