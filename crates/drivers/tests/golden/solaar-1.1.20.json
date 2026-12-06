@@ -6549,6 +6549,2273 @@
    "writes": []
   }
  ],
+ "performance": [
+  {
+   "case": "dpi",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2201",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "2201",
+     "function": 1,
+     "params": "000000",
+     "reply": "00019003200640000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "AdjustableDpi",
+     "id": "dpi",
+     "label": "Sensitivity (DPI)",
+     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "kind": "choice",
+     "choices": [
+      [
+       400,
+       "400"
+      ],
+      [
+       800,
+       "800"
+      ],
+      [
+       1600,
+       "1600"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "dpi",
+     "value": 800,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 2,
+       "params": "",
+       "reply": "00032003200000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "dpi",
+     "value": 400,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "000190",
+       "reply": "00019000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 800,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "000320",
+       "reply": "00032000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 1600,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "000640",
+       "reply": "00064000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "dpi: a list in two chunks",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2201",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "2201",
+     "function": 1,
+     "params": "000000",
+     "reply": "00006400c8012c019001f4025802bc03"
+    },
+    {
+     "feature": "2201",
+     "function": 1,
+     "params": "000001",
+     "reply": "00200384000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "AdjustableDpi",
+     "id": "dpi",
+     "label": "Sensitivity (DPI)",
+     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "kind": "choice",
+     "choices": [
+      [
+       100,
+       "100"
+      ],
+      [
+       200,
+       "200"
+      ],
+      [
+       300,
+       "300"
+      ],
+      [
+       400,
+       "400"
+      ],
+      [
+       500,
+       "500"
+      ],
+      [
+       600,
+       "600"
+      ],
+      [
+       700,
+       "700"
+      ],
+      [
+       800,
+       "800"
+      ],
+      [
+       900,
+       "900"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "dpi",
+     "value": 400,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 2,
+       "params": "",
+       "reply": "00019003200000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "dpi",
+     "value": 100,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "000064",
+       "reply": "00006400000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 200,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "0000c8",
+       "reply": "0000c800000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 300,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "00012c",
+       "reply": "00012c00000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 400,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "000190",
+       "reply": "00019000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 500,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "0001f4",
+       "reply": "0001f400000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 600,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "000258",
+       "reply": "00025800000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 700,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "0002bc",
+       "reply": "0002bc00000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 800,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "000320",
+       "reply": "00032000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 900,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "000384",
+       "reply": "00038400000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "dpi: a list with a step, and the default when unset",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2201",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "2201",
+     "function": 1,
+     "params": "000000",
+     "reply": "0000c8e0c803e8000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "AdjustableDpi",
+     "id": "dpi",
+     "label": "Sensitivity (DPI)",
+     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "kind": "choice",
+     "choices": [
+      [
+       200,
+       "200"
+      ],
+      [
+       400,
+       "400"
+      ],
+      [
+       600,
+       "600"
+      ],
+      [
+       800,
+       "800"
+      ],
+      [
+       1000,
+       "1000"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "dpi",
+     "value": 600,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 2,
+       "params": "",
+       "reply": "00000002580000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "dpi",
+     "value": 200,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "0000c8",
+       "reply": "0000c800000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 400,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "000190",
+       "reply": "00019000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 600,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "000258",
+       "reply": "00025800000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 800,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "000320",
+       "reply": "00032000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi",
+     "value": 1000,
+     "exchanges": [
+      {
+       "feature": "2201",
+       "function": 3,
+       "params": "0003e8",
+       "reply": "0003e800000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "extended dpi: X only",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2202",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "2202",
+     "function": 1,
+     "params": "00",
+     "reply": "00000000000000000000000000000000"
+    },
+    {
+     "feature": "2202",
+     "function": 2,
+     "params": "000000",
+     "reply": "00000001900320064000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ExtendedAdjustableDpi",
+     "id": "dpi_extended",
+     "label": "Sensitivity (DPI)",
+     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "kind": "choice_map",
+     "keys": [
+      [
+       0,
+       "X"
+      ]
+     ],
+     "key_choices": [
+      [
+       0,
+       [
+        [
+         400,
+         "400"
+        ],
+        [
+         800,
+         "800"
+        ],
+        [
+         1600,
+         "1600"
+        ]
+       ]
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "dpi_extended",
+     "value": [
+      [
+       0,
+       800
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "2202",
+       "function": 5,
+       "params": "",
+       "reply": "00032003200000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "dpi_extended",
+     "value": [
+      [
+       0,
+       400
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "2202",
+       "function": 6,
+       "params": "000190000000",
+       "reply": "00019000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "extended dpi: X, Y and lift-off",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2202",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "2202",
+     "function": 1,
+     "params": "00",
+     "reply": "00000300000000000000000000000000"
+    },
+    {
+     "feature": "2202",
+     "function": 2,
+     "params": "000000",
+     "reply": "0000000064e064032000000000000000"
+    },
+    {
+     "feature": "2202",
+     "function": 2,
+     "params": "000100",
+     "reply": "00000001900320000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ExtendedAdjustableDpi",
+     "id": "dpi_extended",
+     "label": "Sensitivity (DPI)",
+     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "kind": "choice_map",
+     "keys": [
+      [
+       0,
+       "X"
+      ],
+      [
+       1,
+       "Y"
+      ],
+      [
+       2,
+       "LOD"
+      ]
+     ],
+     "key_choices": [
+      [
+       0,
+       [
+        [
+         100,
+         "100"
+        ],
+        [
+         200,
+         "200"
+        ],
+        [
+         300,
+         "300"
+        ],
+        [
+         400,
+         "400"
+        ],
+        [
+         500,
+         "500"
+        ],
+        [
+         600,
+         "600"
+        ],
+        [
+         700,
+         "700"
+        ],
+        [
+         800,
+         "800"
+        ]
+       ]
+      ],
+      [
+       1,
+       [
+        [
+         400,
+         "400"
+        ],
+        [
+         800,
+         "800"
+        ]
+       ]
+      ],
+      [
+       2,
+       [
+        [
+         0,
+         "LOW"
+        ],
+        [
+         1,
+         "MEDIUM"
+        ],
+        [
+         2,
+         "HIGH"
+        ]
+       ]
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "dpi_extended",
+     "value": [
+      [
+       0,
+       800
+      ],
+      [
+       1,
+       800
+      ],
+      [
+       2,
+       2
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "2202",
+       "function": 5,
+       "params": "",
+       "reply": "00032003200320032002000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "dpi_extended",
+     "value": [
+      [
+       0,
+       100
+      ],
+      [
+       1,
+       800
+      ],
+      [
+       2,
+       2
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "2202",
+       "function": 6,
+       "params": "000064032002",
+       "reply": "00006403200200000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi_extended",
+     "value": [
+      [
+       0,
+       800
+      ],
+      [
+       1,
+       400
+      ],
+      [
+       2,
+       2
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "2202",
+       "function": 6,
+       "params": "000320019002",
+       "reply": "00032001900200000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi_extended",
+     "value": [
+      [
+       0,
+       800
+      ],
+      [
+       1,
+       800
+      ],
+      [
+       2,
+       0
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "2202",
+       "function": 6,
+       "params": "000320032000",
+       "reply": "00032003200000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "extended dpi: a reading not in the list",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "2202",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "2202",
+     "function": 1,
+     "params": "00",
+     "reply": "00000000000000000000000000000000"
+    },
+    {
+     "feature": "2202",
+     "function": 2,
+     "params": "000000",
+     "reply": "00000001900320000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ExtendedAdjustableDpi",
+     "id": "dpi_extended",
+     "label": "Sensitivity (DPI)",
+     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "kind": "choice_map",
+     "keys": [
+      [
+       0,
+       "X"
+      ]
+     ],
+     "key_choices": [
+      [
+       0,
+       [
+        [
+         400,
+         "400"
+        ],
+        [
+         800,
+         "800"
+        ]
+       ]
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "dpi_extended",
+     "error": true,
+     "exchanges": [
+      {
+       "feature": "2202",
+       "function": 5,
+       "params": "",
+       "reply": "0004b004b00000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": []
+  },
+  {
+   "case": "report rate",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8060",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8060",
+     "function": 0,
+     "params": "",
+     "reply": "8b000000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ReportRate",
+     "id": "report_rate",
+     "label": "Report Rate",
+     "description": "Frequency of device movement reports May need Onboard Profiles set to Disable to be effective.",
+     "kind": "choice",
+     "choices": [
+      [
+       1000,
+       "1000 Hz"
+      ],
+      [
+       500,
+       "500 Hz"
+      ],
+      [
+       250,
+       "250 Hz"
+      ],
+      [
+       125,
+       "125 Hz"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "report_rate",
+     "value": 1000,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 1,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "report_rate",
+     "value": 1000,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 2,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate",
+     "value": 500,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 2,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate",
+     "value": 250,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 2,
+       "params": "04",
+       "reply": "04000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate",
+     "value": 125,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 2,
+       "params": "08",
+       "reply": "08000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "report rate: every interval",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8060",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8060",
+     "function": 0,
+     "params": "",
+     "reply": "ff000000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ReportRate",
+     "id": "report_rate",
+     "label": "Report Rate",
+     "description": "Frequency of device movement reports May need Onboard Profiles set to Disable to be effective.",
+     "kind": "choice",
+     "choices": [
+      [
+       1000,
+       "1000 Hz"
+      ],
+      [
+       500,
+       "500 Hz"
+      ],
+      [
+       333,
+       "333 Hz"
+      ],
+      [
+       250,
+       "250 Hz"
+      ],
+      [
+       200,
+       "200 Hz"
+      ],
+      [
+       167,
+       "167 Hz"
+      ],
+      [
+       143,
+       "143 Hz"
+      ],
+      [
+       125,
+       "125 Hz"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "report_rate",
+     "value": 143,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 1,
+       "params": "",
+       "reply": "07000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "report_rate",
+     "value": 1000,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 2,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate",
+     "value": 500,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 2,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate",
+     "value": 333,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 2,
+       "params": "03",
+       "reply": "03000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate",
+     "value": 250,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 2,
+       "params": "04",
+       "reply": "04000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate",
+     "value": 200,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 2,
+       "params": "05",
+       "reply": "05000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate",
+     "value": 167,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 2,
+       "params": "06",
+       "reply": "06000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate",
+     "value": 143,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 2,
+       "params": "07",
+       "reply": "07000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate",
+     "value": 125,
+     "exchanges": [
+      {
+       "feature": "8060",
+       "function": 2,
+       "params": "08",
+       "reply": "08000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "report rate: no rates",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8060",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8060",
+     "function": 0,
+     "params": "",
+     "reply": "00000000000000000000000000000000"
+    }
+   ],
+   "settings": [],
+   "reads": [],
+   "writes": []
+  },
+  {
+   "case": "extended report rate",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8061",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8061",
+     "function": 1,
+     "params": "",
+     "reply": "007f0000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ExtendedReportRate",
+     "id": "report_rate_extended",
+     "label": "Report Rate",
+     "description": "Frequency of device movement reports May need Onboard Profiles set to Disable to be effective.",
+     "kind": "choice",
+     "choices": [
+      [
+       125,
+       "125 Hz"
+      ],
+      [
+       250,
+       "250 Hz"
+      ],
+      [
+       500,
+       "500 Hz"
+      ],
+      [
+       1000,
+       "1000 Hz"
+      ],
+      [
+       2000,
+       "2000 Hz"
+      ],
+      [
+       4000,
+       "4000 Hz"
+      ],
+      [
+       8000,
+       "8000 Hz"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "report_rate_extended",
+     "value": 2000,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 2,
+       "params": "",
+       "reply": "04000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "report_rate_extended",
+     "value": 125,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 250,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 500,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 1000,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "03",
+       "reply": "03000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 2000,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "04",
+       "reply": "04000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 4000,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "05",
+       "reply": "05000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 8000,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "06",
+       "reply": "06000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "extended report rate: three rates",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8061",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8061",
+     "function": 1,
+     "params": "",
+     "reply": "000b0000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "ExtendedReportRate",
+     "id": "report_rate_extended",
+     "label": "Report Rate",
+     "description": "Frequency of device movement reports May need Onboard Profiles set to Disable to be effective.",
+     "kind": "choice",
+     "choices": [
+      [
+       125,
+       "125 Hz"
+      ],
+      [
+       250,
+       "250 Hz"
+      ],
+      [
+       1000,
+       "1000 Hz"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "report_rate_extended",
+     "value": 125,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 2,
+       "params": "",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "report_rate_extended",
+     "value": 125,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 250,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 1000,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "03",
+       "reply": "03000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "onboard profiles",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8100",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "00000000",
+     "reply": "00010100000201000003000001010100"
+    },
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "00000004",
+     "reply": "000201000003000001010100ffff0000"
+    },
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "00000008",
+     "reply": "0003000001010100ffff000000000000"
+    },
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "0000000c",
+     "reply": "01010100ffff00000000000000000000"
+    },
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "00000010",
+     "reply": "ffff0000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "OnboardProfiles",
+     "id": "onboard_profiles",
+     "label": "Onboard Profiles",
+     "description": "Enable an onboard profile, which controls report rate, sensitivity, and button actions",
+     "kind": "choice",
+     "choices": [
+      [
+       0,
+       "Disabled"
+      ],
+      [
+       1,
+       "Profile 1"
+      ],
+      [
+       2,
+       "Profile 2"
+      ],
+      [
+       257,
+       "Read-Only Profile 1"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "onboard_profiles",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "8100",
+       "function": 2,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8100",
+       "function": 4,
+       "params": "",
+       "reply": "00020000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "onboard_profiles",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "8100",
+       "function": 1,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "onboard_profiles",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "8100",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8100",
+       "function": 3,
+       "params": "0001",
+       "reply": "00010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "onboard_profiles",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "8100",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8100",
+       "function": 3,
+       "params": "0002",
+       "reply": "00020000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "onboard_profiles",
+     "value": 257,
+     "exchanges": [
+      {
+       "feature": "8100",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8100",
+       "function": 3,
+       "params": "0101",
+       "reply": "01010000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "onboard profiles in ROM, in host mode",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8100",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "00000000",
+     "reply": "00000000000000000000000000000000"
+    },
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "01000000",
+     "reply": "0101010001020100ffff000000000000"
+    },
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "01000004",
+     "reply": "01020100ffff00000000000000000000"
+    },
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "01000008",
+     "reply": "ffff0000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "OnboardProfiles",
+     "id": "onboard_profiles",
+     "label": "Onboard Profiles",
+     "description": "Enable an onboard profile, which controls report rate, sensitivity, and button actions",
+     "kind": "choice",
+     "choices": [
+      [
+       0,
+       "Disabled"
+      ],
+      [
+       257,
+       "Read-Only Profile 1"
+      ],
+      [
+       258,
+       "Read-Only Profile 2"
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "onboard_profiles",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "8100",
+       "function": 2,
+       "params": "",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "onboard_profiles",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "8100",
+       "function": 1,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "onboard_profiles",
+     "value": 257,
+     "exchanges": [
+      {
+       "feature": "8100",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8100",
+       "function": 3,
+       "params": "0101",
+       "reply": "01010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "onboard_profiles",
+     "value": 258,
+     "exchanges": [
+      {
+       "feature": "8100",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8100",
+       "function": 3,
+       "params": "0102",
+       "reply": "01020000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "onboard profiles: none enabled",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8100",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "00000000",
+     "reply": "00010000ffff00000000000000000000"
+    },
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "00000004",
+     "reply": "ffff0000000000000000000000000000"
+    }
+   ],
+   "settings": [],
+   "reads": [],
+   "writes": []
+  },
+  {
+   "case": "the DEX: onboard profiles, extended report rate and extended dpi",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8100",
+     2,
+     0,
+     0
+    ],
+    [
+     "8061",
+     3,
+     0,
+     0
+    ],
+    [
+     "2202",
+     4,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "00000000",
+     "reply": "0001010000020100ffff000000000000"
+    },
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "00000004",
+     "reply": "00020100ffff00000000000000000000"
+    },
+    {
+     "feature": "8100",
+     "function": 5,
+     "params": "00000008",
+     "reply": "ffff0000000000000000000000000000"
+    },
+    {
+     "feature": "8061",
+     "function": 1,
+     "params": "",
+     "reply": "007f0000000000000000000000000000"
+    },
+    {
+     "feature": "2202",
+     "function": 1,
+     "params": "00",
+     "reply": "00000300000000000000000000000000"
+    },
+    {
+     "feature": "2202",
+     "function": 2,
+     "params": "000000",
+     "reply": "00000001900320064000000000000000"
+    },
+    {
+     "feature": "2202",
+     "function": 2,
+     "params": "000100",
+     "reply": "00000001900320064000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "OnboardProfiles",
+     "id": "onboard_profiles",
+     "label": "Onboard Profiles",
+     "description": "Enable an onboard profile, which controls report rate, sensitivity, and button actions",
+     "kind": "choice",
+     "choices": [
+      [
+       0,
+       "Disabled"
+      ],
+      [
+       1,
+       "Profile 1"
+      ],
+      [
+       2,
+       "Profile 2"
+      ]
+     ]
+    },
+    {
+     "class": "ExtendedReportRate",
+     "id": "report_rate_extended",
+     "label": "Report Rate",
+     "description": "Frequency of device movement reports May need Onboard Profiles set to Disable to be effective.",
+     "kind": "choice",
+     "choices": [
+      [
+       125,
+       "125 Hz"
+      ],
+      [
+       250,
+       "250 Hz"
+      ],
+      [
+       500,
+       "500 Hz"
+      ],
+      [
+       1000,
+       "1000 Hz"
+      ],
+      [
+       2000,
+       "2000 Hz"
+      ],
+      [
+       4000,
+       "4000 Hz"
+      ],
+      [
+       8000,
+       "8000 Hz"
+      ]
+     ]
+    },
+    {
+     "class": "ExtendedAdjustableDpi",
+     "id": "dpi_extended",
+     "label": "Sensitivity (DPI)",
+     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "kind": "choice_map",
+     "keys": [
+      [
+       0,
+       "X"
+      ],
+      [
+       1,
+       "Y"
+      ],
+      [
+       2,
+       "LOD"
+      ]
+     ],
+     "key_choices": [
+      [
+       0,
+       [
+        [
+         400,
+         "400"
+        ],
+        [
+         800,
+         "800"
+        ],
+        [
+         1600,
+         "1600"
+        ]
+       ]
+      ],
+      [
+       1,
+       [
+        [
+         400,
+         "400"
+        ],
+        [
+         800,
+         "800"
+        ],
+        [
+         1600,
+         "1600"
+        ]
+       ]
+      ],
+      [
+       2,
+       [
+        [
+         0,
+         "LOW"
+        ],
+        [
+         1,
+         "MEDIUM"
+        ],
+        [
+         2,
+         "HIGH"
+        ]
+       ]
+      ]
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "onboard_profiles",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "8100",
+       "function": 2,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8100",
+       "function": 4,
+       "params": "",
+       "reply": "00010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 2000,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 2,
+       "params": "",
+       "reply": "04000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi_extended",
+     "value": [
+      [
+       0,
+       800
+      ],
+      [
+       1,
+       800
+      ],
+      [
+       2,
+       2
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "2202",
+       "function": 5,
+       "params": "",
+       "reply": "00032003200320032002000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "onboard_profiles",
+     "value": 0,
+     "exchanges": [
+      {
+       "feature": "8100",
+       "function": 1,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "onboard_profiles",
+     "value": 1,
+     "exchanges": [
+      {
+       "feature": "8100",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8100",
+       "function": 3,
+       "params": "0001",
+       "reply": "00010000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "onboard_profiles",
+     "value": 2,
+     "exchanges": [
+      {
+       "feature": "8100",
+       "function": 1,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      },
+      {
+       "feature": "8100",
+       "function": 3,
+       "params": "0002",
+       "reply": "00020000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 125,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 250,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 500,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "02",
+       "reply": "02000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 1000,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "03",
+       "reply": "03000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 2000,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "04",
+       "reply": "04000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 4000,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "05",
+       "reply": "05000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "report_rate_extended",
+     "value": 8000,
+     "exchanges": [
+      {
+       "feature": "8061",
+       "function": 3,
+       "params": "06",
+       "reply": "06000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi_extended",
+     "value": [
+      [
+       0,
+       400
+      ],
+      [
+       1,
+       800
+      ],
+      [
+       2,
+       2
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "2202",
+       "function": 6,
+       "params": "000190032002",
+       "reply": "00019003200200000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi_extended",
+     "value": [
+      [
+       0,
+       800
+      ],
+      [
+       1,
+       400
+      ],
+      [
+       2,
+       2
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "2202",
+       "function": 6,
+       "params": "000320019002",
+       "reply": "00032001900200000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "dpi_extended",
+     "value": [
+      [
+       0,
+       800
+      ],
+      [
+       1,
+       800
+      ],
+      [
+       2,
+       0
+      ]
+     ],
+     "exchanges": [
+      {
+       "feature": "2202",
+       "function": 6,
+       "params": "000320032000",
+       "reply": "00032003200000000000000000000000"
+      }
+     ]
+    }
+   ]
+  }
+ ],
  "receivers": [
   {
    "case": "lightspeed: one slot, a device with no descriptor and no codename",

@@ -549,6 +549,10 @@ fn spec_json(setting: &Setting) -> Value {
             json["minimum"] = spec.minimum.into();
             json["maximum"] = spec.maximum.into();
         }
+        Kind::ChoiceMap => {
+            json["keys"] = serde_json::to_value(&spec.keys).unwrap();
+            json["key_choices"] = serde_json::to_value(&spec.key_choices).unwrap();
+        }
         _ => {}
     }
     json
@@ -661,5 +665,23 @@ fn simple_settings_build_read_and_write_as_solaar_does() {
             "ThumbMode",
         ],
         "every simple class has a vector"
+    );
+}
+
+#[test]
+fn dpi_report_rate_and_onboard_profiles_as_solaar_does_them() {
+    let mut classes = settings_group("performance");
+    classes.sort();
+    classes.dedup();
+    assert_eq!(
+        classes,
+        [
+            "AdjustableDpi",
+            "ExtendedAdjustableDpi",
+            "ExtendedReportRate",
+            "OnboardProfiles",
+            "ReportRate",
+        ],
+        "every performance class has a vector"
     );
 }

@@ -1245,3 +1245,109 @@ fn a_register_write_keeps_the_register_s_other_bits() {
         (Ok(json!(false)), vec![])
     );
 }
+
+// The session: onboard profiles lock DPI and report rate
+
+/// The DEX with what it really has for performance: onboard profiles,
+/// the extended report rate and the extended DPI.
+const DEX_PERFORMANCE_MODEL: Model = Model {
+    features: &[
+        (0x0001, 0, 0),
+        (0x0005, 0, 0),
+        (0x8100, 0, 0),
+        (0x8061, 0, 0),
+        (0x2202, 0, 0),
+    ],
+    name: "PRO X 2 DEX",
+    kind: 3,
+};
+const ONBOARD: u8 = 3;
+const RATE: u8 = 4;
+const DPI: u8 = 5;
+
+/// The DEX's DPI list for one direction: 400, 800 and 1600.
+fn dex_dpi_list(direction: u8) -> Exchange {
+    call(
+        1,
+        DPI,
+        2,
+        &[0x00, direction, 0x00],
+        &[0, 0, 0, 0x01, 0x90, 0x03, 0x20, 0x06, 0x40],
+    )
+}
+
+#[test]
+fn onboard_profiles_lock_dpi_and_report_rate_and_come_first() {
+    let mut rig = dex_paired();
+    rig.input(&link(1, DEX_WPID, true));
+    rig.expect(ping(1, 1, 4, 2));
+    discovery(&mut rig, 1, &DEX_PERFORMANCE_MODEL);
+    // Two profiles, then the end.
+    rig.expect(call(
+        1,
+        ONBOARD,
+        5,
+        &[0, 0, 0, 0],
+        &[0x00, 0x01, 0x01, 0x00],
+    ));
+    rig.expect(call(
+        1,
+        ONBOARD,
+        5,
+        &[0, 0, 0, 4],
+        &[0x00, 0x02, 0x01, 0x00],
+    ));
+    rig.expect(call(1, ONBOARD, 5, &[0, 0, 0, 8], &[0xFF, 0xFF]));
+    // 125 Hz to 8000 Hz.
+    rig.expect(call(1, RATE, 1, &[], &[0x00, 0x7F]));
+    // X, Y and lift-off.
+    rig.expect(call(1, DPI, 1, &[0x00], &[0x00, 0x00, 0x03]));
+    rig.expect(dex_dpi_list(0));
+    rig.expect(dex_dpi_list(1));
+    // Onboard, profile 1; 2000 Hz; 800 by 800, lift-off high.
+    rig.expect(call(1, ONBOARD, 2, &[], &[0x01]));
+    rig.expect(call(1, ONBOARD, 4, &[], &[0x00, 0x01]));
+    rig.expect(call(1, RATE, 2, &[], &[0x04]));
+    rig.expect(call(
+        1,
+        DPI,
+        5,
+        &[],
+        &[0x00, 0x03, 0x20, 0x03, 0x20, 0x03, 0x20, 0x03, 0x20, 0x02],
+    ));
+    let events = rig.done();
+    let desc = described(&events);
+    let ids: Vec<&str> = desc.settings.iter().map(|s| s.id.as_str()).collect();
+    // The core re-applies in this order: onboard profiles before what it locks.
+    assert_eq!(
+        ids,
+        ["onboard_profiles", "report_rate_extended", "dpi_extended"]
+    );
+    for id in ["report_rate_extended", "dpi_extended"] {
+        let spec = setting(desc, id);
+        assert_eq!(spec.locked_by.as_deref(), Some("onboard_profiles"), "{id}");
+        assert_eq!(spec.unlocked_values, [json!(0)], "{id}");
+        assert_eq!(spec.group, Group::Performance, "{id}");
+    }
+    assert_eq!(setting(desc, "onboard_profiles").locked_by, None);
+    assert_eq!(
+        setting(desc, "report_rate_extended").role.as_deref(),
+        Some("polling_rate")
+    );
+    assert_eq!(setting(desc, "dpi_extended").role.as_deref(), Some("dpi"));
+    assert_eq!(
+        setting(desc, "onboard_profiles").role.as_deref(),
+        Some("onboard_profiles")
+    );
+    assert_eq!(
+        events[1],
+        SessionEvent::Online {
+            key: DEX.into(),
+            values: values(&[
+                ("onboard_profiles", json!(1)),
+                ("report_rate_extended", json!(2000)),
+                ("dpi_extended", json!([[0, 800], [1, 800], [2, 2]])),
+            ]),
+        }
+    );
+}

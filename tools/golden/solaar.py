@@ -561,7 +561,23 @@ KINDS = {
     settings_validator.Kind.TOGGLE: "toggle",
     settings_validator.Kind.CHOICE: "choice",
     settings_validator.Kind.RANGE: "range",
+    settings_validator.Kind.MAP_CHOICE: "choice_map",
 }
+
+#: Report rates are in Hz in Famulus, by Solaar's choices: intervals in ms,
+#: and for the extended rates 8 ms down to 125 us.
+REPORT_RATES = {
+    "report_rate": {1: 1000, 2: 500, 3: 333, 4: 250, 5: 200, 6: 167, 7: 143, 8: 125},
+    "report_rate_extended": {0: 125, 1: 250, 2: 500, 3: 1000, 4: 2000, 5: 4000, 6: 8000},
+}
+
+
+def choice_json(setting, choice):
+    """A choice as Famulus offers it: [value, label]."""
+    rates = REPORT_RATES.get(setting.name)
+    if rates:
+        return [rates[int(choice)], f"{rates[int(choice)]} Hz"]
+    return [int(choice), str(choice)]
 
 
 def spec_json(setting):
@@ -574,16 +590,25 @@ def spec_json(setting):
         "kind": KINDS[setting.kind],
     }
     if setting.kind == settings_validator.Kind.CHOICE:
-        spec["choices"] = [[int(c), str(c)] for c in setting.choices]
+        spec["choices"] = [choice_json(setting, c) for c in setting.choices]
     if setting.kind == settings_validator.Kind.RANGE:
         spec["minimum"], spec["maximum"] = setting.range
+    if setting.kind == settings_validator.Kind.MAP_CHOICE:
+        keys = setting._validator.choices
+        spec["keys"] = [[int(k), str(k)] for k in keys]
+        spec["key_choices"] = [[int(k), [choice_json(setting, c) for c in keys[k]]] for k in keys]
     return spec
 
 
-def value_json(value):
-    """A value in Famulus form: Solaar's numbers for its named ones."""
+def value_json(value, setting=None):
+    """A value in Famulus form: Solaar's numbers for its named ones, report
+    rates in Hz, and a map as [key, value] pairs."""
     if isinstance(value, bool) or value is None:
         return value
+    if isinstance(value, dict):
+        return [[int(k), int(v)] for k, v in sorted(value.items())]
+    if setting is not None and setting.name in REPORT_RATES:
+        return REPORT_RATES[setting.name][int(value)]
     return int(value)
 
 
@@ -598,6 +623,14 @@ def writes_for(setting, current):
         return [True, False]
     if setting.kind == settings_validator.Kind.CHOICE:
         return [int(c) for c in setting.choices]
+    if setting.kind == settings_validator.Kind.MAP_CHOICE:
+        # Each key in turn takes its first other choice; the rest stay.
+        values = []
+        for key, choices in setting._validator.choices.items():
+            other = next((int(c) for c in choices if int(c) != current.get(int(key))), None)
+            if other is not None:
+                values.append({**current, int(key): other})
+        return values
     low, high = setting.range
     values = [low, high, (low + high) // 2]
     if current is not None and current not in values:
@@ -620,8 +653,10 @@ def exercise(fake, built):
         forget(built)
         fake.log = []
         try:
-            value = value_json(setting.read(cached=False))
-            read = {"setting": setting.name, "value": value}
+            value = setting.read(cached=False)
+            read = {"setting": setting.name, "value": value_json(value, setting)}
+            if isinstance(value, dict):
+                value = {int(k): int(v) for k, v in value.items()}
         except Exception:  # an answer that isn't a value: Solaar's assertion
             value = None
             read = {"setting": setting.name, "error": True}
@@ -636,7 +671,7 @@ def exercise(fake, built):
                 ok = setting.write(wanted, save=False) is not None
             except exceptions.FeatureCallError:
                 ok = False
-            entry = {"setting": setting.name, "value": wanted, "exchanges": without_lookups(fake.log)}
+            entry = {"setting": setting.name, "value": value_json(wanted, setting), "exchanges": without_lookups(fake.log)}
             if not ok:
                 entry["error"] = True
             writes.append(entry)
@@ -778,6 +813,190 @@ def simple():
     vectors = [feature_case(*case) for case in SIMPLE_FEATURES]
     vectors += [register_case(*case) for case in SIMPLE_REGISTERS]
     return vectors
+
+
+ADJUSTABLE_DPI, EXTENDED_DPI = 0x2201, 0x2202
+REPORT_RATE, EXTENDED_REPORT_RATE, ONBOARD_PROFILES = 0x8060, 0x8061, 0x8100
+
+
+def dpi_list(*values, ignore=1):
+    """A DPI list reply: `ignore` bytes, then each value; a step is
+    0xE000 | step, then the last value."""
+    return bytes(ignore) + b"".join(struct.pack("!H", v) for v in values)
+
+
+def chunks(replies):
+    """Replies by the request's last parameter: a chunk index."""
+    return lambda params: replies[params[-1]]
+
+
+def by_direction(replies):
+    """Replies by direction (X 0, Y 1) and chunk index."""
+    return lambda params: replies[(params[1], params[2])]
+
+
+def headers(*entries, rom=False):
+    """Onboard profile headers: (sector, enabled) each, then the end. Solaar
+    reads them 4 bytes at a time, from flash or else from ROM."""
+    table = b"".join(struct.pack("!HBB", sector, enabled, 0) for sector, enabled in entries) + b"\xff\xff\x00\x00"
+    memory = 0x01 if rom else 0x00
+
+    def reply(params):
+        if params[0] != memory:
+            return bytes(4)  # empty flash: look in ROM
+        offset = params[3]
+        return table[offset : offset + 16]
+
+    return reply
+
+
+def extended_dpi(x, y=0, lod=0):
+    """An extended DPI reading: sensor, X and its default, Y and its
+    default, lift-off distance."""
+    return struct.pack("!BHHHHB", 0, x, x, y, y, lod)
+
+
+#: (case, features, replies): DPI, report rate and onboard profiles.
+PERFORMANCE = [
+    (
+        "dpi",
+        [(ADJUSTABLE_DPI, 0, 0)],
+        {
+            (ADJUSTABLE_DPI, 1): chunks({0: dpi_list(400, 800, 1600)}),
+            (ADJUSTABLE_DPI, 2): struct.pack("!BHH", 0, 800, 800),
+            (ADJUSTABLE_DPI, 3): echo,
+        },
+    ),
+    (
+        "dpi: a list in two chunks",
+        [(ADJUSTABLE_DPI, 0, 0)],
+        {
+            (ADJUSTABLE_DPI, 1): chunks(
+                {
+                    0: dpi_list(100, 200, 300, 400, 500, 600, 700) + b"\x03",
+                    1: b"\x00\x20" + dpi_list(900, ignore=0),
+                }
+            ),
+            (ADJUSTABLE_DPI, 2): struct.pack("!BHH", 0, 400, 800),
+            (ADJUSTABLE_DPI, 3): echo,
+        },
+    ),
+    (
+        "dpi: a list with a step, and the default when unset",
+        [(ADJUSTABLE_DPI, 0, 0)],
+        {
+            (ADJUSTABLE_DPI, 1): chunks({0: dpi_list(200, 0xE000 | 200, 1000)}),
+            (ADJUSTABLE_DPI, 2): struct.pack("!BHH", 0, 0, 600),
+            (ADJUSTABLE_DPI, 3): echo,
+        },
+    ),
+    (
+        "extended dpi: X only",
+        [(EXTENDED_DPI, 0, 0)],
+        {
+            (EXTENDED_DPI, 1): b"\x00\x00\x00",
+            (EXTENDED_DPI, 2): by_direction({(0, 0): dpi_list(400, 800, 1600, ignore=3)}),
+            (EXTENDED_DPI, 5): extended_dpi(800),
+            (EXTENDED_DPI, 6): echo,
+        },
+    ),
+    (
+        "extended dpi: X, Y and lift-off",
+        [(EXTENDED_DPI, 0, 0)],
+        {
+            (EXTENDED_DPI, 1): b"\x00\x00\x03",
+            (EXTENDED_DPI, 2): by_direction(
+                {(0, 0): dpi_list(100, 0xE000 | 100, 800, ignore=3), (1, 0): dpi_list(400, 800, ignore=3)}
+            ),
+            (EXTENDED_DPI, 5): extended_dpi(800, 800, 2),
+            (EXTENDED_DPI, 6): echo,
+        },
+    ),
+    (
+        "extended dpi: a reading not in the list",
+        [(EXTENDED_DPI, 0, 0)],
+        {
+            (EXTENDED_DPI, 1): b"\x00\x00\x00",
+            (EXTENDED_DPI, 2): by_direction({(0, 0): dpi_list(400, 800, ignore=3)}),
+            (EXTENDED_DPI, 5): extended_dpi(1200),
+        },
+    ),
+    (
+        "report rate",
+        [(REPORT_RATE, 0, 0)],
+        {(REPORT_RATE, 0): b"\x8b", (REPORT_RATE, 1): b"\x01", (REPORT_RATE, 2): echo},
+    ),
+    (
+        "report rate: every interval",
+        [(REPORT_RATE, 0, 0)],
+        {(REPORT_RATE, 0): b"\xff", (REPORT_RATE, 1): b"\x07", (REPORT_RATE, 2): echo},
+    ),
+    ("report rate: no rates", [(REPORT_RATE, 0, 0)], {(REPORT_RATE, 0): b"\x00"}),
+    (
+        "extended report rate",
+        [(EXTENDED_REPORT_RATE, 0, 0)],
+        {
+            (EXTENDED_REPORT_RATE, 1): b"\x00\x7f",
+            (EXTENDED_REPORT_RATE, 2): b"\x04",
+            (EXTENDED_REPORT_RATE, 3): echo,
+        },
+    ),
+    (
+        "extended report rate: three rates",
+        [(EXTENDED_REPORT_RATE, 0, 0)],
+        {
+            (EXTENDED_REPORT_RATE, 1): b"\x00\x0b",
+            (EXTENDED_REPORT_RATE, 2): b"\x00",
+            (EXTENDED_REPORT_RATE, 3): echo,
+        },
+    ),
+    (
+        "onboard profiles",
+        [(ONBOARD_PROFILES, 0, 0)],
+        {
+            (ONBOARD_PROFILES, 5): headers((0x0001, 1), (0x0002, 1), (0x0003, 0), (0x0101, 1)),
+            (ONBOARD_PROFILES, 2): b"\x01",
+            (ONBOARD_PROFILES, 4): b"\x00\x02",
+            (ONBOARD_PROFILES, 1): echo,
+            (ONBOARD_PROFILES, 3): echo,
+        },
+    ),
+    (
+        "onboard profiles in ROM, in host mode",
+        [(ONBOARD_PROFILES, 0, 0)],
+        {
+            (ONBOARD_PROFILES, 5): headers((0x0101, 1), (0x0102, 1), rom=True),
+            (ONBOARD_PROFILES, 2): b"\x02",
+            (ONBOARD_PROFILES, 1): echo,
+            (ONBOARD_PROFILES, 3): echo,
+        },
+    ),
+    ("onboard profiles: none enabled", [(ONBOARD_PROFILES, 0, 0)], {(ONBOARD_PROFILES, 5): headers((0x0001, 0))}),
+    (
+        "the DEX: onboard profiles, extended report rate and extended dpi",
+        [(ONBOARD_PROFILES, 0, 0), (EXTENDED_REPORT_RATE, 0, 0), (EXTENDED_DPI, 0, 0)],
+        {
+            (ONBOARD_PROFILES, 5): headers((0x0001, 1), (0x0002, 1)),
+            (ONBOARD_PROFILES, 2): b"\x01",
+            (ONBOARD_PROFILES, 4): b"\x00\x01",
+            (ONBOARD_PROFILES, 1): echo,
+            (ONBOARD_PROFILES, 3): echo,
+            (EXTENDED_REPORT_RATE, 1): b"\x00\x7f",
+            (EXTENDED_REPORT_RATE, 2): b"\x04",
+            (EXTENDED_REPORT_RATE, 3): echo,
+            (EXTENDED_DPI, 1): b"\x00\x00\x03",
+            (EXTENDED_DPI, 2): by_direction(
+                {(0, 0): dpi_list(400, 800, 1600, ignore=3), (1, 0): dpi_list(400, 800, 1600, ignore=3)}
+            ),
+            (EXTENDED_DPI, 5): extended_dpi(800, 800, 2),
+            (EXTENDED_DPI, 6): echo,
+        },
+    ),
+]
+
+
+def performance():
+    return [feature_case(*case) for case in PERFORMANCE]
 
 
 # Receivers
@@ -1107,6 +1326,7 @@ def main():
         "battery_events": battery_events(),
         "classes": classes(),
         "simple": simple(),
+        "performance": performance(),
         "receivers": receivers(),
         "receiver_firmware": receiver_firmware(),
         "connections": connections(),
