@@ -44,6 +44,7 @@ from logitech_receiver import notifications as solaar_notifications  # noqa: E40
 from logitech_receiver import receiver as solaar_receiver  # noqa: E402
 from logitech_receiver import settings_templates  # noqa: E402
 from logitech_receiver import settings_validator  # noqa: E402
+from logitech_receiver import special_keys  # noqa: E402
 from solaar import configuration  # noqa: E402
 
 # And every device gets an empty persister, so Solaar's saved values play no
@@ -69,6 +70,8 @@ REPLY_LEN = 16
 SHORT_REPLY_LEN = 3
 #: HID++ 1.0 error codes the fakes answer with.
 INVALID_ADDRESS = 0x02
+#: HID++ 2.0's error 2.
+INVALID_ARGUMENT = 0x02
 UNKNOWN_DEVICE = 0x08
 
 
@@ -593,6 +596,20 @@ KINDS = {
 #: builds them.
 BUILT_BY = {"_AnalogButtonSetting": "AnalogButtonTuning"}
 
+#: Maps whose keys all have the same choices, given once.
+SHARED_CHOICES = {"persistent-remappable-keys"}
+
+#: Solaar's tables of shared choices, by name. A spec names its table, and
+#: each table is in the vectors once.
+CHOICE_TABLES = ("KEYS_KEYS_CONSUMER", "KEYS_KEYS_MOUSE_HSCROLL")
+TABLES = {}
+
+
+def table_json(setting, choices):
+    name = next(n for n in CHOICE_TABLES if getattr(special_keys, n) is choices)
+    TABLES.setdefault(name, [choice_json(setting, c) for c in choices])
+    return {"table": name}
+
 #: A map of toggles: each key's choices.
 ON_OFF = [[True, "On"], [False, "Off"]]
 
@@ -629,7 +646,10 @@ def spec_json(setting):
     if setting.kind == settings_validator.Kind.MAP_CHOICE:
         keys = setting._validator.choices
         spec["keys"] = [[int(k), str(k)] for k in keys]
-        spec["key_choices"] = [[int(k), [choice_json(setting, c) for c in keys[k]]] for k in keys]
+        if setting.name in SHARED_CHOICES:
+            spec["choices"] = table_json(setting, next(iter(keys.values())))
+        else:
+            spec["key_choices"] = [[int(k), [choice_json(setting, c) for c in keys[k]]] for k in keys]
     if setting.kind == settings_validator.Kind.PACKED_RANGE:
         validator = setting._validator
         spec["keys"] = [[int(k), str(k)] for k in validator.keys]
@@ -676,11 +696,12 @@ def writes_for(setting, current):
             {**current, 0: validator.max_value},
         ]
     if setting.kind == settings_validator.Kind.MAP_CHOICE:
-        # Each key in turn takes its first other choice; the rest stay.
+        # Each key in turn takes its first other choice, and its last if
+        # that's another; the rest stay.
         values = []
         for key, choices in setting._validator.choices.items():
-            other = next((int(c) for c in choices if int(c) != current.get(int(key))), None)
-            if other is not None:
+            others = [int(c) for c in choices if int(c) != current.get(int(key))]
+            for other in dict.fromkeys(others[:1] + others[-1:]):
                 values.append({**current, int(key): other})
         return values
     low, high = setting.range
@@ -690,11 +711,23 @@ def writes_for(setting, current):
     return values
 
 
-def forget(built):
+def forget(built, reading=False):
     """Clears Solaar's cached values. Famulus keeps none: a setting that needs
-    another's value (the ratchet torque its ratchet's) reads it every time."""
+    another's value (the ratchet torque its ratchet's) reads it every time.
+
+    Solaar keeps what a key is mapped to: a reprogrammable key asks again, and
+    before a read, the persistent keys are queried again in full, as Solaar
+    does on first use. Famulus knows its keys from the build, and so writes
+    without asking first."""
     for setting in built:
         setting._value = None
+        if isinstance(setting, settings_templates.ReprogrammableKeys):
+            for key in setting._device.keys.keys:
+                if key is not None:
+                    key._mapped_to = key._mapping_flags = None
+        if reading and isinstance(setting, settings_templates.PersistentRemappableAction):
+            remap_keys = setting._device.remap_keys
+            remap_keys.keys = [None] * len(remap_keys.keys)
 
 
 class Part:
@@ -745,7 +778,7 @@ def exercise(fake, built):
     makes of each."""
     reads, writes = [], []
     for setting in built:
-        forget(built)
+        forget(built, reading=True)
         fake.log = []
         try:
             value = setting.read(cached=False)
@@ -1296,6 +1329,111 @@ def input_settings():
     return [feature_case(*case) for case in INPUT]
 
 
+REPROG_CONTROLS_V4, PERSISTENT_REMAPPABLE_ACTION = 0x1B04, 0x1C00
+LEFT, RIGHT, MIDDLE, BACK, FORWARD = 0x0050, 0x0051, 0x0052, 0x0053, 0x0056
+
+
+def reprog_keys(keys, mapped, failing=()):
+    """0x1B04's replies: each key's (control, task, group, group mask), what
+    the controls are mapped to (0: itself), and those whose reporting fails."""
+
+    def info(params):
+        cid, task, group, gmask = keys[params[0]]
+        return struct.pack("!HHBBBBB", cid, task, 0x30, 0, group, gmask, 0)
+
+    def reporting(params):
+        cid = struct.unpack("!H", params[:2])[0]
+        if cid in failing:
+            return INVALID_ARGUMENT
+        return struct.pack("!HBHB", cid, 0, mapped.get(cid, 0), 0)
+
+    return {
+        (REPROG_CONTROLS_V4, 0): bytes([len(keys)]),
+        (REPROG_CONTROLS_V4, 1): info,
+        (REPROG_CONTROLS_V4, 2): reporting,
+        (REPROG_CONTROLS_V4, 3): echo,
+    }
+
+
+#: Left and right in group 1, unmappable; the middle in group 2, mappable to
+#: groups 1 and 2; back and forward in group 2, mappable within it.
+MOUSE_KEYS = [
+    (LEFT, 0x0038, 1, 0x00),
+    (RIGHT, 0x0039, 1, 0x00),
+    (MIDDLE, 0x003A, 2, 0x03),
+    (BACK, 0x003C, 2, 0x02),
+    (FORWARD, 0x003E, 2, 0x02),
+]
+
+
+def remap_keys(capabilities, keys):
+    """0x1C00's replies: its capabilities, and each key's control and action
+    (action type, code, modifiers)."""
+
+    def control(params):
+        return struct.pack("!H", keys[params[0]][0])
+
+    def mapping(params):
+        cid = struct.unpack("!H", params[:2])[0]
+        action, code, mods = next(k[1] for k in keys if k[0] == cid)
+        return struct.pack("!HBBHBB", cid, 0xFF, action, code, mods, 1)
+
+    return {
+        (PERSISTENT_REMAPPABLE_ACTION, 0): struct.pack("!H", capabilities),
+        (PERSISTENT_REMAPPABLE_ACTION, 1): bytes([len(keys)]),
+        (PERSISTENT_REMAPPABLE_ACTION, 2): control,
+        (PERSISTENT_REMAPPABLE_ACTION, 3): mapping,
+        (PERSISTENT_REMAPPABLE_ACTION, 4): echo,
+        (PERSISTENT_REMAPPABLE_ACTION, 5): echo,
+    }
+
+
+#: (case, features, replies): reprogrammable and persistent remappable keys.
+KEYS = [
+    (
+        "reprogrammable keys",
+        [(REPROG_CONTROLS_V4, 0, 0)],
+        # The middle as itself, back as forward; forward's reporting fails.
+        reprog_keys(MOUSE_KEYS, {BACK: FORWARD}, failing={FORWARD}),
+    ),
+    (
+        "reprogrammable keys: none can be mapped",
+        [(REPROG_CONTROLS_V4, 0, 0)],
+        reprog_keys(MOUSE_KEYS[:2], {}),
+    ),
+    (
+        "reprogrammable keys: mapped to a control it can't be",
+        [(REPROG_CONTROLS_V4, 0, 0)],
+        reprog_keys(MOUSE_KEYS, {BACK: LEFT}),
+    ),
+    (
+        "persistent remappable keys: keys and consumer codes",
+        [(PERSISTENT_REMAPPABLE_ACTION, 0, 0)],
+        # Cntrl+A, volume up, nothing, and a mouse button it can't offer.
+        remap_keys(0x0041, [(LEFT, (1, 0x04, 0x01)), (RIGHT, (7, 0xE9, 0)), (MIDDLE, (0, 0x55, 3)), (BACK, (2, 0x08, 0))]),
+    ),
+    (
+        "persistent remappable keys: keys, mouse buttons and horizontal scroll",
+        [(PERSISTENT_REMAPPABLE_ACTION, 0, 0)],
+        remap_keys(0x0023, [(BACK, (2, 0x08, 0)), (FORWARD, (6, 0x4000, 0))]),
+    ),
+    (
+        "persistent remappable keys: a key code Solaar can't name",
+        [(PERSISTENT_REMAPPABLE_ACTION, 0, 0)],
+        remap_keys(0x0041, [(LEFT, (1, 0x03, 0))]),
+    ),
+    (
+        "persistent remappable keys: actions it can't offer",
+        [(PERSISTENT_REMAPPABLE_ACTION, 0, 0)],
+        remap_keys(0x0001, [(LEFT, (1, 0x04, 0))]),
+    ),
+]
+
+
+def keys():
+    return [feature_case(*case) for case in KEYS]
+
+
 # Receivers
 
 #: What every receiver below answers alike: the configuration-pending,
@@ -1627,6 +1765,8 @@ def main():
         "audio": audio(),
         "host_name": HOST_NAME,
         "input": input_settings(),
+        "keys": keys(),
+        "choice_tables": TABLES,
         "receivers": receivers(),
         "receiver_firmware": receiver_firmware(),
         "connections": connections(),

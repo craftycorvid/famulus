@@ -23,6 +23,17 @@ fn golden() -> Value {
     serde_json::from_str(GOLDEN).expect("the golden file is JSON")
 }
 
+/// Specs with each table of shared choices they name in its place.
+fn with_tables(specs: &Value) -> Value {
+    let mut specs = specs.clone();
+    for spec in specs.as_array_mut().into_iter().flatten() {
+        if let Some(name) = spec["choices"]["table"].as_str() {
+            spec["choices"] = golden()["choice_tables"][name].clone();
+        }
+    }
+    specs
+}
+
 /// The computer's name, as the golden tool gave it to Solaar.
 fn host_name() -> String {
     golden()["host_name"].as_str().unwrap().to_string()
@@ -627,7 +638,11 @@ fn settings_group(name: &str) -> Vec<String> {
         }
         let mut built = built.unwrap_or_else(|e| panic!("{case}: {e:?}"));
         let specs: Vec<Value> = built.iter().map(spec_json).collect();
-        assert_eq!(Value::Array(specs), vector["settings"], "{case}");
+        assert_eq!(
+            Value::Array(specs),
+            with_tables(&vector["settings"]),
+            "{case}"
+        );
         classes.extend(built.iter().map(|s| s.class().to_string()));
         for read in vector["reads"].as_array().unwrap() {
             let mut script = Script::of(&case, &read["exchanges"], &table);
@@ -752,5 +767,17 @@ fn host_keys_haptics_force_and_analog_buttons_as_solaar_does_them() {
             "PlayHapticWaveForm",
         ],
         "every input class has a vector"
+    );
+}
+
+#[test]
+fn reprogrammable_and_persistent_keys_as_solaar_does_them() {
+    let mut classes = settings_group("keys");
+    classes.sort();
+    classes.dedup();
+    assert_eq!(
+        classes,
+        ["PersistentRemappableAction", "ReprogrammableKeys"],
+        "every key class has a vector"
     );
 }
