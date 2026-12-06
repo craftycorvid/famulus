@@ -104,19 +104,28 @@ pub fn tables() -> &'static Tables {
 impl Tables {
     /// The receiver with this USB ID, if `interface` is its HID++ interface.
     pub fn receiver(&self, vendor: u16, product: u16, interface: i32) -> Option<&'static Receiver> {
-        let _ = (vendor, product, interface);
-        todo!("m1-logitech: devicedb")
+        let usb = UsbId { vendor, product };
+        self.receivers
+            .iter()
+            .find(|r| r.usb == usb && r.interface == interface)
     }
 
     /// The device with this USB ID, if `interface` is its HID++ interface.
     pub fn usb_device(&self, vendor: u16, product: u16, interface: i32) -> Option<UsbDevice> {
-        let _ = (vendor, product, interface);
-        todo!("m1-logitech: devicedb")
+        let usb = UsbId { vendor, product };
+        if let Some(device) = self
+            .devices
+            .iter()
+            .find(|d| d.usb == Some((usb, interface)))
+        {
+            return Some(UsbDevice::Known(device));
+        }
+        (interface == WIRED_INTERFACE && self.wired.contains(&usb))
+            .then_some(UsbDevice::Unnamed(usb))
     }
 
     /// The device a receiver reports with this wireless product ID.
     pub fn by_wpid(&self, wpid: u16) -> Option<&'static Device> {
-        let _ = wpid;
-        todo!("m1-logitech: devicedb")
+        self.devices.iter().find(|d| d.wpids.contains(&wpid))
     }
 }
