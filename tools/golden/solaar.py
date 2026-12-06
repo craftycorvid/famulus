@@ -552,9 +552,22 @@ def classes():
     ]
 
 
+def unwrap(paragraph):
+    """A paragraph's lines joined: with a space, and a full stop first where
+    a line that doesn't end a sentence meets one that starts another."""
+    lines = paragraph.split("\n")
+    out = lines[0]
+    for line in lines[1:]:
+        ends = not out or out.rstrip()[-1] in ".!?:,;"
+        if not ends and line[:1].isupper():
+            out += "."
+        out += " " + line
+    return out
+
+
 def description(text):
     """Solaar's description, unwrapped: a single line break joins, a blank line stays."""
-    return "\n\n".join(" ".join(part.split("\n")) for part in (text or "").split("\n\n"))
+    return "\n\n".join(unwrap(part) for part in (text or "").split("\n\n"))
 
 
 KINDS = {

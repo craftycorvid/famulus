@@ -6581,7 +6581,7 @@
      "class": "AdjustableDpi",
      "id": "dpi",
      "label": "Sensitivity (DPI)",
-     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "description": "Mouse movement sensitivity. May need Onboard Profiles set to Disable to be effective.",
      "kind": "choice",
      "choices": [
       [
@@ -6689,7 +6689,7 @@
      "class": "AdjustableDpi",
      "id": "dpi",
      "label": "Sensitivity (DPI)",
-     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "description": "Mouse movement sensitivity. May need Onboard Profiles set to Disable to be effective.",
      "kind": "choice",
      "choices": [
       [
@@ -6887,7 +6887,7 @@
      "class": "AdjustableDpi",
      "id": "dpi",
      "label": "Sensitivity (DPI)",
-     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "description": "Mouse movement sensitivity. May need Onboard Profiles set to Disable to be effective.",
      "kind": "choice",
      "choices": [
       [
@@ -7027,7 +7027,7 @@
      "class": "ExtendedAdjustableDpi",
      "id": "dpi_extended",
      "label": "Sensitivity (DPI)",
-     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "description": "Mouse movement sensitivity. May need Onboard Profiles set to Disable to be effective.",
      "kind": "choice_map",
      "keys": [
       [
@@ -7138,7 +7138,7 @@
      "class": "ExtendedAdjustableDpi",
      "id": "dpi_extended",
      "label": "Sensitivity (DPI)",
-     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "description": "Mouse movement sensitivity. May need Onboard Profiles set to Disable to be effective.",
      "kind": "choice_map",
      "keys": [
       [
@@ -7367,7 +7367,7 @@
      "class": "ExtendedAdjustableDpi",
      "id": "dpi_extended",
      "label": "Sensitivity (DPI)",
-     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "description": "Mouse movement sensitivity. May need Onboard Profiles set to Disable to be effective.",
      "kind": "choice_map",
      "keys": [
       [
@@ -7439,7 +7439,7 @@
      "class": "ReportRate",
      "id": "report_rate",
      "label": "Report Rate",
-     "description": "Frequency of device movement reports May need Onboard Profiles set to Disable to be effective.",
+     "description": "Frequency of device movement reports. May need Onboard Profiles set to Disable to be effective.",
      "kind": "choice",
      "choices": [
       [
@@ -7557,7 +7557,7 @@
      "class": "ReportRate",
      "id": "report_rate",
      "label": "Report Rate",
-     "description": "Frequency of device movement reports May need Onboard Profiles set to Disable to be effective.",
+     "description": "Frequency of device movement reports. May need Onboard Profiles set to Disable to be effective.",
      "kind": "choice",
      "choices": [
       [
@@ -7769,7 +7769,7 @@
      "class": "ExtendedReportRate",
      "id": "report_rate_extended",
      "label": "Report Rate",
-     "description": "Frequency of device movement reports May need Onboard Profiles set to Disable to be effective.",
+     "description": "Frequency of device movement reports. May need Onboard Profiles set to Disable to be effective.",
      "kind": "choice",
      "choices": [
       [
@@ -7935,7 +7935,7 @@
      "class": "ExtendedReportRate",
      "id": "report_rate_extended",
      "label": "Report Rate",
-     "description": "Frequency of device movement reports May need Onboard Profiles set to Disable to be effective.",
+     "description": "Frequency of device movement reports. May need Onboard Profiles set to Disable to be effective.",
      "kind": "choice",
      "choices": [
       [
@@ -8440,7 +8440,7 @@
      "class": "ExtendedReportRate",
      "id": "report_rate_extended",
      "label": "Report Rate",
-     "description": "Frequency of device movement reports May need Onboard Profiles set to Disable to be effective.",
+     "description": "Frequency of device movement reports. May need Onboard Profiles set to Disable to be effective.",
      "kind": "choice",
      "choices": [
       [
@@ -8477,7 +8477,7 @@
      "class": "ExtendedAdjustableDpi",
      "id": "dpi_extended",
      "label": "Sensitivity (DPI)",
-     "description": "Mouse movement sensitivity May need Onboard Profiles set to Disable to be effective.",
+     "description": "Mouse movement sensitivity. May need Onboard Profiles set to Disable to be effective.",
      "kind": "choice_map",
      "keys": [
       [
