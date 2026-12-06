@@ -53,12 +53,13 @@ LOGITECH = 0x046D
 
 #: The reference hardware (DESIGN section 10): verified, everything else reported.
 VERIFIED_RECEIVERS = {(LOGITECH, 0xC54D)}
-VERIFIED_USB = {(LOGITECH, 0x0ABA)}
+VERIFIED_USB = {(LOGITECH, 0x0ABA), (LOGITECH, 0xC0A0)}
 VERIFIED_WPIDS = {"40B8"}
 
 #: Devices Solaar 1.1.20 has no descriptor for, listed by Famulus.
 FAMULUS_DEVICES = [
-    {"name": "PRO X 2 DEX", "kind": "mouse", "wpids": ["40B8"]},
+    # Over its cable, HID++ 4.2 on interface 2 (found at the spec's criterion 11).
+    {"name": "PRO X 2 DEX", "kind": "mouse", "wpids": ["40B8"], "usb": 0xC0A0, "interface": 2},
 ]
 
 FAMILIES = {"unifying", "bolt", "lightspeed", "nano", "27mhz"}
@@ -249,7 +250,9 @@ def devices():
             )
         )
     for device in FAMULUS_DEVICES:
-        if any(descriptors.get_wpid(w) for w in device["wpids"]):
+        if any(descriptors.get_wpid(w) for w in device["wpids"]) or (
+            "usb" in device and device["usb"] in described
+        ):
             raise Unknown(f"Solaar has a descriptor for {device['name']} now: drop it from FAMULUS_DEVICES")
         entries.append(
             device_lines(
@@ -257,11 +260,11 @@ def devices():
                 device["kind"],
                 None,
                 device["wpids"],
-                None,
-                None,
+                device.get("usb"),
+                device.get("interface"),
                 [],
                 [],
-                bool(set(device["wpids"]) & VERIFIED_WPIDS),
+                bool(set(device["wpids"]) & VERIFIED_WPIDS) or (LOGITECH, device.get("usb")) in VERIFIED_USB,
                 famulus=True,
             )
         )

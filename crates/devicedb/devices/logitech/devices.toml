@@ -901,5 +901,7 @@ support = "verified"
 name = "PRO X 2 DEX"
 kind = "mouse"
 wpids = ["40b8"]
+usb = "046d:c0a0"
+interface = 2
 support = "verified"
 famulus = true
