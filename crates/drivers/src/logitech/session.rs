@@ -3,12 +3,14 @@
 //! device on its own USB interface.
 //!
 //! How a device comes online follows Solaar 1.1.20: logitech_receiver/
-//! device.py (`Device.ping`, `changed`, `enable_connection_notifications`),
-//! notifications.py (0x1D4B reconnections) and solaar/listener.py (what a
-//! connection notification for an unknown slot means). Solaar: Copyright
-//! (C) 2012-2013 Daniel Pavel, and contributors; GPL-2.0-or-later.
+//! device.py (`Device.ping`, `changed`, `enable_connection_notifications`,
+//! `set_battery_info`), notifications.py (0x1D4B reconnections, battery
+//! events) and solaar/listener.py (what a connection notification for an
+//! unknown slot means). Solaar: Copyright (C) 2012-2013 Daniel Pavel, and
+//! contributors; GPL-2.0-or-later.
 
 use super::POLL;
+use super::battery::{self, Event, Reading};
 use super::channel::{Channel, FEATURE_SET, FeatureTable, ROOT, Wire};
 use super::discovery::{self, Firmware, FirmwareKind};
 use super::hidpp::{self, DIRECT, Error, Ping};
@@ -19,7 +21,7 @@ use famulus_devicedb::UsbId;
 use famulus_devicedb::logitech::{
     Device as Descriptor, DeviceType, Protocol, Receiver, ReceiverFamily, UsbDevice, tables,
 };
-use famulus_model::{Connection, DeviceKind, HidInterface, SettingSpec, SupportLevel};
+use famulus_model::{Battery, Connection, DeviceKind, HidInterface, SettingSpec, SupportLevel};
 use serde_json::{Map, Value, json};
 use std::time::Instant;
 
@@ -67,6 +69,12 @@ struct Dev {
     described: bool,
     online: bool,
     settings: Vec<SettingSpec>,
+    /// HID++ 1.0 battery registers: its descriptor's, or the one found.
+    registers: Vec<u16>,
+    /// The last battery reported; `None` while offline.
+    battery: Option<Battery>,
+    /// The last battery read's reply, for probes.
+    battery_reply: Option<Vec<u8>>,
 }
 
 impl Dev {
@@ -87,7 +95,14 @@ impl Dev {
             described: false,
             online: false,
             settings: Vec::new(),
+            registers: descriptor.map_or_else(Vec::new, |d| d.registers.to_vec()),
+            battery: None,
+            battery_reply: None,
         }
+    }
+
+    fn hidpp10(&self) -> bool {
+        self.protocol.is_some_and(|p| p.major < 2)
     }
 
     /// Its model name: its descriptor's, the one it reports, or for a HID++
@@ -99,8 +114,7 @@ impl Dev {
         if let Some(name) = &self.name {
             return Some(name.clone());
         }
-        let hidpp10 = self.protocol.is_some_and(|p| p.major < 2);
-        self.codename.clone().filter(|_| hidpp10)
+        self.codename.clone().filter(|_| self.hidpp10())
     }
 }
 
@@ -256,11 +270,12 @@ impl Hidpp {
     }
 
     /// The online sequence: a real request (discovery, if it isn't done),
-    /// the description once discovery has found what's there, then online.
+    /// the description once discovery has found what's there, then online,
+    /// then the battery.
     fn come_online(&mut self, cx: &mut Cx, i: usize) {
-        if !self.reach(cx, i) {
+        let Some(reading) = self.reach(cx, i) else {
             return;
-        }
+        };
         if self.devices[i].key.is_none() {
             if !self.appear(cx, i, true) {
                 return;
@@ -275,13 +290,36 @@ impl Hidpp {
             key: dev.key.clone().expect("appeared"),
             values: Map::new(),
         });
+        self.read_battery(cx, i, reading);
     }
 
-    /// Whether a real request to the device succeeds: its discovery, all of
-    /// it, if not done yet; otherwise one request. A ping only finds the
+    /// Keeps a battery read's reply, and reports its reading if it changed.
+    fn read_battery(&mut self, cx: &mut Cx, i: usize, reading: Reading) {
+        if reading.reply.is_some() {
+            self.devices[i].battery_reply = reading.reply;
+        }
+        self.set_battery(cx, i, reading.battery);
+    }
+
+    /// Reports a device's battery if it changed.
+    fn set_battery(&mut self, cx: &mut Cx, i: usize, battery: Option<Battery>) {
+        let dev = &mut self.devices[i];
+        if dev.battery == battery {
+            return;
+        }
+        dev.battery = battery.clone();
+        if let Some(key) = dev.key.clone() {
+            cx.emit(SessionEvent::Battery { key, battery });
+        }
+    }
+
+    /// Whether a real request to the device succeeds, with its battery: its
+    /// discovery, all of it, if not done yet; once discovered, a battery
+    /// read, or a root request without a battery. A ping only finds the
     /// protocol, as a headset's dongle answers pings for a headset that's
-    /// off.
-    fn reach(&mut self, cx: &mut Cx, i: usize) -> bool {
+    /// off. A battery read that fails means the device isn't there to answer
+    /// it: an inactive headset's dongle answers for it with an error.
+    fn reach(&mut self, cx: &mut Cx, i: usize) -> Option<Reading> {
         let index = self.devices[i].index;
         let protocol = match self.devices[i].protocol {
             Some(protocol) => protocol,
@@ -292,7 +330,7 @@ impl Hidpp {
                         self.devices[i].protocol = Some(protocol);
                         protocol
                     }
-                    _ => return false,
+                    _ => return None,
                 }
             }
         };
@@ -304,39 +342,45 @@ impl Hidpp {
             long: protocol.major >= 2 || index == DIRECT,
             table: &mut dev.table,
         };
-        if protocol.major < 2 {
+        let hidpp10 = protocol.major < 2;
+        if hidpp10 {
             // Solaar turns on a HID++ 1.0 device's notifications as it comes
             // online, and reads them back.
-            let on = ch.register(0x80, 0x00, &DEVICE_FLAGS).is_ok();
-            if on {
-                let _ = ch.register(0x81, 0x00, &[]);
+            ch.register(0x80, 0x00, &DEVICE_FLAGS).ok()?;
+            let _ = ch.register(0x81, 0x00, &[]);
+        } else if dev.discovered {
+            if battery::source(ch.table()).is_none() {
+                ch.feature(ROOT, 0, &FEATURE_SET.to_be_bytes()).ok()?;
+                return Some(Reading {
+                    battery: None,
+                    reply: None,
+                });
             }
-            return on;
-        }
-        if dev.discovered {
-            return ch.feature(ROOT, 0, &FEATURE_SET.to_be_bytes()).is_ok();
-        }
-        // From the root, every time: an incomplete discovery isn't patched.
-        *ch.table_mut() = FeatureTable::new();
-        match discover(&mut ch) {
-            Ok(found) => {
-                dev.name = found.name;
-                dev.kind = found.kind;
-                dev.firmware = found.firmware;
-                dev.discovered = true;
-                true
-            }
-            Err(_) => {
-                dev.table = FeatureTable::new();
-                false
+        } else {
+            // From the root, every time: an incomplete discovery isn't
+            // patched.
+            *ch.table_mut() = FeatureTable::new();
+            match discover(&mut ch) {
+                Ok(found) => {
+                    dev.name = found.name;
+                    dev.kind = found.kind;
+                    dev.firmware = found.firmware;
+                    dev.discovered = true;
+                }
+                Err(_) => {
+                    *ch.table_mut() = FeatureTable::new();
+                    return None;
+                }
             }
         }
+        battery::read(&mut ch, hidpp10, &mut dev.registers).ok()
     }
 
     fn go_offline(&mut self, cx: &mut Cx, i: usize) {
         let dev = &mut self.devices[i];
         if dev.online {
             dev.online = false;
+            dev.battery = None;
             if let Some(key) = dev.key.clone() {
                 cx.emit(SessionEvent::Offline { key });
             }
@@ -421,14 +465,45 @@ impl Hidpp {
         let Some(i) = self.devices.iter().position(|d| d.index == n.slot) else {
             return;
         };
-        let feature = self.devices[i]
-            .table
-            .iter()
-            .find(|f| f.index == n.sub_id)
-            .map(|f| f.id);
-        // A reconnection asking for its configuration.
-        if feature == Some(WIRELESS_DEVICE_STATUS) && n.address == 0x00 && n.data[1] == 1 {
-            self.come_online(cx, i);
+        let event = if self.devices[i].hidpp10() {
+            battery::register_notification(n.sub_id, n.address, n.data)
+        } else {
+            let Some(feature) = self.devices[i]
+                .table
+                .iter()
+                .find(|f| f.index == n.sub_id)
+                .map(|f| f.id)
+            else {
+                return;
+            };
+            // A reconnection asking for its configuration.
+            if feature == WIRELESS_DEVICE_STATUS && n.address == 0x00 && n.data[1] == 1 {
+                self.come_online(cx, i);
+                return;
+            }
+            let dev = &mut self.devices[i];
+            let mut ch = Wire {
+                cx: &mut *cx,
+                clock: &*self.clock,
+                index: dev.index,
+                long: true,
+                table: &mut dev.table,
+            };
+            battery::notification(&mut ch, feature, n.address, n.data)
+                .ok()
+                .flatten()
+        };
+        match event {
+            // A device that's offline as far as Famulus knows is back: the
+            // online sequence reads its battery.
+            Some(Event::Battery(_)) if !self.devices[i].online => self.come_online(cx, i),
+            Some(Event::Battery(battery)) => {
+                let previous = self.devices[i].battery.as_ref();
+                let battery = battery.map(|b| battery::keep_level(previous, b));
+                self.set_battery(cx, i, battery);
+            }
+            Some(Event::Inactive) => self.go_offline(cx, i),
+            None => {}
         }
     }
 
@@ -495,6 +570,7 @@ impl Session for Hidpp {
             "connection": connection,
             "features": features,
             "firmware": firmware_json(&dev.firmware),
+            "battery": dev.battery_reply.as_deref().map(famulus_hid::to_hex),
             "settings": dev.settings.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
         })
     }
@@ -532,8 +608,11 @@ impl Session for Hidpp {
         for i in 0..self.devices.len() {
             if !self.devices[i].online {
                 self.come_online(cx, i);
-            } else if !self.reach(cx, i) {
-                self.go_offline(cx, i);
+            } else {
+                match self.reach(cx, i) {
+                    Some(reading) => self.read_battery(cx, i, reading),
+                    None => self.go_offline(cx, i),
+                }
             }
         }
     }
