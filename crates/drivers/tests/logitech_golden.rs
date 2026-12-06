@@ -600,6 +600,9 @@ fn spec_json(setting: &Setting) -> Value {
             json["minimum"] = spec.minimum.into();
             json["maximum"] = spec.maximum.into();
         }
+        Kind::Effect => {
+            json["effects"] = serde_json::to_value(&spec.effects).unwrap();
+        }
         _ => {}
     }
     json
@@ -811,5 +814,17 @@ fn backlights_and_brightness_as_solaar_does_them() {
             "BrightnessControl",
         ],
         "every backlight and brightness class has a vector"
+    );
+}
+
+#[test]
+fn led_control_and_zone_effects_as_solaar_does_them() {
+    let mut classes = settings_group("zones");
+    classes.sort();
+    classes.dedup();
+    assert_eq!(
+        classes,
+        ["LEDControl", "LEDZoneSetting"],
+        "every LED zone class has a vector"
     );
 }

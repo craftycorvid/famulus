@@ -42,6 +42,7 @@ from logitech_receiver import base, base_usb, common, descriptors, exceptions, h
 from logitech_receiver import device as solaar_device  # noqa: E402
 from logitech_receiver import notifications as solaar_notifications  # noqa: E402
 from logitech_receiver import receiver as solaar_receiver  # noqa: E402
+from logitech_receiver import settings as solaar_settings  # noqa: E402
 from logitech_receiver import settings_templates  # noqa: E402
 from logitech_receiver import settings_validator  # noqa: E402
 from logitech_receiver import special_keys  # noqa: E402
@@ -591,6 +592,7 @@ KINDS = {
     settings_validator.Kind.PACKED_RANGE: "multi_range",
     settings_validator.Kind.MULTIPLE_TOGGLE: "choice_map",
     settings_validator.Kind.MULTIPLE_RANGE: "multi_range",
+    settings_validator.Kind.HETERO: "effect",
 }
 
 #: Solaar's settings that aren't instances of their class: the class that
@@ -661,7 +663,104 @@ def spec_json(setting):
     if setting.kind == settings_validator.Kind.MULTIPLE_RANGE:
         spec["keys"] = [list(k) for k in setting.keys]
         spec["minimum"], spec["maximum"] = setting.range
+    if isinstance(setting, settings_templates.LEDZoneSetting):
+        spec["label"] = zone_label(setting)
+        spec["effects"] = [effect_json(setting, int(c)) for c in effect_choices(setting)]
     return spec
+
+
+def zone_of(setting):
+    """A zone setting's zone, by the index its requests start with."""
+    return setting._device.led_effects.zones[setting._rw.prefix[0]]
+
+
+def zone_label(setting):
+    """Solaar's label, with the location's number where Solaar has no name
+    for it and shows "LEDs None"."""
+    zone = zone_of(setting)
+    named = hidpp20.LEDZoneLocations[int(zone.location)]
+    return f"LEDs {named}" if named is not None else f"LEDs {int(zone.location)}"
+
+
+def effect_choices(setting):
+    """The effects a zone offers that Solaar knows, as its ID field lists them."""
+    return setting.possible_fields[0]["choices"]
+
+
+PARAM_KINDS = {
+    solaar_settings.Kind.COLOR: "color",
+    solaar_settings.Kind.RANGE: "range",
+    solaar_settings.Kind.CHOICE: "choice",
+}
+
+
+def effect_fields(setting, effect):
+    """An effect's parameters, as the fields Solaar shows for it, in order;
+    each with its range, the effect's own where it has one, and default."""
+    entry = hidpp20.LEDEffects[effect]
+    defaults = entry[2] if len(entry) > 2 else {}
+    ranges = entry[3] if len(entry) > 3 else {}
+    out = []
+    for field in setting.possible_fields[1:]:
+        name = field["name"]
+        if name not in entry[1]:
+            continue
+        low, high = ranges.get(name, (field.get("min", 0), field.get("max", 0)))
+        out.append((field, low, high, defaults.get(name)))
+    return out
+
+
+def effect_json(setting, effect):
+    params = []
+    for field, low, high, default in effect_fields(setting, effect):
+        param = {"key": field["name"], "label": field["label"], "kind": PARAM_KINDS[field["kind"]], "minimum": 0, "maximum": 0}
+        if field["kind"] == solaar_settings.Kind.RANGE:
+            param["minimum"], param["maximum"] = low, high
+        if field["kind"] == solaar_settings.Kind.CHOICE:
+            param["choices"] = [[int(c), str(c)] for c in field["choices"]]
+        if default is not None:
+            param["default"] = default
+        params.append(param)
+    return {"value": effect, "label": str(hidpp20.LEDEffects[effect][0]), "params": params}
+
+
+def effect_value_json(value):
+    """An effect in Famulus form: its ID, and each of its parameters, colours
+    as #rrggbb. An effect Solaar doesn't know has no form."""
+    if value.ID is None:
+        raise ValueError("an effect Solaar doesn't know")
+    out = {"effect": int(value.ID)}
+    for param in hidpp20.LEDEffects[int(value.ID)][1]:
+        number = int(getattr(value, str(param), 0))
+        out[str(param)] = f"#{number:06x}" if str(param) == "color" else number
+    return out
+
+
+def effect_writes(setting, current):
+    """Each effect the zone offers with sample parameters (a colour, each
+    range at its default or lowest, each choice at its second), then the
+    current effect with its colour, or else its first range, changed."""
+    values = []
+    for choice in effect_choices(setting):
+        params = {}
+        for field, low, _high, default in effect_fields(setting, int(choice)):
+            if field["kind"] == solaar_settings.Kind.COLOR:
+                params[field["name"]] = 0x0080FF
+            elif field["kind"] == solaar_settings.Kind.RANGE:
+                params[field["name"]] = low if default is None else default
+            else:
+                params[field["name"]] = 1
+        values.append(hidpp20.LEDEffectSetting(ID=choice, **params))
+    if current is not None:
+        params = {str(p): getattr(current, str(p)) for p in hidpp20.LEDEffects[int(current.ID)][1]}
+        fields = effect_fields(setting, int(current.ID))
+        if "color" in params:
+            params["color"] = 0xFF8000
+        else:
+            field, _low, high, _default = next(f for f in fields if f[0]["kind"] == solaar_settings.Kind.RANGE)
+            params[field["name"]] = high
+        values.append(hidpp20.LEDEffectSetting(ID=current.ID, **params))
+    return values
 
 
 def key_label(setting, key):
@@ -680,6 +779,8 @@ def value_json(value, setting=None):
     rates in Hz, and a map as [key, value] pairs."""
     if isinstance(value, bool) or value is None:
         return value
+    if isinstance(value, hidpp20.LEDEffectSetting):
+        return effect_value_json(value)
     if isinstance(value, dict):
         return [[map_key(k), v if isinstance(v, bool) else int(v)] for k, v in value.items()]
     if setting is not None and setting.name in REPORT_RATES:
@@ -715,6 +816,8 @@ def writes_for(setting, current):
             {n: validator.max_value for n in bands},
             {**current, 0: validator.max_value},
         ]
+    if setting.kind == settings_validator.Kind.HETERO:
+        return effect_writes(setting, current)
     if setting.kind == settings_validator.Kind.MULTIPLE_RANGE:
         # Every sub-item at its bounds, and the first moved.
         low, high = setting.range
@@ -847,6 +950,14 @@ def exercise(fake, built, writing=True):
     for setting in built:
         forget(built, reading=True)
         fake.log = []
+        validator = getattr(setting, "_validator", None)
+        if isinstance(validator, settings_validator.HeteroValidator) and not validator.readable:
+            # A zone that can't report its effect: Solaar asks it anyway and
+            # drops the answer. Famulus doesn't ask.
+            reads.append({"setting": setting.name, "value": None, "exchanges": []})
+            if writing:
+                writes += write_all(fake, built, setting, None)
+            continue
         try:
             value = setting.read(cached=False)
             read = {"setting": setting.name, "value": value_json(value, setting)}
@@ -859,18 +970,26 @@ def exercise(fake, built, writing=True):
         reads.append(read)
         if "error" in read or not writing:
             continue
-        for wanted in writes_for(setting, value):
-            forget(built)
-            fake.log = []
-            try:
-                ok = setting.write(wanted, save=False) is not None
-            except exceptions.FeatureCallError:
-                ok = False
-            entry = {"setting": setting.name, "value": value_json(wanted, setting), "exchanges": without_lookups(fake.log)}
-            if not ok:
-                entry["error"] = True
-            writes.append(entry)
+        writes += write_all(fake, built, setting, value)
     return reads, writes
+
+
+def write_all(fake, built, setting, current):
+    """Writes each value writes_for gives: the requests, and whether Solaar
+    took each."""
+    writes = []
+    for wanted in writes_for(setting, current):
+        forget(built)
+        fake.log = []
+        try:
+            ok = setting.write(wanted, save=False) is not None
+        except exceptions.FeatureCallError:
+            ok = False
+        entry = {"setting": setting.name, "value": value_json(wanted, setting), "exchanges": without_lookups(fake.log)}
+        if not ok:
+            entry["error"] = True
+        writes.append(entry)
+    return writes
 
 
 def feature_case(case, features, replies, writing=True):
@@ -1702,6 +1821,78 @@ def lighting():
     return [feature_case(*case) for case in LIGHTING]
 
 
+COLOR_LED_EFFECTS = 0x8070
+#: LED effect IDs.
+DISABLED_EFFECT, STATIC, CYCLE, BREATHE, RIPPLE = 0x00, 0x01, 0x03, 0x0A, 0x0B
+#: An effect ID Solaar doesn't know.
+UNKNOWN_EFFECT = 0x05
+#: Zone locations.
+PRIMARY, LOGO = 0x0001, 0x0002
+
+
+def led_zones(capabilities, zones, current=None, control=1):
+    """0x8070's replies: its capabilities (bit 0: zones report their
+    effect); its zones, each a location and its effects as (the device's
+    index for it, effect ID); each zone's current effect, as the bytes it
+    reports; and LED control's state."""
+    current = current or {}
+
+    def zone_info(request):
+        location, effects = zones[request[0]]
+        return struct.pack("!BHB", request[0], location, len(effects))
+
+    def effect_info(request):
+        index, effect = zones[request[0]][1][request[1]]
+        return struct.pack("!BBHHH", request[0], index, effect, 0x0000, 0x0000)
+
+    return {
+        (COLOR_LED_EFFECTS, 0): struct.pack("!BHH", len(zones), 0x0000, capabilities),
+        (COLOR_LED_EFFECTS, 1): zone_info,
+        (COLOR_LED_EFFECTS, 2): effect_info,
+        (COLOR_LED_EFFECTS, 3): echo,
+        (COLOR_LED_EFFECTS, 7): bytes([control]),
+        (COLOR_LED_EFFECTS, 8): echo,
+        (COLOR_LED_EFFECTS, 14): lambda request: current[request[0]],
+    }
+
+
+#: (case, features, replies): LED control and zone effects.
+ZONES = [
+    (
+        "LED zones: primary and logo, each reporting its effect",
+        [(COLOR_LED_EFFECTS, 0, 0)],
+        led_zones(
+            0x0001,
+            [
+                (PRIMARY, [(0, DISABLED_EFFECT), (1, STATIC), (2, BREATHE)]),
+                # The device's own indexes, and an effect Solaar doesn't know.
+                (LOGO, [(0x10, STATIC), (0x11, CYCLE), (0x12, UNKNOWN_EFFECT), (0x13, RIPPLE)]),
+            ],
+            current={
+                # Breathe: red, a 3000 ms period, a sine wave, at 100.
+                0: bytes([2, 0xFF, 0x00, 0x00, 0x0B, 0xB8, 0x01, 0x64]),
+                # Cycle: a 5000 ms period, at 50.
+                1: bytes([0x11, 0, 0, 0, 0, 0, 0x13, 0x88, 0x32]),
+            },
+        ),
+    ),
+    (
+        "LED zones: ones that can't report their effect, at a location Solaar doesn't name and its unknown one",
+        [(COLOR_LED_EFFECTS, 0, 0)],
+        led_zones(0x0000, [(0x0020, [(0, STATIC)]), (0x0000, [(0, DISABLED_EFFECT)])], control=0),
+    ),
+    (
+        "LED zones: reporting an effect Solaar doesn't know",
+        [(COLOR_LED_EFFECTS, 0, 0)],
+        led_zones(0x0001, [(PRIMARY, [(0, STATIC), (1, UNKNOWN_EFFECT)])], current={0: bytes([1])}),
+    ),
+]
+
+
+def zones():
+    return [feature_case(*case) for case in ZONES]
+
+
 # Receivers
 
 #: What every receiver below answers alike: the configuration-pending,
@@ -2036,6 +2227,7 @@ def main():
         "keys": keys(),
         "gestures": gestures(),
         "lighting": lighting(),
+        "zones": zones(),
         "choice_tables": TABLES,
         "receivers": receivers(),
         "receiver_firmware": receiver_firmware(),

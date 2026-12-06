@@ -16993,6 +16993,848 @@
    ]
   }
  ],
+ "zones": [
+  {
+   "case": "LED zones: primary and logo, each reporting its effect",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8070",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8070",
+     "function": 0,
+     "params": "",
+     "reply": "02000000010000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 1,
+     "params": "00ff00",
+     "reply": "00000103000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 2,
+     "params": "000000",
+     "reply": "00000000000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 2,
+     "params": "000100",
+     "reply": "00010001000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 2,
+     "params": "000200",
+     "reply": "0002000a000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 1,
+     "params": "01ff00",
+     "reply": "01000204000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 2,
+     "params": "010000",
+     "reply": "01100001000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 2,
+     "params": "010100",
+     "reply": "01110003000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 2,
+     "params": "010200",
+     "reply": "01120005000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 2,
+     "params": "010300",
+     "reply": "0113000b000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "LEDControl",
+     "id": "led_control",
+     "label": "LED Control",
+     "description": "Allow Solaar to control LED zones.",
+     "kind": "toggle"
+    },
+    {
+     "class": "LEDZoneSetting",
+     "id": "led_zone_1",
+     "label": "LEDs Primary",
+     "description": "Set effect for LED Zone. LED Control needs to be enabled.",
+     "kind": "effect",
+     "effects": [
+      {
+       "value": 0,
+       "label": "Disabled",
+       "params": []
+      },
+      {
+       "value": 1,
+       "label": "Static",
+       "params": [
+        {
+         "key": "color",
+         "label": "Color",
+         "kind": "color",
+         "minimum": 0,
+         "maximum": 0
+        },
+        {
+         "key": "ramp",
+         "label": "Ramp",
+         "kind": "choice",
+         "minimum": 0,
+         "maximum": 0,
+         "choices": [
+          [
+           0,
+           "Default"
+          ],
+          [
+           1,
+           "Yes"
+          ],
+          [
+           2,
+           "No"
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "value": 10,
+       "label": "Breathe",
+       "params": [
+        {
+         "key": "color",
+         "label": "Color",
+         "kind": "color",
+         "minimum": 0,
+         "maximum": 0
+        },
+        {
+         "key": "period",
+         "label": "Period",
+         "kind": "range",
+         "minimum": 1000,
+         "maximum": 20000,
+         "default": 5000
+        },
+        {
+         "key": "intensity",
+         "label": "Intensity",
+         "kind": "range",
+         "minimum": 0,
+         "maximum": 100,
+         "default": 100
+        },
+        {
+         "key": "form",
+         "label": "Waveform",
+         "kind": "choice",
+         "minimum": 0,
+         "maximum": 0,
+         "choices": [
+          [
+           0,
+           "Default"
+          ],
+          [
+           1,
+           "Sine"
+          ],
+          [
+           2,
+           "Square"
+          ],
+          [
+           3,
+           "Triangle"
+          ],
+          [
+           4,
+           "Sawtooth"
+          ],
+          [
+           5,
+           "Shark fin"
+          ],
+          [
+           6,
+           "Exponential"
+          ]
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "class": "LEDZoneSetting",
+     "id": "led_zone_2",
+     "label": "LEDs Logo",
+     "description": "Set effect for LED Zone. LED Control needs to be enabled.",
+     "kind": "effect",
+     "effects": [
+      {
+       "value": 1,
+       "label": "Static",
+       "params": [
+        {
+         "key": "color",
+         "label": "Color",
+         "kind": "color",
+         "minimum": 0,
+         "maximum": 0
+        },
+        {
+         "key": "ramp",
+         "label": "Ramp",
+         "kind": "choice",
+         "minimum": 0,
+         "maximum": 0,
+         "choices": [
+          [
+           0,
+           "Default"
+          ],
+          [
+           1,
+           "Yes"
+          ],
+          [
+           2,
+           "No"
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "value": 3,
+       "label": "Cycle",
+       "params": [
+        {
+         "key": "period",
+         "label": "Period",
+         "kind": "range",
+         "minimum": 1000,
+         "maximum": 20000,
+         "default": 5000
+        },
+        {
+         "key": "intensity",
+         "label": "Intensity",
+         "kind": "range",
+         "minimum": 0,
+         "maximum": 100,
+         "default": 100
+        }
+       ]
+      },
+      {
+       "value": 11,
+       "label": "Ripple",
+       "params": [
+        {
+         "key": "color",
+         "label": "Color",
+         "kind": "color",
+         "minimum": 0,
+         "maximum": 0
+        },
+        {
+         "key": "period",
+         "label": "Period",
+         "kind": "range",
+         "minimum": 2,
+         "maximum": 200,
+         "default": 20
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "led_control",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 7,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_1",
+     "value": {
+      "effect": 10,
+      "color": "#ff0000",
+      "period": 3000,
+      "form": 1,
+      "intensity": 100
+     },
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 14,
+       "params": "00",
+       "reply": "02ff00000bb801640000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_2",
+     "value": {
+      "effect": 3,
+      "period": 5000,
+      "intensity": 50
+     },
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 14,
+       "params": "01",
+       "reply": "11000000000013883200000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "led_control",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 8,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_control",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 8,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_1",
+     "value": {
+      "effect": 0
+     },
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 3,
+       "params": "000000000000000000000000",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_1",
+     "value": {
+      "effect": 1,
+      "color": "#0080ff",
+      "ramp": 1
+     },
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 3,
+       "params": "00010080ff01000000000000",
+       "reply": "00010080ff0100000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_1",
+     "value": {
+      "effect": 10,
+      "color": "#0080ff",
+      "period": 5000,
+      "form": 1,
+      "intensity": 100
+     },
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 3,
+       "params": "00020080ff13880164000000",
+       "reply": "00020080ff1388016400000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_1",
+     "value": {
+      "effect": 10,
+      "color": "#ff8000",
+      "period": 3000,
+      "form": 1,
+      "intensity": 100
+     },
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 3,
+       "params": "0002ff80000bb80164000000",
+       "reply": "0002ff80000bb8016400000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_2",
+     "value": {
+      "effect": 1,
+      "color": "#0080ff",
+      "ramp": 1
+     },
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 3,
+       "params": "01100080ff01000000000000",
+       "reply": "01100080ff0100000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_2",
+     "value": {
+      "effect": 3,
+      "period": 5000,
+      "intensity": 100
+     },
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 3,
+       "params": "011100000000001388640000",
+       "reply": "01110000000000138864000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_2",
+     "value": {
+      "effect": 11,
+      "color": "#0080ff",
+      "period": 20
+     },
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 3,
+       "params": "01130080ff00001400000000",
+       "reply": "01130080ff0000140000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_2",
+     "value": {
+      "effect": 3,
+      "period": 20000,
+      "intensity": 50
+     },
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 3,
+       "params": "011100000000004e20320000",
+       "reply": "011100000000004e2032000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "LED zones: ones that can't report their effect, at a location Solaar doesn't name and its unknown one",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8070",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8070",
+     "function": 0,
+     "params": "",
+     "reply": "02000000000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 1,
+     "params": "00ff00",
+     "reply": "00002001000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 2,
+     "params": "000000",
+     "reply": "00000001000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 1,
+     "params": "01ff00",
+     "reply": "01000001000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 2,
+     "params": "010000",
+     "reply": "01000000000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "LEDControl",
+     "id": "led_control",
+     "label": "LED Control",
+     "description": "Allow Solaar to control LED zones.",
+     "kind": "toggle"
+    },
+    {
+     "class": "LEDZoneSetting",
+     "id": "led_zone_32",
+     "label": "LEDs 32",
+     "description": "Set effect for LED Zone. LED Control needs to be enabled.",
+     "kind": "effect",
+     "effects": [
+      {
+       "value": 1,
+       "label": "Static",
+       "params": [
+        {
+         "key": "color",
+         "label": "Color",
+         "kind": "color",
+         "minimum": 0,
+         "maximum": 0
+        },
+        {
+         "key": "ramp",
+         "label": "Ramp",
+         "kind": "choice",
+         "minimum": 0,
+         "maximum": 0,
+         "choices": [
+          [
+           0,
+           "Default"
+          ],
+          [
+           1,
+           "Yes"
+          ],
+          [
+           2,
+           "No"
+          ]
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "class": "LEDZoneSetting",
+     "id": "led_zone_0",
+     "label": "LEDs Unknown Location",
+     "description": "Set effect for LED Zone. LED Control needs to be enabled.",
+     "kind": "effect",
+     "effects": [
+      {
+       "value": 0,
+       "label": "Disabled",
+       "params": []
+      }
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "led_control",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 7,
+       "params": "",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_32",
+     "value": null,
+     "exchanges": []
+    },
+    {
+     "setting": "led_zone_0",
+     "value": null,
+     "exchanges": []
+    }
+   ],
+   "writes": [
+    {
+     "setting": "led_control",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 8,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_control",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 8,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_32",
+     "value": {
+      "effect": 1,
+      "color": "#0080ff",
+      "ramp": 1
+     },
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 3,
+       "params": "00000080ff01000000000000",
+       "reply": "00000080ff0100000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_0",
+     "value": {
+      "effect": 0
+     },
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 3,
+       "params": "010000000000000000000000",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "case": "LED zones: reporting an effect Solaar doesn't know",
+   "protocol": "4.5",
+   "features": [
+    [
+     "0001",
+     1,
+     0,
+     0
+    ],
+    [
+     "8070",
+     2,
+     0,
+     0
+    ]
+   ],
+   "registers": [],
+   "build": [
+    {
+     "feature": "8070",
+     "function": 0,
+     "params": "",
+     "reply": "01000000010000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 1,
+     "params": "00ff00",
+     "reply": "00000102000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 2,
+     "params": "000000",
+     "reply": "00000001000000000000000000000000"
+    },
+    {
+     "feature": "8070",
+     "function": 2,
+     "params": "000100",
+     "reply": "00010005000000000000000000000000"
+    }
+   ],
+   "settings": [
+    {
+     "class": "LEDControl",
+     "id": "led_control",
+     "label": "LED Control",
+     "description": "Allow Solaar to control LED zones.",
+     "kind": "toggle"
+    },
+    {
+     "class": "LEDZoneSetting",
+     "id": "led_zone_1",
+     "label": "LEDs Primary",
+     "description": "Set effect for LED Zone. LED Control needs to be enabled.",
+     "kind": "effect",
+     "effects": [
+      {
+       "value": 1,
+       "label": "Static",
+       "params": [
+        {
+         "key": "color",
+         "label": "Color",
+         "kind": "color",
+         "minimum": 0,
+         "maximum": 0
+        },
+        {
+         "key": "ramp",
+         "label": "Ramp",
+         "kind": "choice",
+         "minimum": 0,
+         "maximum": 0,
+         "choices": [
+          [
+           0,
+           "Default"
+          ],
+          [
+           1,
+           "Yes"
+          ],
+          [
+           2,
+           "No"
+          ]
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "reads": [
+    {
+     "setting": "led_control",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 7,
+       "params": "",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_zone_1",
+     "error": true,
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 14,
+       "params": "00",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "writes": [
+    {
+     "setting": "led_control",
+     "value": true,
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 8,
+       "params": "01",
+       "reply": "01000000000000000000000000000000"
+      }
+     ]
+    },
+    {
+     "setting": "led_control",
+     "value": false,
+     "exchanges": [
+      {
+       "feature": "8070",
+       "function": 8,
+       "params": "00",
+       "reply": "00000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  }
+ ],
  "choice_tables": {
   "KEYS_KEYS_CONSUMER": [
    [
