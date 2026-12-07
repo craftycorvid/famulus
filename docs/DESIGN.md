@@ -689,7 +689,8 @@ M2 is delivered as five specs:
 2. UI editors: `multi_range`, `choice_map` (with a searchable list for key remapping),
    `dpi_presets`, `color`, `gradient` and `effect` (`m2-ui-editors`).
 3. Tray and notifications: the icon, a status menu, low-battery notifications and the
-   preferences file (`m2-tray-notifications`).
+   preferences file, and an activation token so that "Open Famulus…" raises the window on Wayland
+   (`m2-tray-notifications`).
 4. Lifecycle: clean shutdown on SIGTERM and at logout, start at login, and what the window does
    when `famulusd` isn't running (`m2-lifecycle`).
 5. Release 0.1: the AUR package, the DMG, the Windows zip, third-party licence notices and the
