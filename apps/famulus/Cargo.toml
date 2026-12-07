@@ -20,7 +20,12 @@ slint = { version = "1.19", default-features = false, features = [
     "renderer-femtovg",
     "renderer-software",
     "accessibility",
+    # winit's focus and attention requests, to raise the one window (spec m2-ui-shell).
+    "unstable-winit-030",
 ] }
+
+[build-dependencies]
+slint-build = "1.19"
 
 [dev-dependencies]
 serde_json.workspace = true
