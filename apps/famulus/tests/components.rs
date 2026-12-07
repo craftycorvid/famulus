@@ -7,7 +7,7 @@
 use famulus::{ControlKind, DeviceRowData, MainWindow, SettingRowData};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use slint::platform::{Key, PointerEventButton, WindowEvent};
-use slint::{ComponentHandle, LogicalPosition, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, LogicalPosition, Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -95,6 +95,13 @@ fn control(window: &MainWindow, label: &str) -> ElementHandle {
         .unwrap_or_else(|| panic!("no control labelled {label:?}"))
 }
 
+/// What a frame does after the models change: the list takes the new rows,
+/// then the markup's change handlers run.
+fn frame(window: &MainWindow) {
+    let _ = ElementHandle::find_by_element_type_name(window, "SettingRow").count();
+    slint::platform::update_timers_and_animations();
+}
+
 fn taken(calls: &Rc<RefCell<Vec<Called>>>) -> Vec<Called> {
     std::mem::take(&mut *calls.borrow_mut())
 }
@@ -117,6 +124,36 @@ fn a_choice_calls_back_with_its_index() {
         .expect("the choice in the open list");
     item.mock_single_click(PointerEventButton::Left);
     assert_eq!(taken(&calls), [Called::Chose("rate".into(), 0)]);
+}
+
+#[test]
+fn a_choice_without_a_value_says_so_and_stays_unset_when_its_row_changes() {
+    let (window, _) = page();
+    let rows = window.get_rows();
+    let mut unset = rows.row_data(1).unwrap();
+    (unset.choice_index, unset.has_value) = (-1, false);
+    rows.set_row_data(1, unset.clone());
+    frame(&window);
+    let combo = control(&window, "Report rate");
+    assert_eq!(combo.accessible_value().as_deref(), Some(""));
+    assert!(
+        ElementHandle::find_by_accessible_label(&window, "Not set")
+            .next()
+            .is_some(),
+        "the empty choice says it's not set"
+    );
+    // The row changes (it went pending, or offline) with a new list of the
+    // same choices: it still shows no choice.
+    unset.pending = true;
+    unset.choices = strings(&["500 Hz", "1000 Hz"]);
+    rows.set_row_data(1, unset);
+    frame(&window);
+    assert_eq!(
+        control(&window, "Report rate")
+            .accessible_value()
+            .as_deref(),
+        Some("")
+    );
 }
 
 #[test]
