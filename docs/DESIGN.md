@@ -655,6 +655,26 @@ M1 is delivered as three specs:
   - Windows builds and passes tests.
 
 ### M2: UI and desktop integration (4–6 weeks)
+M2 is delivered as five specs:
+1. UI shell: the window, device pages with a tab per group, the simple setting kinds, writes and
+   their errors, and one window per user:
+   [specs/2026-12-07-m2-ui-shell.md](specs/2026-12-07-m2-ui-shell.md).
+2. UI editors: `multi_range`, `choice_map` (with a searchable list for key remapping),
+   `dpi_presets`, `color`, `gradient` and `effect` (`m2-ui-editors`).
+3. Tray and notifications: the icon, a status menu, low-battery notifications and the
+   preferences file (`m2-tray-notifications`).
+4. Lifecycle: clean shutdown on SIGTERM and at logout, start at login, and what the window does
+   when `famulusd` isn't running (`m2-lifecycle`).
+5. Release 0.1: the AUR package, the DMG, the Windows zip, third-party licence notices and the
+   release workflow (`m2-release`).
+
+Decided at the M2 brainstorm (2026-12-07):
+- Windows 0.1 supports SteelSeries only. Logitech on Windows stays out, for M1's reason (section
+  7.4), and gets a spec of its own later.
+- The tray menu shows status only: each device with its battery and online state, "Open
+  Famulus…" and Quit. Quick controls by `role` wait for M3's profile switcher.
+- Detecting vendor software (section 9) isn't in M2; 0.1's release notes name it as a limitation.
+
 - **Slint UI:** device list, pages generated from setting kinds, locks, write-only notes, battery.
   Ships its own icons, because icon themes name battery icons differently.
 - Tray / menu-bar icon, low-battery notifications, start at login.
@@ -688,13 +708,15 @@ along the way.
 - Windows code signing and auto-update.
 - Flatpak.
 - Logitech receiver pairing.
+- Logitech on Windows.
+- Detecting vendor software and warning about it (section 9).
 - Onboard profile and button-mapping editors.
 
 ### Timeline
 
 | Release | Approximate time from start |
 |---|---|
-| 0.1: Logitech + SteelSeries, Linux and macOS, Windows unsigned | 3–4.5 months |
+| 0.1: Logitech + SteelSeries on Linux and macOS; SteelSeries on Windows, unsigned | 3–4.5 months |
 | 0.2: plus game profiles | 4–6 months |
 | Broad brand coverage | 9–12+ months |
 
