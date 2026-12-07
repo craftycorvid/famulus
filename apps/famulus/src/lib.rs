@@ -8,6 +8,7 @@
 //! down, "Try again" retries. The software renderer is the default;
 //! `SLINT_BACKEND=winit-femtovg` picks the other.
 
+pub mod instance;
 pub mod page;
 pub mod render;
 pub mod renderer;
