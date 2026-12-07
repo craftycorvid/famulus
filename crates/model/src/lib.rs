@@ -6,6 +6,7 @@
 //! compared directly. Setting values are arbitrary JSON: each driver decides
 //! what its values look like.
 
+pub mod text;
 mod validate;
 
 use serde::{Deserialize, Serialize};

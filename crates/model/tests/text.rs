@@ -49,7 +49,10 @@ fn zone() -> SettingSpec {
                 ParamSpec::choice(
                     "form",
                     "Form",
-                    vec![Choice(json!(0), "Default".into()), Choice(json!(1), "Sine".into())],
+                    vec![
+                        Choice(json!(0), "Default".into()),
+                        Choice(json!(1), "Sine".into()),
+                    ],
                 ),
             ],
         },
@@ -63,10 +66,20 @@ fn every_kind_prints_its_short_form() {
     assert_eq!(value(&toggle, &json!(false)), "off");
     assert_eq!(value(&rate(), &json!(500)), "500 Hz");
     let range = SettingSpec::new("r", "R", Kind::Range, Group::Power).unit(" min");
-    assert_eq!(value(&range, &json!(5)), "5", "the unit is the caller's to add");
+    assert_eq!(
+        value(&range, &json!(5)),
+        "5",
+        "the unit is the caller's to add"
+    );
     let eq = SettingSpec::new("eq", "EQ", Kind::MultiRange, Group::Audio);
-    assert_eq!(value(&eq, &json!([["bass", 2], ["treble", -1]])), "bass=2,treble=-1");
-    assert_eq!(value(&dpi(), &json!([["X", 800], ["Y", 1600]])), "X=800,Y=1600");
+    assert_eq!(
+        value(&eq, &json!([["bass", 2], ["treble", -1]])),
+        "bass=2,treble=-1"
+    );
+    assert_eq!(
+        value(&dpi(), &json!([["X", 800], ["Y", 1600]])),
+        "X=800,Y=1600"
+    );
     let presets = SettingSpec::new("p", "P", Kind::DpiPresets, Group::Performance);
     assert_eq!(value(&presets, &json!([400, 800, 1600])), "400,800,1600");
     let color = SettingSpec::new("c", "C", Kind::Color, Group::Lighting);
@@ -131,8 +144,14 @@ fn choices_and_effects_are_found_by_value_then_by_label_in_any_case() {
     assert_eq!(find_choice(&choices, "500"), Some(&json!(500)));
     assert_eq!(find_choice(&choices, "125 HZ"), Some(&json!(125)));
     assert_eq!(find_choice(&choices, "250"), None);
-    assert_eq!(find_effect(&zone(), "2").map(|e| e.label.as_str()), Some("Breathe"));
-    assert_eq!(find_effect(&zone(), "static").map(|e| &e.value), Some(&json!(1)));
+    assert_eq!(
+        find_effect(&zone(), "2").map(|e| e.label.as_str()),
+        Some("Breathe")
+    );
+    assert_eq!(
+        find_effect(&zone(), "static").map(|e| &e.value),
+        Some(&json!(1))
+    );
 }
 
 #[test]
