@@ -24,8 +24,20 @@ use view::{Input, Row, View};
 
 slint::include_modules!();
 
-/// Opens the window and runs until it closes.
+/// Opens the window and runs until it closes; or, when a famulus window is
+/// already open, asks it to show itself and returns.
 pub fn run() -> Result<(), slint::PlatformError> {
+    let endpoint = Endpoint::from_env();
+    let ui = endpoint.as_ref().ok().map(Endpoint::for_ui);
+    let listener = match ui.as_ref().map(instance::claim) {
+        Some(Ok(instance::Claim::Shown)) => return Ok(()),
+        Some(Ok(instance::Claim::First(listener))) => Some(listener),
+        Some(Err(e)) => {
+            eprintln!("famulus: can't listen for other windows, so they'll open too: {e}");
+            None
+        }
+        None => None,
+    };
     if let Some(backend) = renderer::default_backend(std::env::var_os("SLINT_BACKEND").as_deref()) {
         slint::BackendSelector::new()
             .backend_name(backend.into())
@@ -34,7 +46,18 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let window = MainWindow::new()?;
     APP.with_borrow(|app| app.models.attach(&window));
     connect_callbacks(&window);
-    match Endpoint::from_env() {
+    let listening = listener.is_some();
+    if let Some(listener) = listener {
+        let weak = window.as_weak();
+        let served = instance::serve(listener, move || {
+            // Fails only once the window is gone.
+            let _ = weak.upgrade_in_event_loop(|window| instance::present(window.window()));
+        });
+        if let Err(e) = served {
+            eprintln!("famulus: can't answer other windows: {e}");
+        }
+    }
+    match endpoint {
         Ok(endpoint) => {
             let weak = window.as_weak();
             let retry_endpoint = endpoint.clone();
@@ -49,7 +72,15 @@ pub fn run() -> Result<(), slint::PlatformError> {
         }),
     }
     // Returns when the window closes, which ends the process.
-    window.run()
+    let result = window.run();
+    // The socket file goes with the window, as famulusd's goes with it.
+    #[cfg(unix)]
+    if let (true, Some(ui)) = (listening, &ui) {
+        let _ = std::fs::remove_file(ui.path());
+    }
+    #[cfg(not(unix))]
+    let _ = (listening, &ui);
+    result
 }
 
 thread_local! {
