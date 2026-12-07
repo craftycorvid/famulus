@@ -104,8 +104,13 @@ synthetic input such as software macros (anti-cheat risk).
   With M1's drivers and all the reference hardware connected (the Aerox 9, the DEX's receiver and
   the headset; no tray), the release daemon idles at 6.0 MiB / 1.7 MiB / 0 ms / 0 on Linux.
 
-  The UI isn't budgeted yet; with the default software renderer it idles at 20 MiB resident and
-  3.3 MiB private on Linux (section 5.4).
+  The UI isn't budgeted yet. With the default software renderer, M0's window idled at 20 MiB
+  resident and 3.3 MiB private on Linux (section 5.4). M2's UI shell, with each demo device's page
+  opened once, idles at 41.4 MiB resident and 4.0 MiB private, with 0 ms CPU and 0 wake-ups in
+  10 s (release build, 8 threads, sampled as `tools/budget` does). Most of the growth is shared,
+  not the window's own: 18.0 MiB of the resident memory is softbuffer's frame buffer, shared with
+  the compositor, which grows with the window's size and the display's scale, and 11.6 MiB is the
+  binary's own pages.
 - **P5. Device safety:**
   - Never write to device flash during profile switches.
   - Only send commands defined for that exact device.
