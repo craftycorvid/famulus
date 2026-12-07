@@ -4,8 +4,20 @@
 pub use crate::page::{Control, Page, Row};
 use crate::session::{Request, Update};
 use famulus_model::{DeviceKind, DeviceStatus, Group, SupportLevel};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::HashMap;
+
+/// What a control gave, before it's a setting's value.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Input {
+    Toggle(bool),
+    /// The index among the setting's choices.
+    Choice(usize),
+    /// Where a slider was released.
+    Range(f32),
+    Text(String),
+    Action,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct View {
@@ -198,6 +210,25 @@ impl View {
         }
     }
 
+    /// The value a control's input stands for: a choice's own value, or a
+    /// slider's position on the range's step within its bounds. None for a
+    /// setting the page doesn't have, or a choice it doesn't offer.
+    pub fn input_value(&self, setting: &str, input: Input) -> Option<Value> {
+        let spec = self.page.as_ref()?.spec(setting)?;
+        Some(match input {
+            Input::Toggle(on) => json!(on),
+            Input::Choice(index) => spec.choices.get(index)?.0.clone(),
+            Input::Range(at) => {
+                let step = spec.step.max(1);
+                let steps = (spec.maximum - spec.minimum).max(0) / step;
+                let n = ((f64::from(at) - spec.minimum as f64) / step as f64).round() as i64;
+                json!(spec.minimum + n.clamp(0, steps) * step)
+            }
+            Input::Text(text) => json!(text),
+            Input::Action => Value::Null,
+        })
+    }
+
     pub fn header(&self) -> Option<Header> {
         let page = self.page.as_ref()?;
         let device = self.devices.iter().find(|d| d.info.id == page.device)?;
@@ -276,18 +307,6 @@ fn kind_label(kind: DeviceKind) -> &'static str {
         DeviceKind::Receiver => "Receiver",
         DeviceKind::Other => "Device",
     }
-}
-
-/// A device's two lines in the list: its name, then whether it's online and
-/// its battery.
-pub fn row_text(d: &DeviceStatus) -> (String, String) {
-    let kind = kind_label(d.info.kind);
-    let detail = match (&d.battery, d.online) {
-        (_, false) => format!("{kind} · offline"),
-        (Some(battery), true) => format!("{kind} · online · battery {}", battery.summary()),
-        (None, true) => format!("{kind} · online"),
-    };
-    (d.info.name.clone(), detail)
 }
 
 #[cfg(test)]

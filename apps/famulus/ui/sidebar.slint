@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The device list: each device's name, whether it's online, and its battery.
+
+import { ListView, Palette } from "std-widgets.slint";
+import { BatteryGlyph } from "battery.slint";
+
+export struct DeviceRowData {
+    id: string,
+    name: string,
+    online: bool,
+    selected: bool,
+    // whether it reports a battery at all
+    has-battery: bool,
+    battery-known: bool,
+    battery-level: int,
+    charging: bool,
+    battery-text: string,
+}
+
+export component Sidebar inherits Rectangle {
+    in property <[DeviceRowData]> devices;
+    callback chosen(id: string);
+
+    background: Palette.alternate-background;
+
+    ListView {
+        for device in root.devices: Rectangle {
+            background: device.selected ? Palette.selection-background : touch.has-hover ? Palette.control-background : transparent;
+
+            touch := TouchArea {
+                clicked => {
+                    root.chosen(device.id);
+                }
+            }
+
+            HorizontalLayout {
+                padding: 10px;
+                spacing: 8px;
+
+                Rectangle {
+                    width: 8px;
+                    height: 8px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 4px;
+                    background: device.online ? #2ea043 : #8b949e;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: device.name;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    color: device.selected ? Palette.selection-foreground : Palette.foreground;
+                    accessible-label: device.name + (device.online ? ", online" : ", offline");
+                }
+                if device.has-battery: BatteryGlyph {
+                    y: (parent.height - self.height) / 2;
+                    known: device.battery-known;
+                    level: device.battery-level;
+                    charging: device.charging;
+                    owner: device.name;
+                }
+                if device.has-battery: Text {
+                    min-width: 32px;
+                    text: device.battery-text;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    color: device.selected ? Palette.selection-foreground : Palette.foreground;
+                }
+            }
+        }
+    }
+}

@@ -5,7 +5,7 @@
 //! criteria 10 and 11).
 
 use famulus::{ControlKind, DeviceRowData, MainWindow, SettingRowData};
-use i_slint_backend_testing::ElementHandle;
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
@@ -87,9 +87,11 @@ fn page() -> (MainWindow, Rc<RefCell<Vec<Called>>>) {
     (window, calls)
 }
 
+/// The control a setting's label names. The label's own text is labelled
+/// too, for screen readers; the control is the element that isn't text.
 fn control(window: &MainWindow, label: &str) -> ElementHandle {
     ElementHandle::find_by_accessible_label(window, label)
-        .next()
+        .find(|e| e.accessible_role() != Some(AccessibleRole::Text))
         .unwrap_or_else(|| panic!("no control labelled {label:?}"))
 }
 
@@ -187,6 +189,7 @@ fn device(id: &str, level: i32, known: bool, charging: bool) -> DeviceRowData {
         id: id.into(),
         name: id.into(),
         online: true,
+        has_battery: true,
         battery_known: known,
         battery_level: level,
         charging,

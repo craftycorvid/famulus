@@ -299,7 +299,7 @@ impl Page {
             .map_or(&[], |s| s.settings.as_slice())
     }
 
-    fn spec(&self, id: &str) -> Option<&SettingSpec> {
+    pub fn spec(&self, id: &str) -> Option<&SettingSpec> {
         self.settings().iter().find(|s| s.id == id)
     }
 

@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// A battery drawn with shapes, so no icon theme decides what it looks like
+// (DESIGN.md, M2: icon themes name battery icons differently).
+
+import { Palette } from "std-widgets.slint";
+
+export component BatteryGlyph {
+    in property <bool> known;
+    in property <int> level;
+    in property <bool> charging;
+    // Whose battery it is, for screen readers: "<owner> battery".
+    in property <string> owner;
+
+    width: 26px;
+    height: 13px;
+    accessible-role: progress-indicator;
+    accessible-label: root.owner + " battery";
+    accessible-value: root.known ? root.level + "%" : "unknown";
+    accessible-description: root.charging ? "charging" : "";
+
+    body := Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width - 3px;
+        height: root.height;
+        border-width: 1px;
+        border-radius: 3px;
+        border-color: Palette.foreground;
+
+        fill := Rectangle {
+            x: 2px;
+            y: 2px;
+            height: parent.height - 4px;
+            width: root.known ? (parent.width - 4px) * max(0, min(100, root.level)) / 100 : 0px;
+            border-radius: 1px;
+            background: root.level <= 15 ? #c42b1c : Palette.foreground;
+        }
+    }
+
+    // The terminal cap.
+    Rectangle {
+        x: root.width - 3px;
+        y: root.height / 4;
+        width: 2px;
+        height: root.height / 2;
+        border-radius: 1px;
+        background: Palette.foreground;
+    }
+
+    if root.charging: bolt := Path {
+        x: (root.width - 3px - self.width) / 2;
+        y: 0;
+        width: 9px;
+        height: root.height;
+        viewbox-width: 9;
+        viewbox-height: 13;
+        commands: "M 5.5 0 L 0.5 7.5 L 4 7.5 L 3 13 L 8.5 5 L 5 5 Z";
+        fill: #f2c12e;
+        stroke: Palette.background;
+        stroke-width: 1px;
+    }
+
+    if !root.known: unknown := Text {
+        x: 0;
+        y: 0;
+        width: root.width - 3px;
+        height: root.height;
+        text: "?";
+        font-size: 10px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        color: Palette.foreground;
+    }
+}

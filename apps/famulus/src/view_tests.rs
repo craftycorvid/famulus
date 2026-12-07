@@ -126,28 +126,6 @@ fn retrying_goes_back_to_connecting() {
     assert_eq!(view, View::default());
 }
 
-#[test]
-fn rows_give_the_name_then_online_state_and_battery() {
-    let mut d = device("demo:mouse", "PRO X SUPERLIGHT (demo)");
-    d.battery = Some(battery(73, BatteryState::Discharging));
-    assert_eq!(
-        row_text(&d),
-        (
-            "PRO X SUPERLIGHT (demo)".into(),
-            "Mouse · online · battery 73%".into()
-        )
-    );
-    d.battery = Some(battery(40, BatteryState::Charging));
-    assert_eq!(row_text(&d).1, "Mouse · online · battery 40% charging");
-    d.battery = None;
-    assert_eq!(row_text(&d).1, "Mouse · online");
-    d.online = false;
-    assert_eq!(row_text(&d).1, "Mouse · offline");
-    d.info.kind = DeviceKind::Receiver;
-    d.online = true;
-    assert_eq!(row_text(&d).1, "Receiver · online");
-}
-
 // ---- Device pages (spec m2-ui-shell, criteria 3-9) ----
 
 use crate::session::{ReqError, Request};

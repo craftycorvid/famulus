@@ -53,7 +53,10 @@ fn a_choice_without_a_value_has_no_index() {
 #[test]
 fn toggles_ranges_and_text_carry_their_values() {
     let off = row_data(&row(Control::Toggle(None)));
-    assert_eq!((off.kind, off.checked, off.has_value), (ControlKind::Toggle, false, false));
+    assert_eq!(
+        (off.kind, off.checked, off.has_value),
+        (ControlKind::Toggle, false, false)
+    );
     let on = row_data(&row(Control::Toggle(Some(true))));
     assert!(on.checked && on.has_value);
     let range = row_data(&row(Control::Range {
@@ -125,8 +128,12 @@ fn a_sidebar_row_shows_the_battery_level_and_charging() {
         })),
         true,
     );
-    assert_eq!((charging.id.as_str(), charging.name.as_str()), ("m", "Mouse"));
+    assert_eq!(
+        (charging.id.as_str(), charging.name.as_str()),
+        ("m", "Mouse")
+    );
     assert!(charging.online && charging.selected);
+    assert!(charging.has_battery);
     assert_eq!((charging.battery_known, charging.battery_level), (true, 40));
     assert!(charging.charging);
     assert_eq!(charging.battery_text, "40%");
@@ -138,8 +145,48 @@ fn a_sidebar_row_shows_the_battery_level_and_charging() {
         })),
         false,
     );
-    assert!(!volts.battery_known, "a voltage alone is no level");
+    assert!(
+        volts.has_battery && !volts.battery_known,
+        "a voltage alone is no level"
+    );
     assert_eq!(volts.battery_text, "3900 mV");
     let none = device_row(&status(None), false);
-    assert!(!none.battery_known && none.battery_text.is_empty());
+    assert!(!none.has_battery && none.battery_text.is_empty());
+}
+
+fn numbers(model: &slint::VecModel<i32>) -> Vec<i32> {
+    model.iter().collect()
+}
+
+#[test]
+fn sync_rebuilds_only_the_rows_that_changed_unless_the_page_is_fresh() {
+    let model = slint::VecModel::default();
+    let mut last = Vec::new();
+    let built = std::cell::Cell::new(0);
+    let data = |n: &i32| {
+        built.set(built.get() + 1);
+        n * 10
+    };
+    sync(&model, &mut last, vec![1, 2, 3], false, data);
+    assert_eq!((numbers(&model), built.take()), (vec![10, 20, 30], 3));
+    sync(&model, &mut last, vec![1, 5, 3], false, data);
+    assert_eq!(
+        (numbers(&model), built.take()),
+        (vec![10, 50, 30], 1),
+        "one row changed"
+    );
+    sync(&model, &mut last, vec![1, 5], false, data);
+    assert_eq!(
+        (numbers(&model), built.take()),
+        (vec![10, 50], 2),
+        "a new length rebuilds"
+    );
+    // Another device or tab: the same rows are rebuilt, so nothing typed into
+    // one page's field is left in the next's.
+    sync(&model, &mut last, vec![1, 5], true, data);
+    assert_eq!(
+        (numbers(&model), built.take()),
+        (vec![10, 50], 2),
+        "fresh rebuilds"
+    );
 }
