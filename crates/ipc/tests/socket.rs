@@ -279,7 +279,7 @@ fn a_split_client_sends_without_waiting_and_matches_replies_by_id() {
         .unwrap();
     assert_ne!(snapshot_id, write_id);
 
-    match inbound.next().unwrap() {
+    match inbound.receive().unwrap() {
         Incoming::Reply { id, result: Err(e) } => {
             assert_eq!(id, write_id);
             assert_eq!(e.code, codes::OFFLINE);
@@ -287,14 +287,14 @@ fn a_split_client_sends_without_waiting_and_matches_replies_by_id() {
         other => panic!("expected the write's error first, got {other:?}"),
     }
     assert_eq!(
-        inbound.next().unwrap(),
+        inbound.receive().unwrap(),
         Incoming::Event(Event::DeviceOnline {
             device: "demo:mouse".into(),
             online: true
         })
     );
     assert_eq!(
-        inbound.next().unwrap(),
+        inbound.receive().unwrap(),
         Incoming::Reply {
             id: snapshot_id,
             result: Ok(json!(snapshot()))
@@ -329,7 +329,7 @@ fn events_that_arrived_before_the_split_come_first() {
     client.subscribe().unwrap();
     let (requests, mut inbound) = client.split();
     assert_eq!(
-        inbound.next().unwrap(),
+        inbound.receive().unwrap(),
         Incoming::Event(Event::DeviceRemoved {
             device: "demo:mouse".into()
         })
@@ -351,7 +351,7 @@ fn a_closed_connection_ends_the_inbound_stream_with_an_error() {
     let (client, _) = Client::connect(&ep, "split-test").unwrap();
     let (_requests, mut inbound) = client.split();
     server.join().unwrap();
-    match inbound.next() {
+    match inbound.receive() {
         Err(ClientError::Io(e)) => assert_eq!(e.kind(), ErrorKind::UnexpectedEof, "{e}"),
         other => panic!("expected the end of the stream, got {other:?}"),
     }

@@ -59,6 +59,18 @@ impl Endpoint {
         }
     }
 
+    /// Where the window listens, so a second `famulus` can find the first: this
+    /// endpoint with `-ui` appended, under the same rules (the same 0700
+    /// directory, or a pipe only this user can open).
+    pub fn for_ui(&self) -> Self {
+        let mut path = self.path.clone().into_os_string();
+        path.push("-ui");
+        Self {
+            path: PathBuf::from(path),
+            private_dir: self.private_dir.clone(),
+        }
+    }
+
     pub fn path(&self) -> &Path {
         &self.path
     }

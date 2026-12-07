@@ -12,7 +12,7 @@ mod message;
 mod protocol;
 mod transport;
 
-pub use client::{Client, ClientError};
+pub use client::{Client, ClientError, Inbound, Incoming, Requester};
 pub use endpoint::Endpoint;
 pub use framing::LineReader;
 pub use message::{Message, RpcError, codes, parse_line};
