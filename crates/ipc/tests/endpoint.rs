@@ -48,3 +48,34 @@ fn windows_default_is_a_per_user_named_pipe() {
     assert!(name.starts_with(r"\\.\pipe\famulusd-S-1-"), "{name}");
     assert_eq!(ep.private_dir(), None);
 }
+
+#[test]
+fn the_window_listens_next_to_the_daemon_under_the_same_rules() {
+    let daemon = Endpoint::default_for_user().unwrap();
+    let ui = daemon.for_ui();
+    let mut expected = daemon.path().as_os_str().to_owned();
+    expected.push("-ui");
+    assert_eq!(ui.path().as_os_str(), expected);
+    assert_eq!(
+        ui.private_dir(),
+        daemon.private_dir(),
+        "the same 0700 directory on Linux and macOS"
+    );
+}
+
+#[test]
+fn an_overridden_endpoint_moves_the_windows_too() {
+    let daemon = Endpoint::resolve(Some(OsString::from("/somewhere/else.sock"))).unwrap();
+    let ui = daemon.for_ui();
+    assert_eq!(ui.path().to_str(), Some("/somewhere/else.sock-ui"));
+    assert_eq!(ui.private_dir(), None);
+}
+
+#[cfg(windows)]
+#[test]
+fn the_windows_pipe_is_per_user_too() {
+    let ui = Endpoint::default_for_user().unwrap().for_ui();
+    let name = ui.path().to_str().unwrap();
+    assert!(name.starts_with(r"\\.\pipe\famulusd-S-1-"), "{name}");
+    assert!(name.ends_with("-ui"), "{name}");
+}

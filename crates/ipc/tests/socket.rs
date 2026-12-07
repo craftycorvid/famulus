@@ -2,7 +2,7 @@
 //! A real client and server over a local socket (Unix socket or named pipe).
 
 use famulus_ipc::{
-    Call, ClaimStatus, Client, ClientError, Connection, Endpoint, Event, HelloResult,
+    Call, ClaimStatus, Client, ClientError, Connection, Endpoint, Event, HelloResult, Incoming,
     InterfaceStatus, LineReader, Message, PROTOCOL, RpcError, codes, connect, listen, negotiate,
     parse_line,
 };
@@ -211,4 +211,148 @@ fn a_stale_socket_file_is_replaced() {
 #[test]
 fn connecting_with_no_daemon_fails_cleanly() {
     assert!(connect(&unique_endpoint()).is_err());
+}
+
+/// Reads one request and returns its id and call.
+fn next_request(lines: &mut LineReader<Connection>) -> (serde_json::Value, Call) {
+    let line = lines.next_line().unwrap().expect("a request");
+    let Message::Request { id, method, params } = parse_line(&line).unwrap() else {
+        panic!("expected a request: {line}");
+    };
+    (id, Call::parse(&method, params).unwrap())
+}
+
+fn reply(tx: &mut Connection, id: serde_json::Value, result: Result<serde_json::Value, RpcError>) {
+    tx.write_all(Message::Response { id, result }.to_line().as_bytes())
+        .unwrap();
+}
+
+fn answer_hello(tx: &mut Connection, lines: &mut LineReader<Connection>) {
+    let (id, call) = next_request(lines);
+    assert!(matches!(call, Call::Hello(_)), "{call:?}");
+    let hello = HelloResult {
+        daemon: "test".into(),
+        version: "0".into(),
+        protocol: PROTOCOL,
+    };
+    reply(tx, id, Ok(json!(hello)));
+}
+
+#[test]
+fn a_split_client_sends_without_waiting_and_matches_replies_by_id() {
+    let ep = unique_endpoint();
+    let listener = listen(&ep).unwrap();
+    let server = thread::spawn(move || {
+        let mut tx = Connection::new(listener.accept().unwrap());
+        let mut lines = LineReader::new(tx.clone());
+        answer_hello(&mut tx, &mut lines);
+        // Both requests arrive before either is answered: the client didn't wait.
+        let (first, _) = next_request(&mut lines);
+        let (second, call) = next_request(&mut lines);
+        assert!(matches!(call, Call::SettingWrite(_)), "{call:?}");
+        let err = RpcError::new(codes::OFFLINE, "offline");
+        reply(&mut tx, second, Err(err));
+        let event = Event::DeviceOnline {
+            device: "demo:mouse".into(),
+            online: true,
+        };
+        tx.write_all(event.to_message().to_line().as_bytes())
+            .unwrap();
+        reply(&mut tx, first, Ok(json!(snapshot())));
+        // Hold the connection until the client has read everything.
+        assert_eq!(lines.next_line().unwrap(), None);
+    });
+
+    let (client, _) = Client::connect(&ep, "split-test").unwrap();
+    let (mut requests, mut inbound) = client.split();
+    let snapshot_id = requests
+        .send(&Call::DeviceSnapshot(famulus_ipc::DeviceParams {
+            device: "demo:mouse".into(),
+        }))
+        .unwrap();
+    let write_id = requests
+        .send(&Call::SettingWrite(famulus_ipc::WriteParams {
+            device: "demo:mouse".into(),
+            setting: "report_rate".into(),
+            value: json!(500),
+        }))
+        .unwrap();
+    assert_ne!(snapshot_id, write_id);
+
+    match inbound.next().unwrap() {
+        Incoming::Reply { id, result: Err(e) } => {
+            assert_eq!(id, write_id);
+            assert_eq!(e.code, codes::OFFLINE);
+        }
+        other => panic!("expected the write's error first, got {other:?}"),
+    }
+    assert_eq!(
+        inbound.next().unwrap(),
+        Incoming::Event(Event::DeviceOnline {
+            device: "demo:mouse".into(),
+            online: true
+        })
+    );
+    assert_eq!(
+        inbound.next().unwrap(),
+        Incoming::Reply {
+            id: snapshot_id,
+            result: Ok(json!(snapshot()))
+        }
+    );
+    drop(requests);
+    drop(inbound);
+    server.join().unwrap();
+}
+
+#[test]
+fn events_that_arrived_before_the_split_come_first() {
+    let ep = unique_endpoint();
+    let listener = listen(&ep).unwrap();
+    let server = thread::spawn(move || {
+        let mut tx = Connection::new(listener.accept().unwrap());
+        let mut lines = LineReader::new(tx.clone());
+        answer_hello(&mut tx, &mut lines);
+        let (id, call) = next_request(&mut lines);
+        assert_eq!(call, Call::EventsSubscribe);
+        // An event overtakes the subscription's own reply.
+        let event = Event::DeviceRemoved {
+            device: "demo:mouse".into(),
+        };
+        tx.write_all(event.to_message().to_line().as_bytes())
+            .unwrap();
+        reply(&mut tx, id, Ok(json!(true)));
+        assert_eq!(lines.next_line().unwrap(), None);
+    });
+
+    let (mut client, _) = Client::connect(&ep, "split-test").unwrap();
+    client.subscribe().unwrap();
+    let (requests, mut inbound) = client.split();
+    assert_eq!(
+        inbound.next().unwrap(),
+        Incoming::Event(Event::DeviceRemoved {
+            device: "demo:mouse".into()
+        })
+    );
+    drop(requests);
+    drop(inbound);
+    server.join().unwrap();
+}
+
+#[test]
+fn a_closed_connection_ends_the_inbound_stream_with_an_error() {
+    let ep = unique_endpoint();
+    let listener = listen(&ep).unwrap();
+    let server = thread::spawn(move || {
+        let mut tx = Connection::new(listener.accept().unwrap());
+        let mut lines = LineReader::new(tx.clone());
+        answer_hello(&mut tx, &mut lines);
+    });
+    let (client, _) = Client::connect(&ep, "split-test").unwrap();
+    let (_requests, mut inbound) = client.split();
+    server.join().unwrap();
+    match inbound.next() {
+        Err(ClientError::Io(e)) => assert_eq!(e.kind(), ErrorKind::UnexpectedEof, "{e}"),
+        other => panic!("expected the end of the stream, got {other:?}"),
+    }
 }
