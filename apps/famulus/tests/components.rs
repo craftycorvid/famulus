@@ -281,3 +281,14 @@ fn the_battery_glyph_follows_the_level_and_marks_charging_and_unknown() {
     assert!(part(&glyph("unknown"), "BatteryGlyph::unknown").is_some());
     assert!(part(&glyph("half"), "BatteryGlyph::unknown").is_none());
 }
+
+#[test]
+fn asked_to_show_a_hidden_window_shows_it() {
+    i_slint_backend_testing::init_no_event_loop();
+    let window = MainWindow::new().unwrap();
+    window.show().unwrap();
+    window.hide().unwrap();
+    assert!(!window.window().is_visible());
+    famulus::instance::present(window.window());
+    assert!(window.window().is_visible());
+}
