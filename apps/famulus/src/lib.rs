@@ -5,6 +5,7 @@
 //! thread. Nothing polls; when the daemon is down, "Try again" retries.
 //! The software renderer is the default; `SLINT_BACKEND=winit-femtovg` picks the other.
 
+pub mod page;
 pub mod renderer;
 pub mod session;
 pub mod view;
@@ -55,6 +56,16 @@ struct App {
     requests: Option<session::Requests>,
 }
 
+impl App {
+    fn send(&self, requests: Vec<session::Request>) {
+        if let Some(session) = &self.requests {
+            for request in requests {
+                session.send(request);
+            }
+        }
+    }
+}
+
 /// Runs one session on a background thread; its updates are applied on the
 /// UI thread. Call on the UI thread.
 fn start_session(window: Weak<MainWindow>, endpoint: Endpoint) {
@@ -73,7 +84,8 @@ fn start_session(window: Weak<MainWindow>, endpoint: Endpoint) {
                 // Fails only once the window is gone, when there's nothing left to show.
                 let _ = window.upgrade_in_event_loop(move |window| {
                     APP.with_borrow_mut(|app| {
-                        app.view.apply(update);
+                        let asked = app.view.apply(update);
+                        app.send(asked);
                         render(&window, &app.view);
                     });
                 });
