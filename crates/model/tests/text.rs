@@ -160,3 +160,19 @@ fn plain_drops_a_strings_quotes() {
     assert_eq!(plain(&json!(12)), "12");
     assert_eq!(plain(&json!(true)), "true");
 }
+
+#[test]
+fn groups_come_in_display_order_with_their_labels() {
+    let labels: Vec<&str> = Group::ALL.iter().map(|g| g.label()).collect();
+    assert_eq!(
+        labels,
+        [
+            "Performance",
+            "Audio",
+            "Lighting",
+            "Power",
+            "Buttons & Scrolling",
+            "Other"
+        ]
+    );
+}
