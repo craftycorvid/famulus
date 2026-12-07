@@ -788,3 +788,49 @@ fn the_header_names_the_device_its_link_and_its_support() {
         [("Firmware".to_string(), "1.2".to_string())]
     );
 }
+
+#[test]
+fn a_controls_input_becomes_the_settings_value() {
+    let view = shown();
+    assert_eq!(
+        view.input_value("hires", Input::Toggle(false)),
+        Some(json!(false))
+    );
+    assert_eq!(view.input_value("rate", Input::Choice(0)), Some(json!(500)));
+    assert_eq!(
+        view.input_value("rate", Input::Choice(2)),
+        None,
+        "no third choice"
+    );
+    assert_eq!(
+        view.input_value("name", Input::Text("den".into())),
+        Some(json!("den"))
+    );
+    assert_eq!(
+        view.input_value("rainbow", Input::Action),
+        Some(Value::Null)
+    );
+    assert_eq!(view.input_value("nothing", Input::Action), None);
+}
+
+#[test]
+fn a_slider_lands_on_the_ranges_step_within_its_bounds() {
+    let view = shown();
+    // Sidetone is 0..=128 by 2.
+    assert_eq!(
+        view.input_value("sidetone", Input::Range(63.2)),
+        Some(json!(64))
+    );
+    assert_eq!(
+        view.input_value("sidetone", Input::Range(62.9)),
+        Some(json!(62))
+    );
+    assert_eq!(
+        view.input_value("sidetone", Input::Range(-5.0)),
+        Some(json!(0))
+    );
+    assert_eq!(
+        view.input_value("sidetone", Input::Range(500.0)),
+        Some(json!(128))
+    );
+}
