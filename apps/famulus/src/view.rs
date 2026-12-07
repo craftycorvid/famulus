@@ -57,6 +57,11 @@ impl View {
                     d.battery = battery;
                 }
             }
+            // The device pages handle these.
+            Update::SettingChanged { .. }
+            | Update::Snapshot { .. }
+            | Update::ReadDone { .. }
+            | Update::WriteDone { .. } => {}
             Update::Disconnected(reason) => {
                 *self = View {
                     status: reason,

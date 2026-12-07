@@ -11,6 +11,7 @@ pub mod view;
 
 use famulus_ipc::Endpoint;
 use slint::{ComponentHandle, ModelRc, VecModel, Weak};
+use std::cell::RefCell;
 use view::View;
 
 slint::include_modules!();
@@ -41,29 +42,46 @@ pub fn run() -> Result<(), slint::PlatformError> {
     window.run()
 }
 
-/// Runs one session on a background thread, showing each change.
+thread_local! {
+    /// The window's state. It lives on the UI thread, where the user's edits
+    /// and the session's updates both arrive.
+    static APP: RefCell<App> = RefCell::new(App::default());
+}
+
+#[derive(Default)]
+struct App {
+    view: View,
+    /// Where the current session takes requests; replaced by "Try again".
+    requests: Option<session::Requests>,
+}
+
+/// Runs one session on a background thread; its updates are applied on the
+/// UI thread. Call on the UI thread.
 fn start_session(window: Weak<MainWindow>, endpoint: Endpoint) {
+    let (requests, inbox) = session::channel();
+    APP.with_borrow_mut(|app| {
+        app.view.retrying();
+        app.requests = Some(requests);
+    });
+    if let Some(shown) = window.upgrade() {
+        APP.with_borrow(|app| render(&shown, &app.view));
+    }
     let spawned = std::thread::Builder::new()
         .name("session".into())
         .spawn(move || {
-            let mut view = View::default();
-            view.retrying();
-            show(&window, &view);
-            session::run(&endpoint, &mut |update| {
-                view.apply(update);
-                show(&window, &view);
+            session::run(&endpoint, inbox, &mut |update| {
+                // Fails only once the window is gone, when there's nothing left to show.
+                let _ = window.upgrade_in_event_loop(move |window| {
+                    APP.with_borrow_mut(|app| {
+                        app.view.apply(update);
+                        render(&window, &app.view);
+                    });
+                });
             });
         });
     if let Err(e) = spawned {
         eprintln!("famulus: can't start a session: {e}");
     }
-}
-
-/// Hands a snapshot of the view to the UI thread.
-fn show(window: &Weak<MainWindow>, view: &View) {
-    let view = view.clone();
-    // Fails only once the window is gone, when there's nothing left to show.
-    let _ = window.upgrade_in_event_loop(move |window| render(&window, &view));
 }
 
 fn render(window: &MainWindow, view: &View) {

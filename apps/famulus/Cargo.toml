@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 famulus-ipc.workspace = true
 famulus-model.workspace = true
+serde_json.workspace = true
 # Both renderers stay in the binary so their costs can be compared (SLINT_BACKEND=winit-femtovg
 # or winit-software); see docs/DESIGN.md for the measured default.
 slint = { version = "1.19", default-features = false, features = [
@@ -28,7 +29,6 @@ slint = { version = "1.19", default-features = false, features = [
 slint-build = "1.19"
 
 [dev-dependencies]
-serde_json.workspace = true
 interprocess = "2.4"
 
 [lints]
