@@ -154,7 +154,8 @@ famulusd   (always running; idle within the P4 budgets: Linux ≤ 10 MiB, no CPU
  ├─ profile engine + game detection (one adapter per OS / desktop)
  ├─ tray / menu-bar icon, low-battery notifications, start at login
  └─ IPC server: local socket, JSON-RPC 2.0, pushes events to subscribers
-famulus      Slint UI. Started from the tray or menu; exits when its window closes.
+famulus      Slint UI. Started from the tray, menu or a launcher; one window per user, and it
+             exits when its window closes.
 famulusctl   CLI: list, show, get/set, watch, probe. Also the main tool for hardware testing.
 ```
 
@@ -216,6 +217,8 @@ prototype/              the current Python/GTK prototype (reference only)
   - Linux: `$XDG_RUNTIME_DIR/famulus/famulusd.sock`, in a directory only the user can access (mode 0700).
   - macOS: a socket in the per-user `$TMPDIR`.
   - Windows: `\\.\pipe\famulusd-<user SID>`, with an access list limited to that user.
+  - The UI's own endpoint, for one window per user, is the daemon's with `-ui` appended
+    (section 5.4).
 
 ### 5.4 Runtime (settled by the M0 spike)
 
@@ -267,6 +270,25 @@ from a second handle. The core thread stays the only owner of shared state: it g
 ids, routes requests to workers (answering -32016 after 10 s), and writes `devices.json` a quiet
 second after the last accepted value. `famulusd --demo` runs three demo devices through the same
 path; idle it still doesn't wake up (0 wake-ups in 10 s on Linux, 6.0 MiB resident).
+
+The M2 UI shell ([specs/2026-12-07-m2-ui-shell.md](specs/2026-12-07-m2-ui-shell.md)) adds the
+window's side:
+- **One connection, pipelined.** A `session` thread owns the window's connection. It sends
+  `events.subscribe` and `devices.list` without waiting, then each snapshot, read and write the
+  window asks for, matching replies to requests by id. A `session-reader` thread feeds replies and
+  events into the same channel. One connection keeps a snapshot and an event about the same
+  setting in the daemon's order. A lost connection fails every outstanding request, then the
+  window offers "Try again".
+- **The view on the UI thread.** The devices, the shown page and its rows are plain data on the
+  UI thread, where the user's edits and the session's updates (posted with
+  `upgrade_in_event_loop`) both arrive. Nothing polls. Rendering keeps the list models for the
+  window's life and changes only the rows that changed.
+- **One window per user.** The first `famulus` listens on the UI's own endpoint: the daemon's with
+  `-ui` appended (`famulusd.sock-ui`, `\\.\pipe\famulusd-<user SID>-ui`, or
+  `$FAMULUS_SOCKET-ui`), in the same 0700 directory or under the same DACL. A later `famulus`
+  sends it `window.show` and exits; the running one shows, raises and focuses its window where
+  the OS allows (on Wayland, without an activation token, it may only ask for attention). The
+  tray's "Open Famulus…" goes through the same path.
 
 ## 6. Memory and game performance
 
