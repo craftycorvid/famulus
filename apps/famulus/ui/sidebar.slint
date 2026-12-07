@@ -58,6 +58,7 @@ export component Sidebar inherits Rectangle {
                     level: device.battery-level;
                     charging: device.charging;
                     owner: device.name;
+                    color: device.selected ? Palette.selection-foreground : Palette.foreground;
                 }
                 if device.has-battery: Text {
                     min-width: 32px;

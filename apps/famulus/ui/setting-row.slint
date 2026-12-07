@@ -46,13 +46,50 @@ component ToggleControl inherits Switch {
     }
 }
 
-component ChoiceControl inherits ComboBox {
+// -1 shows no choice, with "Not set" over the empty box: a ComboBox has no
+// placeholder, and takes no value that isn't one of its choices.
+component ChoiceControl {
+    in property <[string]> model;
     in property <int> shown;
-    current-index: shown;
-    current-value: shown >= 0 ? self.model[shown] : "Not set";
+    in property <bool> enabled;
+    in property <string> label;
+    in property <string> description;
+    callback chose(index: int);
+
+    min-height: combo.min-height;
+    preferred-height: combo.preferred-height;
+    min-width: combo.min-width;
     changed shown => {
-        self.current-index = shown;
-        self.current-value = shown >= 0 ? self.model[shown] : "Not set";
+        combo.current-index = shown;
+    }
+
+    combo := ComboBox {
+        width: root.width;
+        height: root.height;
+        model: root.model;
+        current-index: root.shown;
+        enabled: root.enabled;
+        accessible-label: root.label;
+        accessible-description: root.description;
+        selected => {
+            root.chose(self.current-index);
+        }
+        // The box shows what the row says. A new list (the row changed)
+        // makes the base put up its first choice; this puts the row's back.
+        // A choice the view takes comes back as the row's.
+        changed current-index => {
+            if self.current-index != root.shown {
+                self.current-index = root.shown;
+            }
+        }
+    }
+
+    if combo.current-index < 0: Text {
+        x: 12px;
+        height: root.height;
+        vertical-alignment: center;
+        text: "Not set";
+        opacity: 0.6;
     }
 }
 
@@ -137,10 +174,10 @@ export component SettingRow {
                     model: setting.choices;
                     shown: setting.has-value ? setting.choice-index : -1;
                     enabled: setting.enabled;
-                    accessible-label: setting.label;
-                    accessible-description: setting.description;
-                    selected => {
-                        root.chose(setting.id, self.current-index);
+                    label: setting.label;
+                    description: setting.description;
+                    chose(index) => {
+                        root.chose(setting.id, index);
                     }
                 }
                 if setting.kind == ControlKind.range: HorizontalLayout {

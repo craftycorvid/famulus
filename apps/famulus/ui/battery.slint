@@ -10,6 +10,8 @@ export component BatteryGlyph {
     in property <bool> charging;
     // Whose battery it is, for screen readers: "<owner> battery".
     in property <string> owner;
+    // The outline's and fill's colour: the text's, on whatever it sits on.
+    in property <brush> color: Palette.foreground;
 
     width: 26px;
     height: 13px;
@@ -25,7 +27,7 @@ export component BatteryGlyph {
         height: root.height;
         border-width: 1px;
         border-radius: 3px;
-        border-color: Palette.foreground;
+        border-color: root.color;
 
         fill := Rectangle {
             x: 2px;
@@ -33,7 +35,7 @@ export component BatteryGlyph {
             height: parent.height - 4px;
             width: root.known ? (parent.width - 4px) * max(0, min(100, root.level)) / 100 : 0px;
             border-radius: 1px;
-            background: root.level <= 15 ? #c42b1c : Palette.foreground;
+            background: root.level <= 15 ? #c42b1c : root.color;
         }
     }
 
@@ -44,7 +46,7 @@ export component BatteryGlyph {
         width: 2px;
         height: root.height / 2;
         border-radius: 1px;
-        background: Palette.foreground;
+        background: root.color;
     }
 
     if root.charging: bolt := Path {
@@ -70,6 +72,6 @@ export component BatteryGlyph {
         font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
-        color: Palette.foreground;
+        color: root.color;
     }
 }
