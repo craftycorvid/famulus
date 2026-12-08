@@ -598,6 +598,45 @@ fn a_locked_row_is_disabled_and_says_what_locks_it() {
     );
 }
 
+/// famulusd tells every subscriber, the writer included, before it replies.
+#[test]
+fn an_unlock_announced_before_the_reply_reads_the_unlocked_settings_once() {
+    let mut view = shown();
+    view.edit("onboard", json!(0));
+    let mut asked = view.apply(Update::SettingChanged {
+        device: "m".into(),
+        setting: "onboard".into(),
+        value: json!(0),
+    });
+    asked.extend(view.apply(Update::WriteDone {
+        device: "m".into(),
+        setting: "onboard".into(),
+        seq: 1,
+        result: Ok(json!(0)),
+    }));
+    let read = |setting: &str| Request::Read {
+        device: "m".into(),
+        setting: setting.into(),
+    };
+    assert_eq!(asked, [read("dpi"), read("rate"), read("led")]);
+}
+
+#[test]
+fn an_unlock_by_another_client_reads_the_unlocked_settings() {
+    let mut view = shown();
+    let asked = view.apply(Update::SettingChanged {
+        device: "m".into(),
+        setting: "onboard".into(),
+        value: json!(0),
+    });
+    let read = |setting: &str| Request::Read {
+        device: "m".into(),
+        setting: setting.into(),
+    };
+    assert_eq!(asked, [read("dpi"), read("rate"), read("led")]);
+    assert!(row(&view, "dpi").enabled);
+}
+
 #[test]
 fn unlocking_enables_the_rows_and_reads_the_readable_ones_again() {
     let mut view = shown();
