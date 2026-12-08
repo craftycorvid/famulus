@@ -107,7 +107,7 @@ pub fn show(snapshot: &Snapshot) -> String {
     for (label, value) in &snapshot.details {
         out += &format!("{label}: {value}\n");
     }
-    for group in GROUPS {
+    for group in Group::ALL {
         let settings: Vec<&SettingSpec> = snapshot
             .settings
             .iter()
@@ -116,7 +116,7 @@ pub fn show(snapshot: &Snapshot) -> String {
         if settings.is_empty() {
             continue;
         }
-        out += &format!("\n{}\n", group_name(group));
+        out += &format!("\n{}\n", group.label());
         for spec in settings {
             let value = snapshot.values.get(&spec.id).unwrap_or(&Value::Null);
             out += &format!("  {} ({}): {}\n", spec.label, spec.id, shown(spec, value));
@@ -133,27 +133,6 @@ pub fn show(snapshot: &Snapshot) -> String {
         }
     }
     out
-}
-
-/// Groups in the order `show` prints them.
-const GROUPS: [Group; 6] = [
-    Group::Performance,
-    Group::Audio,
-    Group::Lighting,
-    Group::Power,
-    Group::Input,
-    Group::Other,
-];
-
-fn group_name(group: Group) -> &'static str {
-    match group {
-        Group::Performance => "Performance",
-        Group::Audio => "Audio",
-        Group::Lighting => "Lighting",
-        Group::Power => "Power",
-        Group::Input => "Buttons & Scrolling",
-        Group::Other => "Other",
-    }
 }
 
 /// A value for reading: the short form, a range's unit, and words for a

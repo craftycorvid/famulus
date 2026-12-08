@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// One setting: its label and description, its control, and below them the
+// reply's error and the notes `famulusctl show` gives.
+//
+// Each control is a small component that takes the value to show and puts
+// it back whenever that changes: using a control breaks its own binding, and
+// the view decides what it shows after a write (spec m2-ui-shell).
+
+import { Button, ComboBox, LineEdit, Palette, Slider, Switch } from "std-widgets.slint";
+
+export enum ControlKind { toggle, choice, range, text, action, summary }
+
+export struct SettingRowData {
+    id: string,
+    label: string,
+    description: string,
+    kind: ControlKind,
+    enabled: bool,
+    pending: bool,
+    error: string,
+    notes: [string],
+    // toggle
+    checked: bool,
+    // false when there's no value: never written, or unknown
+    has-value: bool,
+    // choice
+    choices: [string],
+    choice-index: int,
+    // range
+    minimum: float,
+    maximum: float,
+    step: float,
+    value: float,
+    unit: string,
+    // text, or a compound kind's value
+    text: string,
+    swatch: color,
+    has-swatch: bool,
+}
+
+component ToggleControl inherits Switch {
+    in property <bool> shown;
+    checked: shown;
+    changed shown => {
+        self.checked = shown;
+    }
+}
+
+// -1 shows no choice, with "Not set" over the empty box: a ComboBox has no
+// placeholder, and takes no value that isn't one of its choices.
+component ChoiceControl {
+    in property <[string]> model;
+    in property <int> shown;
+    in property <bool> enabled;
+    in property <string> label;
+    in property <string> description;
+    callback chose(index: int);
+
+    min-height: combo.min-height;
+    preferred-height: combo.preferred-height;
+    min-width: combo.min-width;
+    changed shown => {
+        combo.current-index = shown;
+    }
+
+    combo := ComboBox {
+        width: root.width;
+        height: root.height;
+        model: root.model;
+        current-index: root.shown;
+        enabled: root.enabled;
+        accessible-label: root.label;
+        accessible-description: root.description;
+        selected => {
+            root.chose(self.current-index);
+        }
+        // The box shows what the row says. A new list (the row changed)
+        // makes the base put up its first choice; this puts the row's back.
+        // A choice the view takes comes back as the row's.
+        changed current-index => {
+            if self.current-index != root.shown {
+                self.current-index = root.shown;
+            }
+        }
+    }
+
+    if combo.current-index < 0: Text {
+        x: 12px;
+        height: root.height;
+        vertical-alignment: center;
+        text: "Not set";
+        opacity: 0.6;
+    }
+}
+
+component RangeControl inherits Slider {
+    in property <float> shown;
+    value: shown;
+    changed shown => {
+        self.value = shown;
+    }
+}
+
+component TextControl inherits LineEdit {
+    in property <string> shown;
+    text: shown;
+    changed shown => {
+        self.text = shown;
+    }
+    key-pressed(event) => {
+        if event.text == Key.Escape {
+            self.text = shown;
+            return accept;
+        }
+        return reject;
+    }
+}
+
+export component SettingRow {
+    in property <SettingRowData> setting;
+    callback toggled(id: string, on: bool);
+    callback chose(id: string, index: int);
+    callback slid(id: string, value: float);
+    callback entered(id: string, text: string);
+    callback acted(id: string);
+
+    VerticalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 4px;
+
+        HorizontalLayout {
+            spacing: 12px;
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: setting.label;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                if setting.description != "": Text {
+                    text: setting.description;
+                    font-size: 12px;
+                    opacity: 0.7;
+                    wrap: word-wrap;
+                }
+            }
+
+            if setting.pending: Text {
+                text: "Saving…";
+                font-size: 12px;
+                opacity: 0.7;
+                vertical-alignment: center;
+            }
+
+            HorizontalLayout {
+                width: 280px;
+                alignment: end;
+                spacing: 8px;
+
+                if setting.kind == ControlKind.toggle: ToggleControl {
+                    shown: setting.checked;
+                    enabled: setting.enabled;
+                    accessible-label: setting.label;
+                    accessible-description: setting.description;
+                    toggled => {
+                        root.toggled(setting.id, self.checked);
+                    }
+                }
+                if setting.kind == ControlKind.choice: ChoiceControl {
+                    width: 200px;
+                    model: setting.choices;
+                    shown: setting.has-value ? setting.choice-index : -1;
+                    enabled: setting.enabled;
+                    label: setting.label;
+                    description: setting.description;
+                    chose(index) => {
+                        root.chose(setting.id, index);
+                    }
+                }
+                if setting.kind == ControlKind.range: HorizontalLayout {
+                    spacing: 8px;
+                    slider := RangeControl {
+                        width: 180px;
+                        minimum: setting.minimum;
+                        maximum: setting.maximum;
+                        step: max(setting.step, 1);
+                        shown: setting.value;
+                        enabled: setting.enabled;
+                        accessible-label: setting.label;
+                        accessible-description: setting.description;
+                        released(value) => {
+                            root.slid(setting.id, value);
+                        }
+                    }
+                    Text {
+                        min-width: 64px;
+                        vertical-alignment: center;
+                        text: setting.has-value
+                            ? (Math.round((slider.value - setting.minimum) / max(setting.step, 1)) * max(setting.step, 1) + setting.minimum) + setting.unit
+                            : "Not set";
+                    }
+                }
+                if setting.kind == ControlKind.text: TextControl {
+                    width: 200px;
+                    shown: setting.text;
+                    enabled: setting.enabled;
+                    accessible-label: setting.label;
+                    accessible-description: setting.description;
+                    accepted(text) => {
+                        root.entered(setting.id, text);
+                    }
+                }
+                if setting.kind == ControlKind.action: Button {
+                    text: "Run";
+                    enabled: setting.enabled;
+                    accessible-label: setting.label;
+                    accessible-description: setting.description;
+                    clicked => {
+                        root.acted(setting.id);
+                    }
+                }
+                if setting.kind == ControlKind.summary: HorizontalLayout {
+                    spacing: 6px;
+                    if setting.has-swatch: Rectangle {
+                        width: 16px;
+                        height: 16px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 3px;
+                        border-width: 1px;
+                        border-color: Palette.border;
+                        background: setting.swatch;
+                    }
+                    Text {
+                        text: setting.text;
+                        vertical-alignment: center;
+                        horizontal-alignment: right;
+                        wrap: word-wrap;
+                        accessible-label: setting.label;
+                    }
+                }
+            }
+        }
+
+        if setting.error != "": Text {
+            text: setting.error;
+            color: #c42b1c;
+            wrap: word-wrap;
+        }
+        for note in setting.notes: Text {
+            text: note;
+            font-size: 12px;
+            opacity: 0.7;
+            wrap: word-wrap;
+        }
+    }
+}

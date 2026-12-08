@@ -11,6 +11,9 @@ publish.workspace = true
 [dependencies]
 famulus-ipc.workspace = true
 famulus-model.workspace = true
+serde_json.workspace = true
+# Accepting on the UI's own endpoint (src/instance.rs), as famulusd does on its.
+interprocess = "2.4"
 # Both renderers stay in the binary so their costs can be compared (SLINT_BACKEND=winit-femtovg
 # or winit-software); see docs/DESIGN.md for the measured default.
 slint = { version = "1.19", default-features = false, features = [
@@ -20,11 +23,16 @@ slint = { version = "1.19", default-features = false, features = [
     "renderer-femtovg",
     "renderer-software",
     "accessibility",
+    # winit's focus and attention requests, to raise the one window (spec m2-ui-shell).
+    "unstable-winit-030",
 ] }
 
+[build-dependencies]
+slint-build = "1.19"
+
 [dev-dependencies]
-serde_json.workspace = true
-interprocess = "2.4"
+# Slint's own headless backend, for the component tests (tests/components.rs).
+i-slint-backend-testing = "=1.19.1"
 
 [lints]
 workspace = true

@@ -171,12 +171,101 @@ impl Client {
     }
 
     fn read_message(&mut self) -> Result<Message, ClientError> {
-        let line = self.lines.next_line()?.ok_or_else(|| {
-            ClientError::Io(io::Error::new(
-                io::ErrorKind::UnexpectedEof,
-                "the daemon closed the connection",
-            ))
-        })?;
-        parse_line(&line).map_err(|e| ClientError::Protocol(e.to_string()))
+        read_message(&mut self.lines)
     }
+
+    /// Splits the client in two, for a caller that sends requests from one
+    /// thread and reads replies and events on another: requests go out without
+    /// waiting, and each reply names its request's id. Events already read
+    /// come first.
+    pub fn split(self) -> (Requester, Inbound) {
+        (
+            Requester {
+                tx: self.tx,
+                next_id: self.next_id,
+            },
+            Inbound {
+                lines: self.lines,
+                events: self.events,
+            },
+        )
+    }
+}
+
+/// The sending half of a split [`Client`].
+pub struct Requester {
+    tx: Connection,
+    next_id: u64,
+}
+
+impl Requester {
+    /// Sends a request without waiting for its reply; returns its id.
+    pub fn send(&mut self, call: &Call) -> io::Result<u64> {
+        self.next_id += 1;
+        let (method, params) = call.to_request();
+        let request = Message::Request {
+            id: json!(self.next_id),
+            method: method.into(),
+            params,
+        };
+        self.tx.write_all(request.to_line().as_bytes())?;
+        Ok(self.next_id)
+    }
+}
+
+/// What a split client receives.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Incoming {
+    /// The reply to the request with this id.
+    Reply {
+        id: u64,
+        result: Result<Value, RpcError>,
+    },
+    Event(Event),
+}
+
+/// The receiving half of a split [`Client`].
+pub struct Inbound {
+    lines: LineReader<Connection>,
+    events: VecDeque<Event>,
+}
+
+impl Inbound {
+    /// Blocks until the next reply or event. Notifications this client
+    /// doesn't know are passed over.
+    pub fn receive(&mut self) -> Result<Incoming, ClientError> {
+        if let Some(event) = self.events.pop_front() {
+            return Ok(Incoming::Event(event));
+        }
+        loop {
+            match read_message(&mut self.lines)? {
+                Message::Response { id, result } => {
+                    let id = id.as_u64().ok_or_else(|| {
+                        ClientError::Protocol(format!("a reply to an id we never sent: {id}"))
+                    })?;
+                    return Ok(Incoming::Reply { id, result });
+                }
+                message @ Message::Notification { .. } => {
+                    if let Some(event) = Event::from_message(&message) {
+                        return Ok(Incoming::Event(event));
+                    }
+                }
+                other => {
+                    return Err(ClientError::Protocol(format!(
+                        "unexpected message {other:?}"
+                    )));
+                }
+            }
+        }
+    }
+}
+
+fn read_message(lines: &mut LineReader<Connection>) -> Result<Message, ClientError> {
+    let line = lines.next_line()?.ok_or_else(|| {
+        ClientError::Io(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "the daemon closed the connection",
+        ))
+    })?;
+    parse_line(&line).map_err(|e| ClientError::Protocol(e.to_string()))
 }

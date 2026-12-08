@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// A device's page: its header, a tab per group (none for one group), and the
+// selected tab's settings.
+
+import { Button, ListView, Palette } from "std-widgets.slint";
+import { BatteryGlyph } from "battery.slint";
+import { SettingRow, SettingRowData } from "setting-row.slint";
+
+export struct Detail {
+    label: string,
+    value: string,
+}
+
+export struct HeaderData {
+    name: string,
+    // its kind, and the device it's connected through
+    detail: string,
+    online: bool,
+    has-battery: bool,
+    battery-known: bool,
+    battery-level: int,
+    charging: bool,
+    battery-text: string,
+    // "Reported to work", or nothing for a verified device
+    support: string,
+    details: [Detail],
+}
+
+export component DevicePage {
+    in property <HeaderData> header;
+    in property <[string]> tabs;
+    in property <int> tab;
+    in property <[SettingRowData]> rows;
+    // Shown instead of the rows: loading, or why the snapshot failed.
+    in property <string> message;
+    callback tab-chosen(index: int);
+    callback toggled(id: string, on: bool);
+    callback chose(id: string, index: int);
+    callback slid(id: string, value: float);
+    callback entered(id: string, text: string);
+    callback acted(id: string);
+
+    property <bool> show-details: false;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+
+        Text {
+            text: root.header.name;
+            font-size: 20px;
+            font-weight: 700;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Text {
+                text: root.header.detail + " · " + (root.header.online ? "online" : "offline");
+                opacity: 0.8;
+                vertical-alignment: center;
+            }
+            if root.header.has-battery: BatteryGlyph {
+                y: (parent.height - self.height) / 2;
+                known: root.header.battery-known;
+                level: root.header.battery-level;
+                charging: root.header.charging;
+                owner: root.header.name;
+            }
+            if root.header.has-battery: Text {
+                text: root.header.battery-text;
+                opacity: 0.8;
+                vertical-alignment: center;
+            }
+        }
+        if root.header.support != "": Text {
+            text: root.header.support;
+            font-size: 12px;
+            opacity: 0.8;
+        }
+        if root.header.details.length > 0: HorizontalLayout {
+            alignment: start;
+            Button {
+                text: (root.show-details ? "▾ " : "▸ ") + "Device information";
+                clicked => {
+                    root.show-details = !root.show-details;
+                }
+            }
+        }
+        if root.show-details: VerticalLayout {
+            padding-left: 12px;
+            for detail in root.header.details: Text {
+                text: detail.label + ": " + detail.value;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+
+        if root.tabs.length > 0: HorizontalLayout {
+            alignment: start;
+            spacing: 4px;
+            for label[index] in root.tabs: Button {
+                text: label;
+                primary: index == root.tab;
+                accessible-role: AccessibleRole.tab;
+                accessible-item-selected: index == root.tab;
+                clicked => {
+                    root.tab-chosen(index);
+                }
+            }
+        }
+
+        if root.message != "": Text {
+            vertical-stretch: 1;
+            text: root.message;
+            opacity: 0.7;
+            wrap: word-wrap;
+        }
+        if root.message == "": ListView {
+            vertical-stretch: 1;
+            for row in root.rows: SettingRow {
+                setting: row;
+                toggled(id, on) => {
+                    root.toggled(id, on);
+                }
+                chose(id, index) => {
+                    root.chose(id, index);
+                }
+                slid(id, value) => {
+                    root.slid(id, value);
+                }
+                entered(id, text) => {
+                    root.entered(id, text);
+                }
+                acted(id) => {
+                    root.acted(id);
+                }
+            }
+        }
+    }
+}

@@ -6,6 +6,7 @@
 //! compared directly. Setting values are arbitrary JSON: each driver decides
 //! what its values look like.
 
+pub mod text;
 mod validate;
 
 use serde::{Deserialize, Serialize};
@@ -52,6 +53,30 @@ pub enum Group {
     /// "Buttons & Scrolling".
     Input,
     Other,
+}
+
+impl Group {
+    /// Every group, in display order.
+    pub const ALL: [Group; 6] = [
+        Group::Performance,
+        Group::Audio,
+        Group::Lighting,
+        Group::Power,
+        Group::Input,
+        Group::Other,
+    ];
+
+    /// The name people see: `famulusctl show`'s headings and the window's tabs.
+    pub fn label(self) -> &'static str {
+        match self {
+            Group::Performance => "Performance",
+            Group::Audio => "Audio",
+            Group::Lighting => "Lighting",
+            Group::Power => "Power",
+            Group::Input => "Buttons & Scrolling",
+            Group::Other => "Other",
+        }
+    }
 }
 
 /// One option of a choice: the opaque value the driver understands, and its label.

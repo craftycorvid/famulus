@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The Famulus window: the devices on the left, the chosen device's page on
+// the right, and the daemon's status while it isn't connected. The 1.19
+// edition (slint-project.json) only changes how fixed-width cells are
+// measured; nothing here has one.
+
+import { Button, HorizontalBox, Palette } from "std-widgets.slint";
+import { Sidebar, DeviceRowData } from "sidebar.slint";
+import { DevicePage, HeaderData, Detail } from "device-page.slint";
+import { ControlKind, SettingRowData } from "setting-row.slint";
+
+export { ControlKind, DeviceRowData, Detail, HeaderData, SettingRowData }
+
+export component MainWindow inherits Window {
+    title: "Famulus";
+    preferred-width: 880px;
+    preferred-height: 620px;
+    min-width: 600px;
+    min-height: 380px;
+
+    in property <string> status;
+    in property <bool> connected;
+    in property <bool> can-retry;
+    in property <[DeviceRowData]> devices;
+    in property <bool> has-page;
+    in property <HeaderData> header;
+    in property <[string]> tabs;
+    in property <int> tab;
+    in property <[SettingRowData]> rows;
+    in property <string> page-message;
+    callback try-again();
+    callback device-chosen(id: string);
+    callback tab-chosen(index: int);
+    callback toggled(id: string, on: bool);
+    callback chose(id: string, index: int);
+    callback slid(id: string, value: float);
+    callback entered(id: string, text: string);
+    callback acted(id: string);
+
+    VerticalLayout {
+        if !root.connected: HorizontalBox {
+            Text {
+                text: root.status;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                wrap: word-wrap;
+            }
+            if root.can-retry: Button {
+                text: "Try again";
+                clicked => {
+                    root.try-again();
+                }
+            }
+        }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            Sidebar {
+                width: 240px;
+                devices: root.devices;
+                chosen(id) => {
+                    root.device-chosen(id);
+                }
+            }
+            if root.has-page: DevicePage {
+                horizontal-stretch: 1;
+                header: root.header;
+                tabs: root.tabs;
+                tab: root.tab;
+                rows: root.rows;
+                message: root.page-message;
+                tab-chosen(index) => {
+                    root.tab-chosen(index);
+                }
+                toggled(id, on) => {
+                    root.toggled(id, on);
+                }
+                chose(id, index) => {
+                    root.chose(id, index);
+                }
+                slid(id, value) => {
+                    root.slid(id, value);
+                }
+                entered(id, text) => {
+                    root.entered(id, text);
+                }
+                acted(id) => {
+                    root.acted(id);
+                }
+            }
+            if !root.has-page: Rectangle {
+                horizontal-stretch: 1;
+                if root.connected: Text {
+                    text: root.devices.length == 0 ? "No devices." : "";
+                    opacity: 0.7;
+                }
+            }
+        }
+    }
+}

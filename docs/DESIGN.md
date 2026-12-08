@@ -104,8 +104,13 @@ synthetic input such as software macros (anti-cheat risk).
   With M1's drivers and all the reference hardware connected (the Aerox 9, the DEX's receiver and
   the headset; no tray), the release daemon idles at 6.0 MiB / 1.7 MiB / 0 ms / 0 on Linux.
 
-  The UI isn't budgeted yet; with the default software renderer it idles at 20 MiB resident and
-  3.3 MiB private on Linux (section 5.4).
+  The UI isn't budgeted yet. With the default software renderer, M0's window idled at 20 MiB
+  resident and 3.3 MiB private on Linux (section 5.4). M2's UI shell, with each demo device's page
+  opened once, idles at 41.4 MiB resident and 4.0 MiB private, with 0 ms CPU and 0 wake-ups in
+  10 s (release build, 8 threads, sampled as `tools/budget` does). Most of the growth is shared,
+  not the window's own: 18.0 MiB of the resident memory is softbuffer's frame buffer, shared with
+  the compositor, which grows with the window's size and the display's scale, and 11.6 MiB is the
+  binary's own pages.
 - **P5. Device safety:**
   - Never write to device flash during profile switches.
   - Only send commands defined for that exact device.
@@ -154,7 +159,8 @@ famulusd   (always running; idle within the P4 budgets: Linux ≤ 10 MiB, no CPU
  ├─ profile engine + game detection (one adapter per OS / desktop)
  ├─ tray / menu-bar icon, low-battery notifications, start at login
  └─ IPC server: local socket, JSON-RPC 2.0, pushes events to subscribers
-famulus      Slint UI. Started from the tray or menu; exits when its window closes.
+famulus      Slint UI. Started from the tray, menu or a launcher; one window per user, and it
+             exits when its window closes.
 famulusctl   CLI: list, show, get/set, watch, probe. Also the main tool for hardware testing.
 ```
 
@@ -216,6 +222,8 @@ prototype/              the current Python/GTK prototype (reference only)
   - Linux: `$XDG_RUNTIME_DIR/famulus/famulusd.sock`, in a directory only the user can access (mode 0700).
   - macOS: a socket in the per-user `$TMPDIR`.
   - Windows: `\\.\pipe\famulusd-<user SID>`, with an access list limited to that user.
+  - The UI's own endpoint, for one window per user, is the daemon's with `-ui` appended
+    (section 5.4).
 
 ### 5.4 Runtime (settled by the M0 spike)
 
@@ -267,6 +275,25 @@ from a second handle. The core thread stays the only owner of shared state: it g
 ids, routes requests to workers (answering -32016 after 10 s), and writes `devices.json` a quiet
 second after the last accepted value. `famulusd --demo` runs three demo devices through the same
 path; idle it still doesn't wake up (0 wake-ups in 10 s on Linux, 6.0 MiB resident).
+
+The M2 UI shell ([specs/2026-12-07-m2-ui-shell.md](specs/2026-12-07-m2-ui-shell.md)) adds the
+window's side:
+- **One connection, pipelined.** A `session` thread owns the window's connection. It sends
+  `events.subscribe` and `devices.list` without waiting, then each snapshot, read and write the
+  window asks for, matching replies to requests by id. A `session-reader` thread feeds replies and
+  events into the same channel. One connection keeps a snapshot and an event about the same
+  setting in the daemon's order. A lost connection fails every outstanding request, then the
+  window offers "Try again".
+- **The view on the UI thread.** The devices, the shown page and its rows are plain data on the
+  UI thread, where the user's edits and the session's updates (posted with
+  `upgrade_in_event_loop`) both arrive. Nothing polls. Rendering keeps the list models for the
+  window's life and changes only the rows that changed.
+- **One window per user.** The first `famulus` listens on the UI's own endpoint: the daemon's with
+  `-ui` appended (`famulusd.sock-ui`, `\\.\pipe\famulusd-<user SID>-ui`, or
+  `$FAMULUS_SOCKET-ui`), in the same 0700 directory or under the same DACL. A later `famulus`
+  sends it `window.show` and exits; the running one shows, raises and focuses its window where
+  the OS allows (on Wayland, without an activation token, it may only ask for attention). The
+  tray's "Open Famulus…" goes through the same path.
 
 ## 6. Memory and game performance
 
@@ -655,6 +682,27 @@ M1 is delivered as three specs:
   - Windows builds and passes tests.
 
 ### M2: UI and desktop integration (4–6 weeks)
+M2 is delivered as five specs:
+1. UI shell: the window, device pages with a tab per group, the simple setting kinds, writes and
+   their errors, and one window per user:
+   [specs/2026-12-07-m2-ui-shell.md](specs/2026-12-07-m2-ui-shell.md).
+2. UI editors: `multi_range`, `choice_map` (with a searchable list for key remapping),
+   `dpi_presets`, `color`, `gradient` and `effect` (`m2-ui-editors`).
+3. Tray and notifications: the icon, a status menu, low-battery notifications and the
+   preferences file, and an activation token so that "Open Famulus…" raises the window on Wayland
+   (`m2-tray-notifications`).
+4. Lifecycle: clean shutdown on SIGTERM and at logout, start at login, and what the window does
+   when `famulusd` isn't running (`m2-lifecycle`).
+5. Release 0.1: the AUR package, the DMG, the Windows zip, third-party licence notices and the
+   release workflow (`m2-release`).
+
+Decided at the M2 brainstorm (2026-12-07):
+- Windows 0.1 supports SteelSeries only. Logitech on Windows stays out, for M1's reason (section
+  7.4), and gets a spec of its own later.
+- The tray menu shows status only: each device with its battery and online state, "Open
+  Famulus…" and Quit. Quick controls by `role` wait for M3's profile switcher.
+- Detecting vendor software (section 9) isn't in M2; 0.1's release notes name it as a limitation.
+
 - **Slint UI:** device list, pages generated from setting kinds, locks, write-only notes, battery.
   Ships its own icons, because icon themes name battery icons differently.
 - Tray / menu-bar icon, low-battery notifications, start at login.
@@ -688,13 +736,15 @@ along the way.
 - Windows code signing and auto-update.
 - Flatpak.
 - Logitech receiver pairing.
+- Logitech on Windows.
+- Detecting vendor software and warning about it (section 9).
 - Onboard profile and button-mapping editors.
 
 ### Timeline
 
 | Release | Approximate time from start |
 |---|---|
-| 0.1: Logitech + SteelSeries, Linux and macOS, Windows unsigned | 3–4.5 months |
+| 0.1: Logitech + SteelSeries on Linux and macOS; SteelSeries on Windows, unsigned | 3–4.5 months |
 | 0.2: plus game profiles | 4–6 months |
 | Broad brand coverage | 9–12+ months |
 
