@@ -189,16 +189,45 @@ impl Page {
     }
 
     /// The device reported a value (`setting.changed`, or a fresh read).
-    pub fn changed(&mut self, setting: &str, value: Value) {
-        if let Some(row) = self.rows.get_mut(setting) {
-            if row.pending.is_none() {
-                row.shown = value.clone();
-            }
-            row.known = value;
+    /// The device holds `value` for `setting`, by an event or a read. Returns
+    /// reads for the readable settings that this unlocks.
+    pub fn changed(&mut self, setting: &str, value: Value) -> Vec<Request> {
+        if let Some(row) = self.rows.get_mut(setting)
+            && row.pending.is_none()
+        {
+            row.shown = value.clone();
         }
+        self.learn(setting, value)
     }
 
-    pub fn read_done(&mut self, setting: &str, result: Result<Value, ReqError>, device_name: &str) {
+    /// Takes `value` as what the device holds for `setting`, and returns
+    /// reads for the readable settings that this unlocks. famulusd announces
+    /// a write before replying to it, so whichever arrives first does this;
+    /// the second finds nothing left to unlock.
+    fn learn(&mut self, setting: &str, value: Value) -> Vec<Request> {
+        let locked_before = self.locked_by(setting);
+        let Some(row) = self.rows.get_mut(setting) else {
+            return Vec::new();
+        };
+        row.known = value;
+        let locked_after = self.locked_by(setting);
+        locked_before
+            .into_iter()
+            .filter(|id| !locked_after.contains(id))
+            .filter(|id| self.spec(id).is_some_and(|s| s.readable))
+            .map(|id| Request::Read {
+                device: self.device.clone(),
+                setting: id,
+            })
+            .collect()
+    }
+
+    pub fn read_done(
+        &mut self,
+        setting: &str,
+        result: Result<Value, ReqError>,
+        device_name: &str,
+    ) -> Vec<Request> {
         match result {
             Ok(value) => self.changed(setting, value),
             Err(e) => {
@@ -208,6 +237,7 @@ impl Page {
                 {
                     row.error = Some(text);
                 }
+                Vec::new()
             }
         }
     }
@@ -225,38 +255,28 @@ impl Page {
             .as_ref()
             .err()
             .map(|e| self.error_text(e, device_name));
-        let locked_before = self.locked_by(setting);
         let Some(row) = self.rows.get_mut(setting) else {
             return Vec::new();
         };
         let latest = row.pending == Some(seq);
         match result {
             Ok(value) => {
-                row.known = value.clone();
                 if latest {
-                    row.shown = value;
+                    row.shown = value.clone();
                     row.pending = None;
                     row.error = None;
                 }
+                self.learn(setting, value)
             }
             Err(_) if latest => {
                 row.shown = row.known.clone();
                 row.pending = None;
                 row.error = error;
+                Vec::new()
             }
             // An earlier write's error: the latest write decides.
-            Err(_) => {}
+            Err(_) => Vec::new(),
         }
-        let locked_after = self.locked_by(setting);
-        locked_before
-            .into_iter()
-            .filter(|id| !locked_after.contains(id))
-            .filter(|id| self.spec(id).is_some_and(|s| s.readable))
-            .map(|id| Request::Read {
-                device: self.device.clone(),
-                setting: id,
-            })
-            .collect()
     }
 
     /// A failed request in words, by its code (the spec's table).

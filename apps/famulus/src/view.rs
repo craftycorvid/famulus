@@ -118,7 +118,7 @@ impl View {
                 value,
             } => {
                 if let Some(page) = self.page_of(&device) {
-                    page.changed(&setting, value);
+                    return page.changed(&setting, value);
                 }
             }
             Update::Snapshot { device, result } => {
@@ -137,7 +137,7 @@ impl View {
             } => {
                 let name = self.name(&device);
                 if let Some(page) = self.page_of(&device) {
-                    page.read_done(&setting, result, &name);
+                    return page.read_done(&setting, result, &name);
                 }
             }
             Update::WriteDone {
